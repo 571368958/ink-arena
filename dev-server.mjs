@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const HOST = process.env.HOST || '0.0.0.0';
+const HOST = process.env.HOST || '127.0.0.1';
 server.listen(PORT, HOST, () => {
-  console.log(`Ink & Vermilion running at http://127.0.0.1:${PORT} (LAN: http://0.0.0.0:${PORT})`);
+  console.log(`Ink & Vermilion running at http://${HOST}:${PORT}`);
 });
