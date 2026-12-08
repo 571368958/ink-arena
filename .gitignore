@@ -1,0 +1,7 @@
+node_modules/
+preview_*.html
+assets/sprites/
+src/models3d.js
+src/renderer3d.js
+.DS_Store
+Thumbs.db

@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="墨刃·异变" />
+  <meta name="theme-color" content="#141210" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23C9261A'/%3E%3Crect x='4' y='4' width='56' height='56' rx='7' fill='none' stroke='%23EAB844' stroke-width='2.5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='900' fill='%23FAF5E8' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
+  <title>墨刃·异变 | INK & VERMILION</title>
+  <link rel="stylesheet" href="style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/build/three.module.js",
+        "three/addons/": "./vendor/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-shell">
+    <!-- HD-2D Three.js Crimson Maple Temple Diorama Canvas -->
+    <canvas id="game-canvas-3d"></canvas>
+    <!-- Classic 2D Xuan-Paper Canvas (when switched to 2D mode) -->
+    <canvas id="game-canvas" class="hidden"></canvas>
+    <!-- Crisp 2D Projected Calligraphy VFX Overlay (used in HD-2D mode) -->
+    <canvas id="fx-overlay"></canvas>
+
+    <!-- Stylized HUD Overlay (Visible during gameplay) -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Stylized Vermilion Brushstroke HP Bar + EXP -->
+      <div class="hud-top-left">
+        <div class="hp-seal-wrap">
+          <div class="ming-seal" id="ming-seal" title="生命">
+            <span>命</span>
+          </div>
+          <div class="hp-brush-area">
+            <div class="hp-brush-row">
+              <svg id="hp-brush-svg" class="hp-brush-svg" viewBox="0 0 320 44" preserveAspectRatio="none" aria-label="生命值">
+                <defs>
+                  <!-- Organic dry-brush turbulence filter for authentic calligraphy edges -->
+                  <filter id="dry-brush" x="-4%" y="-20%" width="108%" height="140%">
+                    <feTurbulence type="fractalNoise" baseFrequency="0.04 0.35" numOctaves="3" seed="7" result="noise" />
+                    <feDisplacementMap in="SourceGraphic" in2="noise" scale="4.5" xChannelSelector="R" yChannelSelector="G" />
+                  </filter>
+                  <!-- Clip path for the rough ink brush stroke silhouette -->
+                  <clipPath id="hp-stroke-clip">
+                    <path d="M 6,12 Q 65,6 155,9 T 296,8 L 312,13 L 304,22 L 314,28 L 292,35 Q 200,39 105,35 T 8,34 L 2,24 Z" />
+                  </clipPath>
+                </defs>
+
+                <!-- Ink outer frame shadow / backing trough -->
+                <path class="hp-trough-bg"
+                  d="M 4,10 Q 70,4 160,7 T 302,6 L 316,12 L 308,22 L 317,30 L 296,38 Q 198,42 100,37 T 5,36 L 1,23 Z"
+                  filter="url(#dry-brush)" />
+
+                <!-- Inner parchment hollow -->
+                <path class="hp-trough-inner"
+                  d="M 8,13 Q 72,8 160,10 T 294,10 L 307,14 L 301,22 L 308,28 L 291,33 Q 198,37 104,33 T 10,32 L 5,23 Z" />
+
+                <!-- Clipped Fill Group -->
+                <g clip-path="url(#hp-stroke-clip)" filter="url(#dry-brush)">
+                  <!-- Delayed damage trail (pale dried vermilion) -->
+                  <rect id="hp-trail-rect" x="0" y="0" width="316" height="44" fill="#A65E53" opacity="0.65" />
+                  <!-- Main Vermilion Brush Fill -->
+                  <rect id="hp-fill-rect" x="0" y="0" width="316" height="44" fill="#D63324" />
+                  <!-- Dry brush fly-white (飞白) highlight streaks -->
+                  <path id="hp-flywhite" d="M 18,16 L 130,15 M 165,17 L 260,15 M 40,28 L 185,29 M 215,27 L 290,26"
+                    stroke="#F4EBD7" stroke-width="1.6" stroke-linecap="round" opacity="0.28" fill="none" />
+                  <!-- Leaf Gold Soul Shield Extension -->
+                  <rect id="shield-fill-rect" x="316" y="0" width="0" height="44" fill="#D9A441" />
+                </g>
+
+                <!-- Jagged ink brush accent strokes around frame -->
+                <path d="M 4,11 Q 85,5 170,8 T 305,7" stroke="#161412" stroke-width="2.6" fill="none" stroke-linecap="round" filter="url(#dry-brush)" />
+                <path d="M 6,35 Q 110,40 215,36 T 300,34" stroke="#161412" stroke-width="2.2" fill="none" stroke-linecap="round" filter="url(#dry-brush)" />
+                <!-- Fly-white trailing flicks on right tip -->
+                <path d="M 304,11 L 318,9 M 307,23 L 319,22 M 298,34 L 313,36" stroke="#161412" stroke-width="1.6" stroke-linecap="round" opacity="0.7" />
+              </svg>
+              <div class="hp-numbers">
+                <span id="hp-text">100 / 100</span>
+                <span id="shield-text" class="shield-badge hidden">+0 鎏盾</span>
+              </div>
+            </div>
+
+            <!-- Subtle Ink Wash XP Brush Line + Level -->
+            <div class="xp-row">
+              <span class="lvl-seal" id="lvl-text">境·壹</span>
+              <div class="xp-track">
+                <div class="xp-fill" id="xp-fill"></div>
+              </div>
+              <div class="dash-indicator" id="dash-indicator" title="空格冲刺 (Space)">
+                <div class="dash-cd-head">
+                  <span class="dash-dot"></span>
+                  <span id="dash-cd-text">墨影 就绪</span>
+                </div>
+                <div class="dash-cd-track">
+                  <div class="dash-cd-fill" id="dash-cd-fill"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Mutation Relics Mini Bar -->
+        <div id="hud-mutations" class="hud-mutations"></div>
+      </div>
+
+      <!-- Top Center: Enso Brush Ring Wave Timer -->
+      <div class="hud-top-center">
+        <div class="enso-timer">
+          <svg viewBox="0 0 96 96" class="enso-svg">
+            <circle cx="48" cy="48" r="39" class="enso-bg" />
+            <circle id="enso-ring" cx="48" cy="48" r="39" class="enso-progress" stroke-dasharray="245" stroke-dashoffset="0" />
+          </svg>
+          <div class="enso-center">
+            <div class="wave-label" id="wave-label">第 1 波</div>
+            <div class="wave-time" id="wave-time">25</div>
+          </div>
+        </div>
+        <div id="boss-banner" class="boss-banner hidden">
+          <span class="boss-title" id="boss-name">千墨妖皇</span>
+          <div class="boss-hp-track">
+            <div class="boss-hp-fill" id="boss-hp-fill"></div>
+          </div>
+        </div>
+        <div id="surge-banner" class="surge-banner hidden">墨潮奇袭 · 兽群围猎!</div>
+      </div>
+
+      <!-- Top Right: Gold Seals, Kills, Controls -->
+      <div class="hud-top-right">
+        <div class="gold-counter">
+          <span class="gold-seal-icon">印</span>
+          <span id="gold-text">0</span>
+        </div>
+        <div class="hud-controls">
+          <button id="btn-view-mode" class="ink-mini-btn" title="切换 HD-2D 微缩古刹 / 纯 2D 宣纸">HD-2D</button>
+          <button id="btn-time-mood" class="ink-mini-btn" title="切换庭院时辰光影（昼/昏/夜）">昼</button>
+          <button id="btn-aim-mode" class="ink-mini-btn" title="切换自动索敌 / 鼠标辅瞄">自动索敌</button>
+          <button id="btn-bgm" class="ink-mini-btn" title="开关背景配乐">乐·开</button>
+          <button id="btn-mute" class="ink-mini-btn" title="开关战斗音效">声·开</button>
+          <button id="btn-pause" class="ink-mini-btn" title="暂停 (ESC)">暂</button>
+        </div>
+      </div>
+
+      <!-- Bottom Left: 6 Orbiting Weapon Slots + Active Tag Synergies -->
+      <div class="hud-bottom-left">
+        <div id="hud-synergies" class="hud-synergies"></div>
+        <div id="hud-weapons" class="hud-weapons"></div>
+      </div>
+
+      <!-- Bottom Right: Controls Hint -->
+      <div class="hud-bottom-right">
+        <span>WASD 移动</span>
+        <span>·</span>
+        <span>SPACE 墨影冲刺</span>
+        <span>·</span>
+        <span>左键 集火方向</span>
+      </div>
+
+      <!-- Mobile Touch Controls (Auto-shown on touch devices / narrow mobile viewports) -->
+      <div id="touch-controls" class="touch-controls hidden">
+        <div id="touch-joy-zone" class="touch-joy-zone" aria-label="虚拟摇杆">
+          <div id="joy-base" class="joy-base">
+            <div id="joy-knob" class="joy-knob"></div>
+          </div>
+        </div>
+        <button id="btn-touch-dash" type="button" class="touch-dash-btn" aria-label="墨影闪避">
+          <svg class="touch-dash-svg" viewBox="0 0 84 84">
+            <circle class="touch-dash-bg" cx="42" cy="42" r="36" />
+            <circle id="touch-dash-ring" class="touch-dash-ring" cx="42" cy="42" r="36" stroke-dasharray="226.2" stroke-dashoffset="0" />
+          </svg>
+          <span id="touch-dash-label" class="touch-dash-label">闪</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Title / Character Select Screen -->
+    <div id="screen-title" class="overlay-screen">
+      <div class="scroll-panel title-panel">
+        <div class="title-header">
+          <div class="title-seal-badge">墨</div>
+          <div>
+            <h1 class="game-title">墨刃·异变</h1>
+            <p class="game-subtitle">INK &amp; VERMILION — 六器御敌 · 弹幕异变 · 血祭成神</p>
+          </div>
+        </div>
+
+        <div class="feature-strip">
+          <span>六把环绕兵器 · 同阶二合一升阶</span>
+          <span>兵器标签羁绊</span>
+          <span>以撒式弹幕形态质变</span>
+          <span>血祭祭坛 · 扣命换神装</span>
+        </div>
+
+        <h2 class="section-heading">择一墨魂入局</h2>
+        <div id="char-grid" class="char-grid"></div>
+
+        <div class="diff-row">
+          <span class="diff-label">劫难难度：</span>
+          <div id="diff-grid" class="diff-grid"></div>
+        </div>
+
+        <div class="title-footer">
+          <div class="title-cta-row">
+            <button id="btn-start-game" class="vermilion-cta">挥墨开战</button>
+            <button id="btn-open-guides-title" class="ink-btn">流派秘籍</button>
+          </div>
+          <div id="title-active-guide" class="active-guide-note hidden"></div>
+          <p class="controls-note">操作：<code>WASD / 方向键</code> 走位 · <code>SPACE / SHIFT</code> 墨影无敌冲刺 · 武器自动索敌（按住鼠标左键可手动集火）</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level-Up / Desperate Revival Calligraphy Choice Modal -->
+    <div id="screen-levelup" class="overlay-screen hidden">
+      <div id="levelup-panel" class="scroll-panel levelup-panel">
+        <div class="modal-top">
+          <div class="modal-seal" id="levelup-seal">悟</div>
+          <div class="modal-head-text">
+            <div class="modal-title-row">
+              <h2 class="modal-title" id="levelup-title">境界突破</h2>
+              <span id="levelup-desp-badge" class="desp-badge hidden">墨莲免死 · 仅限 1 次</span>
+            </div>
+            <p class="modal-sub" id="levelup-sub">择一道墨韵赐福（剩余 1 次）</p>
+          </div>
+        </div>
+        <div id="levelup-cards" class="levelup-cards"></div>
+      </div>
+    </div>
+
+    <!-- Between-Wave Rice-Paper Shop + Blood Altar -->
+    <div id="screen-shop" class="overlay-screen hidden">
+      <div class="scroll-panel shop-panel">
+        <div class="shop-header">
+          <div class="shop-title-group">
+            <div class="modal-seal">肆</div>
+            <div>
+              <h2 class="modal-title" id="shop-wave-title">第 1 波告捷 · 墨肆休整</h2>
+              <p class="modal-sub">购器升阶、构筑羁绊，或向血祭祭坛献出最大生命换取弹幕质变</p>
+            </div>
+          </div>
+          <div class="shop-header-right">
+            <button id="btn-open-guides-shop" class="ink-btn guide-shop-btn" title="查看推荐流派并在商店高亮核心件">流派秘籍</button>
+            <div class="shop-gold-pill">
+              <span class="gold-seal-icon">印</span>
+              <span id="shop-gold">0</span>
+            </div>
+            <button id="btn-reroll" class="ink-btn">重刷货架 (<span id="reroll-cost">8</span>印)</button>
+            <button id="btn-next-wave" class="vermilion-cta">踏入第 <span id="next-wave-num">2</span> 波 →</button>
+          </div>
+        </div>
+
+        <div class="shop-body">
+          <!-- Left Main Column: Shop Shelf + Blood Altar -->
+          <div class="shop-main">
+            <div class="shelf-header">
+              <span class="shelf-title">宣纸货架（点击「锁」印可保留至下波）</span>
+            </div>
+            <div id="shop-cards" class="shop-cards"></div>
+
+            <!-- Blood Altar Section (Isaac Devil Deal) -->
+            <div class="altar-box">
+              <div class="altar-header">
+                <div class="altar-title-row">
+                  <span class="altar-seal">祭</span>
+                  <span class="altar-title">血祭祭坛 · 舍命换异变</span>
+                  <span class="altar-hint">（以最大生命上限献祭，直接获得改变弹幕形态的稀有异变）</span>
+                </div>
+                <span class="altar-hp-note" id="altar-hp-note">当前生命上限：100</span>
+              </div>
+              <div id="altar-cards" class="altar-cards"></div>
+            </div>
+          </div>
+
+          <!-- Right Sidebar: Owned Weapons (Merge/Sell) + Stats + Synergies -->
+          <div class="shop-sidebar">
+            <div class="side-section">
+              <div class="side-heading">
+                <span>佩器 (<span id="weapon-count">0</span>/6)</span>
+                <span class="side-tip">同器同阶点击可合阶</span>
+              </div>
+              <div id="shop-weapons" class="shop-weapons-grid"></div>
+              <div id="shop-synergies" class="shop-synergies"></div>
+            </div>
+
+            <div class="side-section">
+              <div class="side-heading"><span>当前异变</span></div>
+              <div id="shop-mutations" class="shop-mutations-list"></div>
+            </div>
+
+            <div class="side-section stats-section">
+              <div class="side-heading"><span>墨魂属性</span></div>
+              <div id="shop-stats" class="shop-stats-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Build Guides Codex Modal -->
+    <div id="screen-guides" class="overlay-screen hidden" style="z-index: 45;">
+      <div class="scroll-panel guides-panel">
+        <div class="guides-header">
+          <div class="modal-top" style="margin-bottom: 0;">
+            <div class="modal-seal">谱</div>
+            <div>
+              <h2 class="modal-title">墨刃流派秘籍</h2>
+              <p class="modal-sub">择一推荐流派开启「追踪」，商店与血祭祭坛刷出核心兵器、异变、奇物时将自动标星高亮</p>
+            </div>
+          </div>
+          <div class="guides-header-actions">
+            <button id="btn-clear-guide" class="ink-btn">取消追踪</button>
+            <button id="btn-close-guides" class="vermilion-cta" style="padding: 8px 20px; font-size: 15px;">合上秘籍</button>
+          </div>
+        </div>
+        <div id="guides-grid" class="guides-grid"></div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div id="screen-pause" class="overlay-screen hidden">
+      <div class="scroll-panel compact-panel">
+        <div class="modal-seal big-seal">止</div>
+        <h2 class="modal-title">笔墨暂歇</h2>
+        <p class="modal-sub">随时继续你的墨刃之战</p>
+        <div class="compact-actions">
+          <button id="btn-resume" class="vermilion-cta">继续战斗</button>
+          <button id="btn-restart-pause" class="ink-btn">重开一局</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over / Victory Modal -->
+    <div id="screen-end" class="overlay-screen hidden">
+      <div class="scroll-panel compact-panel">
+        <div class="modal-seal big-seal" id="end-seal">陨</div>
+        <h2 class="modal-title" id="end-title">墨尽刃折</h2>
+        <p class="modal-sub" id="end-sub">止步于第 4 波</p>
+        <div id="end-summary" class="end-summary"></div>
+        <div class="compact-actions">
+          <button id="btn-endless" class="gold-cta hidden">无尽墨劫（继续挑战）</button>
+          <button id="btn-play-again" class="vermilion-cta">再挥一局</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,743 @@
+// ==================== STYLIZED HUD, LEVEL-UP & SHOP UI ====================
+
+import {
+  CHARACTERS,
+  DIFFICULTIES,
+  BUILD_GUIDES,
+  WEAPONS,
+  MUTATIONS,
+  SHOP_ITEMS,
+  MYTHIC_RELIC,
+  TIER_NAMES,
+  TIER_ROMAN,
+  toChineseNum,
+  getWeaponTierCost,
+} from './data.js';
+import { sound } from './audio.js';
+import { Q_HERO_SVGS } from './q_sprites.js';
+
+export class UIController {
+  constructor(engine) {
+    this.engine = engine;
+    this.lastHudStructHash = '';
+    this.activeGuideId = null;
+    this.bindElements();
+    this.renderCharacterSelect();
+    this.renderDifficultySelect();
+    this.bindEvents();
+  }
+
+  bindElements() {
+    this.el = {
+      hud: document.getElementById('hud'),
+      mingSeal: document.getElementById('ming-seal'),
+      hpFill: document.getElementById('hp-fill-rect'),
+      hpTrail: document.getElementById('hp-trail-rect'),
+      shieldFill: document.getElementById('shield-fill-rect'),
+      hpText: document.getElementById('hp-text'),
+      shieldText: document.getElementById('shield-text'),
+      lvlText: document.getElementById('lvl-text'),
+      xpFill: document.getElementById('xp-fill'),
+      dashInd: document.getElementById('dash-indicator'),
+      dashCdFill: document.getElementById('dash-cd-fill'),
+      dashCdText: document.getElementById('dash-cd-text'),
+      touchDashBtn: document.getElementById('btn-touch-dash'),
+      touchDashRing: document.getElementById('touch-dash-ring'),
+      touchDashLabel: document.getElementById('touch-dash-label'),
+      hudMutations: document.getElementById('hud-mutations'),
+      ensoRing: document.getElementById('enso-ring'),
+      waveLabel: document.getElementById('wave-label'),
+      waveTime: document.getElementById('wave-time'),
+      bossBanner: document.getElementById('boss-banner'),
+      bossName: document.getElementById('boss-name'),
+      bossHpFill: document.getElementById('boss-hp-fill'),
+      surgeBanner: document.getElementById('surge-banner'),
+      goldText: document.getElementById('gold-text'),
+      hudSynergies: document.getElementById('hud-synergies'),
+      hudWeapons: document.getElementById('hud-weapons'),
+
+      btnAimMode: document.getElementById('btn-aim-mode'),
+      btnBgm: document.getElementById('btn-bgm'),
+      btnMute: document.getElementById('btn-mute'),
+      btnPause: document.getElementById('btn-pause'),
+
+      screenTitle: document.getElementById('screen-title'),
+      charGrid: document.getElementById('char-grid'),
+      diffGrid: document.getElementById('diff-grid'),
+      btnStartGame: document.getElementById('btn-start-game'),
+      btnOpenGuidesTitle: document.getElementById('btn-open-guides-title'),
+      titleActiveGuide: document.getElementById('title-active-guide'),
+
+      screenGuides: document.getElementById('screen-guides'),
+      guidesGrid: document.getElementById('guides-grid'),
+      btnCloseGuides: document.getElementById('btn-close-guides'),
+      btnClearGuide: document.getElementById('btn-clear-guide'),
+      btnOpenGuidesShop: document.getElementById('btn-open-guides-shop'),
+
+      screenLevelup: document.getElementById('screen-levelup'),
+      levelupPanel: document.getElementById('levelup-panel'),
+      levelupSeal: document.getElementById('levelup-seal'),
+      levelupTitle: document.getElementById('levelup-title'),
+      levelupDespBadge: document.getElementById('levelup-desp-badge'),
+      levelupSub: document.getElementById('levelup-sub'),
+      levelupCards: document.getElementById('levelup-cards'),
+
+      screenShop: document.getElementById('screen-shop'),
+      shopWaveTitle: document.getElementById('shop-wave-title'),
+      shopGold: document.getElementById('shop-gold'),
+      btnReroll: document.getElementById('btn-reroll'),
+      rerollCost: document.getElementById('reroll-cost'),
+      btnNextWave: document.getElementById('btn-next-wave'),
+      nextWaveNum: document.getElementById('next-wave-num'),
+      shopCards: document.getElementById('shop-cards'),
+      altarHpNote: document.getElementById('altar-hp-note'),
+      altarCards: document.getElementById('altar-cards'),
+      weaponCount: document.getElementById('weapon-count'),
+      shopWeapons: document.getElementById('shop-weapons'),
+      shopSynergies: document.getElementById('shop-synergies'),
+      shopMutations: document.getElementById('shop-mutations'),
+      shopStats: document.getElementById('shop-stats'),
+
+      screenPause: document.getElementById('screen-pause'),
+      btnResume: document.getElementById('btn-resume'),
+      btnRestartPause: document.getElementById('btn-restart-pause'),
+
+      screenEnd: document.getElementById('screen-end'),
+      endSeal: document.getElementById('end-seal'),
+      endTitle: document.getElementById('end-title'),
+      endSub: document.getElementById('end-sub'),
+      endSummary: document.getElementById('end-summary'),
+      btnEndless: document.getElementById('btn-endless'),
+      btnPlayAgain: document.getElementById('btn-play-again'),
+    };
+  }
+
+  bindEvents() {
+    this.el.btnStartGame.addEventListener('click', () => {
+      sound.stamp();
+      this.engine.startNewRun(this.engine.selectedCharId);
+    });
+
+    this.el.btnAimMode.addEventListener('click', () => {
+      this.engine.manualAim = !this.engine.manualAim;
+      this.el.btnAimMode.textContent = this.engine.manualAim ? '鼠标瞄准' : '自动索敌';
+      sound.stamp();
+    });
+
+    this.el.btnBgm.addEventListener('click', () => {
+      const muted = sound.toggleBgm();
+      this.el.btnBgm.textContent = muted ? '乐·关' : '乐·开';
+    });
+
+    this.el.btnMute.addEventListener('click', () => {
+      const muted = sound.toggleSfx();
+      this.el.btnMute.textContent = muted ? '声·关' : '声·开';
+    });
+
+    this.el.btnPause.addEventListener('click', () => this.togglePause());
+    this.el.btnResume.addEventListener('click', () => this.togglePause());
+    this.el.btnRestartPause.addEventListener('click', () => {
+      sound.stamp();
+      this.showPhase('title');
+    });
+
+    this.el.btnReroll.addEventListener('click', () => {
+      if (this.engine.rerollShop()) {
+        this.renderShop();
+      }
+    });
+
+    this.el.btnNextWave.addEventListener('click', () => {
+      this.engine.startWave(this.engine.wave + 1);
+    });
+
+    this.el.btnEndless.addEventListener('click', () => {
+      this.engine.endless = true;
+      this.engine.rerollCount = 0;
+      this.engine.rollShop(true);
+      this.engine.rollBloodAltar();
+      this.engine.state = 'shop';
+      this.showPhase('shop');
+    });
+
+    this.el.btnPlayAgain.addEventListener('click', () => {
+      sound.stamp();
+      this.showPhase('title');
+    });
+
+    this.el.btnOpenGuidesTitle?.addEventListener('click', () => this.openGuides());
+    this.el.btnOpenGuidesShop?.addEventListener('click', () => this.openGuides());
+    this.el.btnCloseGuides?.addEventListener('click', () => this.closeGuides());
+    this.el.btnClearGuide?.addEventListener('click', () => {
+      this.activeGuideId = null;
+      sound.stamp();
+      this.syncGuideIndicators();
+      this.renderGuides();
+      if (this.engine.state === 'shop') this.renderShop();
+    });
+  }
+
+  getActiveGuide() {
+    return BUILD_GUIDES.find((g) => g.id === this.activeGuideId) || null;
+  }
+
+  openGuides() {
+    sound.stamp();
+    this.renderGuides();
+    this.el.screenGuides.classList.remove('hidden');
+  }
+
+  closeGuides() {
+    sound.stamp();
+    this.el.screenGuides.classList.add('hidden');
+  }
+
+  syncGuideIndicators() {
+    const g = this.getActiveGuide();
+    if (this.el.titleActiveGuide) {
+      if (g) {
+        this.el.titleActiveGuide.textContent = `★ 当前追踪流派：${g.name}（商店与血祭祭坛将自动标星核心件）`;
+        this.el.titleActiveGuide.classList.remove('hidden');
+      } else {
+        this.el.titleActiveGuide.classList.add('hidden');
+      }
+    }
+    if (this.el.btnOpenGuidesShop) {
+      this.el.btnOpenGuidesShop.textContent = g ? `★ 秘籍·${g.name}` : '流派秘籍';
+      this.el.btnOpenGuidesShop.classList.toggle('tracking', Boolean(g));
+    }
+  }
+
+  renderGuides() {
+    const e = this.engine;
+    const inRun = e.state !== 'title';
+    const ownedWeapons = new Set((e.weapons || []).map((w) => w.id));
+    const ownedMuts = e.mutations || new Set();
+    const ownedItems = new Set(e.ownedItems || []);
+
+    this.el.guidesGrid.innerHTML = '';
+    for (const g of BUILD_GUIDES) {
+      const isTracked = this.activeGuideId === g.id;
+      const card = document.createElement('div');
+      card.className = `guide-card ${isTracked ? 'tracked' : ''}`;
+
+      const weaponChips = g.weaponIds.map((id) => {
+        const has = inRun && ownedWeapons.has(id);
+        return `<span class="guide-chip ${has ? 'owned' : ''}">${has ? '✓ ' : ''}${WEAPONS[id].name}</span>`;
+      }).join('');
+
+      const mutChips = g.mutationIds.map((id) => {
+        const has = inRun && ownedMuts.has(id);
+        return `<span class="guide-chip ${has ? 'owned' : ''}">${has ? '✓ ' : ''}${MUTATIONS[id].name}</span>`;
+      }).join('');
+
+      const itemChips = g.itemIds.map((id) => {
+        const it = SHOP_ITEMS.find((x) => x.id === id);
+        if (!it) return '';
+        const has = inRun && ownedItems.has(id);
+        return `<span class="guide-chip ${has ? 'owned' : ''}">${has ? '✓ ' : ''}${it.name}</span>`;
+      }).join('');
+
+      card.innerHTML = `
+        <div class="guide-card-top">
+          <div class="guide-title-left">
+            <div class="guide-seal">${g.seal}</div>
+            <div>
+              <div class="guide-name">${g.name}</div>
+              <div class="guide-badge">${g.badge}</div>
+            </div>
+          </div>
+          <span class="guide-chip">推荐墨魂：${g.charName}</span>
+        </div>
+        <div class="guide-row"><span class="guide-row-label">核心兵器：</span>${weaponChips}</div>
+        <div class="guide-row"><span class="guide-row-label">目标羁绊：</span><span class="trait-gold" style="font-weight:800;">${g.synergyNote}</span></div>
+        <div class="guide-row"><span class="guide-row-label">必拿异变：</span>${mutChips}</div>
+        <div class="guide-row"><span class="guide-row-label">推荐奇物：</span>${itemChips}</div>
+        <div class="guide-tip">${g.tip}</div>
+        <div class="guide-actions">
+          <button class="ink-btn btn-track-guide">${isTracked ? '✓ 已追踪此流派' : (inRun ? '★ 在商店中追踪高亮' : '★ 追踪并选用推荐墨魂')}</button>
+        </div>
+      `;
+
+      card.querySelector('.btn-track-guide').addEventListener('click', () => {
+        this.activeGuideId = g.id;
+        sound.fanfare();
+        if (!inRun) {
+          this.engine.selectedCharId = g.charId;
+          this.renderCharacterSelect();
+        }
+        this.syncGuideIndicators();
+        this.renderGuides();
+        if (this.engine.state === 'shop') this.renderShop();
+        this.closeGuides();
+      });
+
+      this.el.guidesGrid.appendChild(card);
+    }
+  }
+
+  togglePause() {
+    if (this.engine.state === 'playing') {
+      this.engine.state = 'paused';
+      sound.stamp();
+      this.showPhase('paused');
+    } else if (this.engine.state === 'paused') {
+      this.engine.state = 'playing';
+      sound.stamp();
+      this.showPhase('playing');
+    }
+  }
+
+  flashMingSeal() {
+    this.el.mingSeal.classList.add('hit');
+    clearTimeout(this._sealTimer);
+    this._sealTimer = setTimeout(() => this.el.mingSeal.classList.remove('hit'), 160);
+  }
+
+  showBanner(text) {
+    if (!this.el.surgeBanner) return;
+    this.el.surgeBanner.textContent = text;
+    this.el.surgeBanner.classList.remove('hidden');
+    clearTimeout(this._bannerTimer);
+    this._bannerTimer = setTimeout(() => this.el.surgeBanner.classList.add('hidden'), 2600);
+  }
+
+  renderDifficultySelect() {
+    if (!this.el.diffGrid) return;
+    this.el.diffGrid.innerHTML = '';
+    for (const d of Object.values(DIFFICULTIES)) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `diff-pill ${this.engine.difficulty === d.id ? 'selected' : ''}`;
+      btn.innerHTML = `
+        <div class="diff-pill-name">${d.name}</div>
+        <div class="diff-pill-desc">${d.desc}</div>
+      `;
+      btn.addEventListener('click', () => {
+        this.engine.difficulty = d.id;
+        sound.stamp();
+        this.renderDifficultySelect();
+      });
+      this.el.diffGrid.appendChild(btn);
+    }
+  }
+
+  renderCharacterSelect() {
+    this.el.charGrid.innerHTML = '';
+    for (const c of CHARACTERS) {
+      const card = document.createElement('div');
+      card.className = `char-card ${this.engine.selectedCharId === c.id ? 'selected' : ''}`;
+      const avatarSvg = Q_HERO_SVGS[c.id] || c.emblem;
+      card.innerHTML = `
+        <div class="char-top">
+          <div class="char-avatar">${avatarSvg}</div>
+          <div>
+            <div class="char-name">${c.name}</div>
+            <div class="char-role">${c.role}</div>
+          </div>
+        </div>
+        <div class="char-desc">${c.desc}</div>
+        <div class="char-traits">
+          ${c.traits.map((t) => `<span class="trait-${t.type}">• ${t.text}</span>`).join('')}
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        this.engine.selectedCharId = c.id;
+        sound.stamp();
+        this.renderCharacterSelect();
+      });
+      this.el.charGrid.appendChild(card);
+    }
+  }
+
+  showPhase(phase) {
+    this.el.screenTitle.classList.add('hidden');
+    this.el.screenLevelup.classList.add('hidden');
+    this.el.screenShop.classList.add('hidden');
+    this.el.screenPause.classList.add('hidden');
+    this.el.screenEnd.classList.add('hidden');
+
+    if (phase === 'title') {
+      this.engine.state = 'title';
+      this.el.hud.classList.add('hidden');
+      this.el.screenTitle.classList.remove('hidden');
+      this.renderCharacterSelect();
+    } else if (phase === 'playing') {
+      this.el.hud.classList.remove('hidden');
+      this.updateHud(true);
+    } else if (phase === 'levelup') {
+      this.el.hud.classList.remove('hidden');
+      this.el.screenLevelup.classList.remove('hidden');
+      this.renderLevelUp();
+    } else if (phase === 'shop') {
+      this.el.hud.classList.remove('hidden');
+      this.el.screenShop.classList.remove('hidden');
+      this.renderShop();
+    } else if (phase === 'paused') {
+      this.el.screenPause.classList.remove('hidden');
+    } else if (phase === 'gameover' || phase === 'victory') {
+      this.el.screenEnd.classList.remove('hidden');
+      this.renderEndScreen(phase === 'victory');
+    }
+  }
+
+  // ==================== STYLIZED HUD UPDATE ====================
+  updateHud(forceStruct = false) {
+    const e = this.engine;
+    const p = e.player;
+    if (!p) return;
+
+    // 1. Stylized Vermilion Brushstroke HP Bar + Gold Shield Extension
+    const totalCap = Math.max(p.maxHp, p.hp + p.shield);
+    const barMaxW = 316;
+    const hpW = Math.max(0, Math.min(barMaxW, (p.hp / totalCap) * barMaxW));
+    const trailW = Math.max(hpW, Math.min(barMaxW, (p.hpTrail / totalCap) * barMaxW));
+    const shieldW = Math.max(0, Math.min(barMaxW - hpW, (p.shield / totalCap) * barMaxW));
+
+    this.el.hpFill.setAttribute('width', hpW.toFixed(1));
+    this.el.hpTrail.setAttribute('width', trailW.toFixed(1));
+    this.el.shieldFill.setAttribute('x', hpW.toFixed(1));
+    this.el.shieldFill.setAttribute('width', shieldW.toFixed(1));
+
+    this.el.hpText.textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+    if (p.shield > 0) {
+      this.el.shieldText.textContent = `+${Math.ceil(p.shield)} 鎏盾`;
+      this.el.shieldText.classList.remove('hidden');
+    } else {
+      this.el.shieldText.classList.add('hidden');
+    }
+
+    this.el.mingSeal.classList.toggle('low-hp', p.hp / p.maxHp < 0.3);
+
+    // 2. XP & Dash Cooldown Progress Bar (Desktop HUD + Mobile Radial Seal)
+    this.el.lvlText.textContent = `境·${toChineseNum(e.level)}`;
+    this.el.xpFill.style.width = `${Math.min(100, (e.xp / e.xpNext) * 100).toFixed(1)}%`;
+
+    const dashReadyRatio = p.dashMaxCd > 0 ? Math.max(0, Math.min(1, 1 - p.dashCd / p.dashMaxCd)) : 1;
+    const isCooling = p.dashCd > 0.02;
+    this.el.dashInd.classList.toggle('cooling', isCooling);
+    if (this.el.dashCdFill) {
+      this.el.dashCdFill.style.width = `${(dashReadyRatio * 100).toFixed(1)}%`;
+    }
+    if (this.el.dashCdText) {
+      this.el.dashCdText.textContent = isCooling ? `墨影 ${p.dashCd.toFixed(1)}s` : '墨影 就绪';
+    }
+    if (this.el.touchDashBtn && this.el.touchDashRing && this.el.touchDashLabel) {
+      this.el.touchDashBtn.classList.toggle('cooling', isCooling);
+      const circumDash = 226.2;
+      this.el.touchDashRing.setAttribute('stroke-dashoffset', (circumDash * (1 - dashReadyRatio)).toFixed(1));
+      this.el.touchDashLabel.textContent = isCooling ? `${p.dashCd.toFixed(1)}` : '闪';
+    }
+
+    // 3. Enso Brush Ring Wave Timer
+    const ratio = e.waveDuration > 0 ? e.waveTimeLeft / e.waveDuration : 0;
+    const circum = 245;
+    this.el.ensoRing.setAttribute('stroke-dashoffset', (circum * (1 - ratio)).toFixed(1));
+    this.el.ensoRing.classList.toggle('urgent', e.waveTimeLeft <= 5 && e.waveTimeLeft > 0);
+    this.el.waveLabel.textContent = `第 ${toChineseNum(e.wave)} 波`;
+    this.el.waveTime.textContent = `${Math.ceil(e.waveTimeLeft)}`;
+
+    // 4. Boss / Elite Banner
+    if (e.bossRef && e.bossRef.hp > 0) {
+      this.el.bossBanner.classList.remove('hidden');
+      this.el.bossName.textContent = e.bossRef.name;
+      this.el.bossHpFill.style.width = `${Math.max(0, (e.bossRef.hp / e.bossRef.maxHp) * 100).toFixed(1)}%`;
+    } else {
+      this.el.bossBanner.classList.add('hidden');
+    }
+
+    // 5. Gold Seals
+    this.el.goldText.textContent = `${e.gold}`;
+
+    // 6. Structural HUD elements (weapons, synergies, mutations) — rebuild only on change
+    const hash = `${e.weapons.map((w) => `${w.id}${w.tier}`).join(',')}|${[...e.mutations].join(',')}`;
+    if (forceStruct || hash !== this.lastHudStructHash) {
+      this.lastHudStructHash = hash;
+      this.renderHudLoadout();
+    }
+  }
+
+  renderHudLoadout() {
+    const e = this.engine;
+    // Active mutations chips
+    this.el.hudMutations.innerHTML = [...e.mutations]
+      .map((id) => `<span class="mut-chip">异·${MUTATIONS[id].name}</span>`)
+      .join('');
+
+    // Active synergies
+    this.el.hudSynergies.innerHTML = Object.entries(e.synergyState)
+      .filter(([, s]) => s.count > 0)
+      .map(([tag, s]) => `<span class="syn-badge ${s.activeTier >= 0 ? 'active' : ''}">${tag} ${s.count}/${s.thresholds[Math.min(2, Math.max(0, s.activeTier + 1))]}</span>`)
+      .join('');
+
+    // 6 Weapon Slots
+    let html = '';
+    for (let i = 0; i < 6; i++) {
+      const w = e.weapons[i];
+      if (w) {
+        const def = WEAPONS[w.id];
+        html += `
+          <div class="hud-weapon-slot tier-${w.tier}" title="${def.name} (${TIER_NAMES[w.tier]})">
+            <span class="weapon-glyph">${def.glyph}</span>
+            <span class="weapon-tier-tag">${TIER_ROMAN[w.tier]}</span>
+          </div>
+        `;
+      } else {
+        html += `<div class="hud-weapon-slot empty"></div>`;
+      }
+    }
+    this.el.hudWeapons.innerHTML = html;
+  }
+
+  // ==================== LEVEL-UP SCREEN (DYNAMIC 4-TIER BUILD-AWARE RARITY!) ====================
+  renderLevelUp() {
+    const e = this.engine;
+    const isDesp = Boolean(e.desperateModalActive);
+    this.el.levelupPanel?.classList.toggle('is-desperate', isDesp);
+    this.el.levelupDespBadge?.classList.toggle('hidden', !isDesp);
+    if (this.el.levelupSeal) this.el.levelupSeal.textContent = isDesp ? '莲' : '悟';
+    if (this.el.levelupTitle) this.el.levelupTitle.textContent = isDesp ? '绝境逢生 · 墨莲护主' : '境界突破';
+    this.el.levelupSub.textContent = isDesp
+      ? '抵挡致命一击并回血（本局仅限 1 次）· 择一道双倍补短板赐福'
+      : `择一道墨韵赐福（剩余 ${e.pendingLevelUps} 次 · 卡色按当前构筑实时收益定品）`;
+    const choices = e.getLevelUpChoices();
+    this.el.levelupCards.innerHTML = '';
+
+    for (const ch of choices) {
+      const dyn = ch.dynamic || { tier: 'blue', tierLabel: ch.rarity, gainPct: 8 };
+      const card = document.createElement('div');
+      card.className = `lvl-card tier-${dyn.tier}`;
+      card.innerHTML = `
+        <div class="lvl-card-top-row">
+          <div class="lvl-card-rarity">${dyn.tierLabel}</div>
+          <div class="lvl-card-gain">+${dyn.gainPct}% 战力</div>
+        </div>
+        <div class="lvl-card-name">${ch.name}</div>
+        <div class="lvl-card-desc">${ch.desc}</div>
+      `;
+      card.addEventListener('click', () => e.chooseLevelUp(ch));
+      this.el.levelupCards.appendChild(card);
+    }
+  }
+
+  // ==================== SHOP & BLOOD ALTAR ====================
+  renderShop() {
+    const e = this.engine;
+    const guide = this.getActiveGuide();
+    this.syncGuideIndicators();
+    this.el.shopWaveTitle.textContent = `第 ${toChineseNum(e.wave)} 波告捷 · 墨肆休整`;
+    this.el.shopGold.textContent = `${e.gold}`;
+    const rrCost = e.getRerollCost();
+    this.el.rerollCost.textContent = `${rrCost}`;
+    this.el.btnReroll.disabled = e.gold < rrCost;
+    this.el.nextWaveNum.textContent = `${e.wave + 1}`;
+    this.el.altarHpNote.textContent = `当前生命上限：${e.player.maxHp}（最低保留 25）`;
+
+    // 4 Shop Shelf Cards
+    this.el.shopCards.innerHTML = '';
+    e.shopSlots.forEach((slot, idx) => {
+      if (!slot) return;
+      const card = document.createElement('div');
+      let cls = 'shop-card';
+      if (slot.sold) cls += ' sold';
+      if (slot.kind === 'mutation') cls += ' card-mutation';
+      if (slot.mythic) cls += ' card-mythic';
+      if (slot.kind === 'weapon' && slot.tier >= 2) cls += ` card-weapon-t${slot.tier}`;
+
+      const isGuideMatch = Boolean(guide && !slot.sold && (
+        (slot.kind === 'weapon' && guide.weaponIds.includes(slot.weaponId)) ||
+        (slot.kind === 'mutation' && guide.mutationIds.includes(slot.mutationId)) ||
+        (slot.kind === 'item' && guide.itemIds.includes(slot.itemId))
+      ));
+      if (isGuideMatch) cls += ' guide-match';
+      card.className = cls;
+
+      let headerHtml = '';
+      let nameHtml = '';
+      let bodyHtml = '';
+      let buyLabel = `${slot.cost} 印购入`;
+      let canAfford = e.gold >= slot.cost;
+
+      if (slot.kind === 'weapon') {
+        const def = WEAPONS[slot.weaponId];
+        const canAutoMerge = e.weapons.length >= 6 && e.weapons.some((w) => w.id === slot.weaponId && w.tier === slot.tier && w.tier < 4);
+        headerHtml = `<span>兵器 · ${TIER_NAMES[slot.tier]}</span> ${def.tags.map((t) => `<span class="tag-pill">${t}</span>`).join('')}`;
+        nameHtml = `${def.name} ${TIER_ROMAN[slot.tier]}`;
+        bodyHtml = `
+          <div>${def.desc}</div>
+          <div class="trait-gold">基础伤害：${Math.round(def.baseDamage * [0, 1, 1.55, 2.35, 3.55][slot.tier])} · 冷却 ${def.cooldown}s</div>
+        `;
+        if (canAutoMerge) buyLabel = `${slot.cost} 印合成升阶!`;
+        else if (e.weapons.length >= 6) {
+          buyLabel = '兵器栏已满';
+          canAfford = false;
+        }
+      } else if (slot.kind === 'mutation') {
+        const mut = MUTATIONS[slot.mutationId];
+        headerHtml = `<span class="trait-gold">稀有 · 弹幕异变</span>`;
+        nameHtml = mut.name;
+        bodyHtml = `<div class="trait-gold">${mut.desc}</div>`;
+      } else {
+        const item = slot.itemId === MYTHIC_RELIC.id
+          ? MYTHIC_RELIC
+          : SHOP_ITEMS.find((it) => it.id === slot.itemId);
+        headerHtml = item.mythic
+          ? `<span class="trait-gold">★ 天命神话 · 极罕奇遇</span>`
+          : `<span>奇物 · 属性权衡</span>`;
+        nameHtml = item.name;
+        bodyHtml = item.lines.map((l) => `<div class="trait-${l.type}">${l.text}</div>`).join('');
+      }
+
+      card.innerHTML = `
+        ${slot.locked && !slot.sold ? '<div class="lock-stamp">锁</div>' : ''}
+        <div>
+          ${isGuideMatch ? `<div class="guide-star-badge">★ ${guide.name}推荐</div>` : ''}
+          <div class="card-type-pill">${headerHtml}</div>
+          <div class="card-name">${nameHtml}</div>
+          <div class="card-effects">${bodyHtml}</div>
+        </div>
+        <div class="card-actions">
+          <button class="btn-buy" ${slot.sold || !canAfford ? 'disabled' : ''}>${slot.sold ? '已售罄' : buyLabel}</button>
+          <button class="btn-lock ${slot.locked ? 'locked' : ''}" ${slot.sold ? 'disabled' : ''} title="锁定留至下波">锁</button>
+        </div>
+      `;
+
+      card.querySelector('.btn-buy').addEventListener('click', () => {
+        const res = e.buyShopSlot(idx);
+        if (res.ok) {
+          this.renderShop();
+          this.updateHud(true);
+        }
+      });
+
+      card.querySelector('.btn-lock').addEventListener('click', () => {
+        e.toggleLockSlot(idx);
+        this.renderShop();
+      });
+
+      this.el.shopCards.appendChild(card);
+    });
+
+    // Blood Altar (Isaac Devil Deal)
+    this.el.altarCards.innerHTML = '';
+    e.altarSlots.forEach((offer, idx) => {
+      const div = document.createElement('div');
+      const isAltarMatch = Boolean(guide && !offer.claimed && offer.kind === 'mutation' && guide.mutationIds.includes(offer.mutationId));
+      div.className = `altar-card ${offer.claimed ? 'claimed' : ''} ${isAltarMatch ? 'guide-match' : ''}`;
+      const canPay = !offer.claimed && (e.player.maxHp - offer.hpCost >= 25) && !(offer.kind === 'mutation' && e.mutations.has(offer.mutationId));
+      div.innerHTML = `
+        <div>
+          ${isAltarMatch ? `<div class="guide-star-badge">★ ${guide.name}核心异变</div>` : ''}
+          <div class="altar-card-name">${offer.name}</div>
+          <div class="altar-card-desc">${offer.desc}</div>
+        </div>
+        <button class="btn-sacrifice" ${canPay ? '' : 'disabled'}>
+          ${offer.claimed ? '已献祭' : `献祭 -${offer.hpCost} 命上限`}
+        </button>
+      `;
+      div.querySelector('.btn-sacrifice').addEventListener('click', () => {
+        const res = e.claimBloodAltar(idx);
+        if (res.ok) {
+          this.renderShop();
+          this.updateHud(true);
+        }
+      });
+      this.el.altarCards.appendChild(div);
+    });
+
+    // Sidebar: 6 Owned Weapons (Merge & Sell)
+    this.el.weaponCount.textContent = `${e.weapons.length}`;
+    this.el.shopWeapons.innerHTML = '';
+    for (let i = 0; i < 6; i++) {
+      const w = e.weapons[i];
+      const slotEl = document.createElement('div');
+      if (!w) {
+        slotEl.className = 'shop-wslot empty';
+        slotEl.textContent = '空槽';
+      } else {
+        const def = WEAPONS[w.id];
+        const canMerge = e.canMergeWeapon(w);
+        const refund = Math.max(4, Math.round(getWeaponTierCost(def, w.tier) * 0.5));
+        slotEl.className = `shop-wslot tier-${w.tier} ${canMerge ? 'can-merge' : ''}`;
+        slotEl.innerHTML = `
+          <div class="wslot-name">${def.name}</div>
+          <div class="wslot-tier">${TIER_NAMES[w.tier]} ${TIER_ROMAN[w.tier]}</div>
+          <div class="wslot-btns">
+            ${canMerge ? '<button class="wslot-mini-btn merge-btn" title="合并两把同阶兵器">合阶</button>' : ''}
+            ${e.weapons.length > 1 ? `<button class="wslot-mini-btn sell-btn" title="售出换取 ${refund} 印">售+${refund}</button>` : ''}
+          </div>
+        `;
+        const mBtn = slotEl.querySelector('.merge-btn');
+        if (mBtn) {
+          mBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (e.mergeWeapon(w.uid)) {
+              this.renderShop();
+              this.updateHud(true);
+            }
+          });
+        }
+        const sBtn = slotEl.querySelector('.sell-btn');
+        if (sBtn) {
+          sBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (e.sellWeapon(w.uid)) {
+              this.renderShop();
+              this.updateHud(true);
+            }
+          });
+        }
+      }
+      this.el.shopWeapons.appendChild(slotEl);
+    }
+
+    // Sidebar: Synergies
+    this.el.shopSynergies.innerHTML = Object.entries(e.synergyState)
+      .filter(([, s]) => s.count > 0)
+      .map(([tag, s]) => `<span class="syn-badge ${s.activeTier >= 0 ? 'active' : ''}" title="${s.bonus ? s.bonus.label : '凑齐2件激活羁绊'}">${tag} (${s.count})</span>`)
+      .join('');
+
+    // Sidebar: Owned Mutations
+    this.el.shopMutations.innerHTML = e.mutations.size === 0
+      ? '<span>尚未获得弹幕异变（可在下方血祭祭坛获取）</span>'
+      : [...e.mutations].map((id) => `<span class="mut-chip" title="${MUTATIONS[id].desc}">${MUTATIONS[id].name}</span>`).join('');
+
+    // Sidebar: Stats Summary
+    const s = e.computedStats;
+    const rows = [
+      ['最大生命', `${e.player.maxHp}`],
+      ['鎏金护盾', `${Math.ceil(e.player.shield)}`],
+      ['全局伤害', `${s.damagePct >= 0 ? '+' : ''}${Math.round(s.damagePct)}%`],
+      ['攻击速度', `${s.attackSpeedPct >= 0 ? '+' : ''}${Math.round(s.attackSpeedPct)}%`],
+      ['暴击率', `${Math.round(s.critChance * 100)}%`],
+      ['护甲', `${s.armor}`],
+      ['闪避', `${Math.round(s.dodge * 100)}%`],
+      ['吸血', `${Math.round(s.lifesteal * 100)}%`],
+      ['移速', `${Math.round(s.moveSpeed)}`],
+      ['射程', `${s.rangePct >= 0 ? '+' : ''}${Math.round(s.rangePct)}%`],
+    ];
+    this.el.shopStats.innerHTML = rows
+      .map(([k, v]) => `<div class="stat-row"><span>${k}</span><span class="stat-val">${v}</span></div>`)
+      .join('');
+  }
+
+  // ==================== END SCREEN ====================
+  renderEndScreen(isVictory) {
+    const e = this.engine;
+    this.el.endSeal.textContent = isVictory ? '胜' : '陨';
+    this.el.endTitle.textContent = isVictory ? '千墨伏诛 · 飞升成神' : '墨尽刃折';
+    this.el.endSub.textContent = isVictory
+      ? '你已击破第 10 波妖皇！可开启无尽墨劫继续爽割。'
+      : `止步于第 ${e.wave} 波`;
+
+    this.el.btnEndless.classList.toggle('hidden', !isVictory);
+    this.el.endSummary.innerHTML = `
+      <div>所用墨魂：<strong>${e.charDef.name}</strong></div>
+      <div>到达波次：<strong>第 ${e.wave} 波</strong></div>
+      <div>击破敌数：<strong>${e.totalKills}</strong></div>
+      <div>累计伤害：<strong>${e.totalDamage.toLocaleString()}</strong></div>
+      <div>掌握异变：<strong>${e.mutations.size} 种</strong></div>
+      <div>当前境界：<strong>Lv.${e.level}</strong></div>
+    `;
+  }
+}
