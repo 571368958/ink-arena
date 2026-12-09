@@ -97,7 +97,7 @@ function syncFullscreenButtons() {
 
 async function toggleFullscreenLandscape() {
   sound.stamp();
-  const target = document.documentElement;
+  const target = document.getElementById('game-shell') || document.documentElement;
   if (isFullscreenActive()) {
     try {
       if (document.exitFullscreen) await document.exitFullscreen();
@@ -239,6 +239,16 @@ if (
   enableTouchUI();
 }
 window.addEventListener('touchstart', enableTouchUI, { passive: true, once: true });
+
+// Global gameplay touchmove guard: suppresses browser vertical swipe / pull-to-refresh gestures across both halves of screen
+const gameShellEl = document.getElementById('game-shell');
+if (gameShellEl) {
+  gameShellEl.addEventListener('touchmove', (ev) => {
+    if (engine.state === 'playing' && !ev.target?.closest?.('.scroll-panel')) {
+      ev.preventDefault();
+    }
+  }, { passive: false });
+}
 
 if (joyZone && joyBase && joyKnob) {
   let activeTouchId = null;

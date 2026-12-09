@@ -18,6 +18,7 @@ const MIME = {
   '.webp': 'image/webp',
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
 const server = http.createServer((req, res) => {
