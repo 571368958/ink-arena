@@ -671,33 +671,6 @@ export class HD2DRenderer {
       this.scene.add(mm);
     }
 
-    // Concentric Karesansui raked-sand ripple decal around Zen boulders
-    const rippleCv = document.createElement('canvas');
-    rippleCv.width = 256;
-    rippleCv.height = 256;
-    const rctx = rippleCv.getContext('2d');
-    for (let r = 34; r <= 118; r += 12) {
-      const alpha = (1 - (r - 34) / 96) * 0.28;
-      rctx.strokeStyle = `rgba(116, 102, 82, ${alpha.toFixed(3)})`;
-      rctx.lineWidth = 3.2;
-      rctx.beginPath();
-      rctx.ellipse(128, 128, r, r * 0.84, 0, 0, Math.PI * 2);
-      rctx.stroke();
-      rctx.strokeStyle = `rgba(255, 250, 238, ${(alpha * 0.75).toFixed(3)})`;
-      rctx.lineWidth = 1.8;
-      rctx.beginPath();
-      rctx.ellipse(128, 126, r - 2.5, (r - 2.5) * 0.84, 0, 0, Math.PI * 2);
-      rctx.stroke();
-    }
-    const rippleTex = new THREE.CanvasTexture(rippleCv);
-    rippleTex.colorSpace = THREE.SRGBColorSpace;
-    const rippleMat = new THREE.MeshStandardMaterial({
-      map: rippleTex,
-      transparent: true,
-      roughness: 0.96,
-      depthWrite: false,
-    });
-
     // Dappled maple-branch canopy shadow projected gently onto the white Karesansui sand corners
     const canopyShadowCv = document.createElement('canvas');
     canopyShadowCv.width = 512;
@@ -767,47 +740,6 @@ export class HD2DRenderer {
     addBox(ARENA_W * WORLD_SCALE + 0.6, 0.24, 0.42, matStone, 0, 0.12, HALF_H + 0.21);
     addBox(0.42, 0.24, ARENA_H * WORLD_SCALE + 0.6, matStone, -HALF_W - 0.21, 0.12, 0);
     addBox(0.42, 0.24, ARENA_H * WORLD_SCALE + 0.6, matStone, HALF_W + 0.21, 0.12, 0);
-
-    // Hand-painted HD-2D Mossy Zen Boulders + Concentric Sand Ripples framing visible courtyard edges!
-    const zenRockMat = new THREE.MeshStandardMaterial({
-      color: '#FFFFFF',
-      alphaTest: 0.35,
-      transparent: true,
-      roughness: 0.86,
-      side: THREE.DoubleSide,
-    });
-    const zenRockUrl = new URL('../assets/moss-zen-rock.webp', import.meta.url).href;
-    texLoader.load(zenRockUrl, (rt) => {
-      rt.colorSpace = THREE.SRGBColorSpace;
-      rt.anisotropy = maxAniso;
-      zenRockMat.map = rt;
-      zenRockMat.needsUpdate = true;
-    });
-    const zenRockSpots = [
-      // Scenic courtyard edge placements visible during gameplay (outside playable clamp so zero collision!)
-      { x: 10.6, z: -HALF_H + 0.15, w: 3.1, flip: 1, ripple: 4.8 },
-      { x: -9.8, z: -HALF_H + 0.18, w: 2.7, flip: -1, ripple: 4.2 },
-      { x: 13.8, z: 3.4, w: 3.2, flip: 1, ripple: 5.0 },
-      { x: -13.6, z: 2.8, w: 2.8, flip: -1, ripple: 4.4 },
-      { x: 7.4, z: HALF_H - 0.1, w: 3.3, flip: 1, ripple: 5.2 },
-      { x: -7.6, z: HALF_H - 0.1, w: 2.9, flip: -1, ripple: 4.6 },
-    ];
-    for (const spot of zenRockSpots) {
-      const h = spot.w * (397 / 512);
-      const rm = new THREE.Mesh(new THREE.PlaneGeometry(spot.w, h), zenRockMat);
-      rm.position.set(spot.x, h * 0.44, spot.z);
-      rm.scale.x = spot.flip;
-      rm.rotation.x = -0.22;
-      rm.castShadow = true;
-      rm.receiveShadow = true;
-      this.scene.add(rm);
-
-      const rp = new THREE.Mesh(new THREE.PlaneGeometry(spot.ripple, spot.ripple), rippleMat);
-      rp.rotation.x = -Math.PI / 2;
-      rp.position.set(spot.x, 0.011, spot.z + 0.15);
-      rp.receiveShadow = true;
-      this.scene.add(rp);
-    }
 
     // --- NORTH: GRAND CRIMSON-PILLAR ZEN TEMPLE HALL ("墨 禅 寺") ---
     const northZ = -HALF_H - 1.1;
