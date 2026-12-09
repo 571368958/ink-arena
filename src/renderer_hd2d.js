@@ -190,10 +190,10 @@ export class HD2DRenderer {
     this.scene.background = new THREE.Color('#B8D2EC');
     this.scene.fog = new THREE.Fog('#C9D8E6', 38, 82);
 
-    // Iconic Octopath narrow-FOV telephoto lens (~28 deg)
-    this.camera = new THREE.PerspectiveCamera(28, this.viewW / this.viewH, 0.5, 140);
-    this.camera.position.set(0, 14.5, 20.5);
-    this.camera.lookAt(0, 0.3, 0);
+    // Iconic Octopath narrow-FOV telephoto lens (~26 deg, ~28.5 deg diorama pitch)
+    this.camera = new THREE.PerspectiveCamera(26, this.viewW / this.viewH, 0.5, 140);
+    this.camera.position.set(0, 11.4, 19.6);
+    this.camera.lookAt(0, 0.52, -0.55);
 
     // Directional sunlit shadows + cool hemisphere fill
     this.hemiLight = new THREE.HemisphereLight('#9BC3F2', '#7E6B58', 0.94);
@@ -1545,20 +1545,77 @@ export class HD2DRenderer {
   buildEntityPools() {
     this.unitPlaneGeo = new THREE.PlaneGeometry(1, 1);
 
-    // 1. Hero Cutout + Flash + Shield Ring + Enso Dry-Brush Range Ring
+    // Classic Octopath HD-2D sprite geometry trick:
+    // 1) Point vertex normals upward + slightly camera-ward (0, 0.92, 0.39) so 2D sprites receive cohesive ground-matched lighting (no flat cardboard glare!).
+    // 2) Keep positive triangle winding for BOTH left & right facing via mirrored UVs (unitSpriteGeoL vs unitSpriteGeoR),
+    //    so facing left never flips gl_FrontFacing normals!
+    const makeOctopathSpriteGeo = (flipU, flipV = false) => {
+      const geo = new THREE.PlaneGeometry(1, 1);
+      const normAttr = geo.attributes.normal;
+      for (let i = 0; i < normAttr.count; i++) {
+        normAttr.setXYZ(i, 0, 0.92, 0.39);
+      }
+      normAttr.needsUpdate = true;
+      if (flipU || flipV) {
+        const uvAttr = geo.attributes.uv;
+        for (let i = 0; i < uvAttr.count; i++) {
+          if (flipU) uvAttr.setX(i, 1 - uvAttr.getX(i));
+          if (flipV) uvAttr.setY(i, 1 - uvAttr.getY(i));
+        }
+        uvAttr.needsUpdate = true;
+      }
+      return geo;
+    };
+    this.unitSpriteGeoR = makeOctopathSpriteGeo(false, false);
+    this.unitSpriteGeoL = makeOctopathSpriteGeo(true, false);
+    this.unitSpriteGeoFlipV = makeOctopathSpriteGeo(false, true);
+
+    // Soft elliptical Contact AO Shadow puddle grounding every character & monster solidly onto flagstones/sand!
+    const aoCv = document.createElement('canvas');
+    aoCv.width = 64;
+    aoCv.height = 64;
+    const aoCtx = aoCv.getContext('2d');
+    const aoGrad = aoCtx.createRadialGradient(32, 32, 3, 32, 32, 30);
+    aoGrad.addColorStop(0.0, 'rgba(18, 15, 12, 0.64)');
+    aoGrad.addColorStop(0.42, 'rgba(18, 15, 12, 0.42)');
+    aoGrad.addColorStop(0.75, 'rgba(18, 15, 12, 0.14)');
+    aoGrad.addColorStop(1.0, 'rgba(18, 15, 12, 0.0)');
+    aoCtx.fillStyle = aoGrad;
+    aoCtx.fillRect(0, 0, 64, 64);
+    const contactShadowTex = new THREE.CanvasTexture(aoCv);
+    contactShadowTex.colorSpace = THREE.SRGBColorSpace;
+    this.contactShadowMat = new THREE.MeshBasicMaterial({
+      map: contactShadowTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.94,
+    });
+    const makeContactShadow = (sx, sy) => {
+      const m = new THREE.Mesh(this.unitPlaneGeo, this.contactShadowMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.024;
+      m.scale.set(sx, sy, 1);
+      m.renderOrder = 1;
+      return m;
+    };
+
+    // 1. Hero Cutout + Contact AO Shadow + Flash + Shield Ring + Enso Dry-Brush Range Ring
     this.heroGroup = new THREE.Group();
     this.scene.add(this.heroGroup);
 
-    this.heroMesh = new THREE.Mesh(this.unitPlaneGeo, this.cutoutMats.hero_wanderer);
+    this.heroContactShadow = makeContactShadow(1.32, 0.74);
+    this.heroGroup.add(this.heroContactShadow);
+
+    this.heroMesh = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.hero_wanderer);
     this.heroMesh.scale.set(1.72, 1.72, 1);
-    this.heroMesh.rotation.x = -0.22;
+    this.heroMesh.rotation.x = -0.14;
     this.heroMesh.castShadow = true;
     this.heroMesh.receiveShadow = true;
     this.heroGroup.add(this.heroMesh);
 
-    this.heroFlashMesh = new THREE.Mesh(this.unitPlaneGeo, this.flashMats.hero_wanderer);
+    this.heroFlashMesh = new THREE.Mesh(this.unitSpriteGeoR, this.flashMats.hero_wanderer);
     this.heroFlashMesh.scale.set(1.74, 1.74, 1);
-    this.heroFlashMesh.rotation.x = -0.22;
+    this.heroFlashMesh.rotation.x = -0.14;
     this.heroFlashMesh.position.z = 0.03;
     this.heroFlashMesh.visible = false;
     this.heroGroup.add(this.heroFlashMesh);
@@ -1612,21 +1669,24 @@ export class HD2DRenderer {
 
     // Title Screen decorative showcase allies (visible only while state === 'title')
     this.titleShowcase = new THREE.Group();
-    const s1 = new THREE.Mesh(this.unitPlaneGeo, this.cutoutMats.hero_wanderer);
-    s1.scale.set(1.96, 1.96, 1); s1.position.set(0, 0.96, 0.4); s1.rotation.x = -0.22; s1.castShadow = true;
-    const s2 = new THREE.Mesh(this.unitPlaneGeo, this.cutoutMats.hero_mystic);
-    s2.scale.set(1.92, 1.92, 1); s2.position.set(-2.5, 1.04, -0.6); s2.rotation.x = -0.22; s2.castShadow = true;
-    const s3 = new THREE.Mesh(this.unitPlaneGeo, this.cutoutMats.hero_zealot);
-    s3.scale.set(1.90, 1.90, 1); s3.position.set(2.5, 0.94, -0.6); s3.rotation.x = -0.22; s3.castShadow = true;
-    this.titleShowcase.add(s1, s2, s3);
+    const s1 = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.hero_wanderer);
+    s1.scale.set(1.96, 1.96, 1); s1.position.set(0, 0.94, 0.4); s1.rotation.x = -0.14; s1.castShadow = true; s1.receiveShadow = true;
+    const s2 = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.hero_mystic);
+    s2.scale.set(1.92, 1.92, 1); s2.position.set(-2.5, 1.02, -0.6); s2.rotation.x = -0.14; s2.castShadow = true; s2.receiveShadow = true;
+    const s3 = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.hero_zealot);
+    s3.scale.set(1.90, 1.90, 1); s3.position.set(2.5, 0.92, -0.6); s3.rotation.x = -0.14; s3.castShadow = true; s3.receiveShadow = true;
+    const sh1 = makeContactShadow(1.36, 0.76); sh1.position.set(0, 0.024, 0.4);
+    const sh2 = makeContactShadow(1.22, 0.68); sh2.position.set(-2.5, 0.024, -0.6);
+    const sh3 = makeContactShadow(1.34, 0.74); sh3.position.set(2.5, 0.024, -0.6);
+    this.titleShowcase.add(s1, s2, s3, sh1, sh2, sh3);
     this.scene.add(this.titleShowcase);
 
     // 2. Orbiting Wuxia Weapons Pool (6)
     this.weaponPool = [];
     for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(this.unitPlaneGeo, this.weaponMats.katana);
+      const m = new THREE.Mesh(this.unitSpriteGeoR, this.weaponMats.katana);
       m.castShadow = true;
-      m.rotation.x = -0.22;
+      m.rotation.x = -0.14;
       m.visible = false;
       this.scene.add(m);
       this.weaponPool.push(m);
@@ -1642,7 +1702,7 @@ export class HD2DRenderer {
         side: THREE.DoubleSide,
       });
       const m = new THREE.Mesh(this.unitPlaneGeo, mat);
-      m.rotation.x = -0.22;
+      m.rotation.x = -0.14;
       m.visible = false;
       this.scene.add(m);
       this.afterimagePool.push(m);
@@ -1658,13 +1718,15 @@ export class HD2DRenderer {
 
     for (let i = 0; i < 95; i++) {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(this.unitPlaneGeo, this.cutoutMats.imp);
-      body.rotation.x = -0.22;
+      const contactShadow = makeContactShadow(1.0, 0.58);
+
+      const body = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.imp);
+      body.rotation.x = -0.14;
       body.castShadow = true;
       body.receiveShadow = true;
 
-      const flash = new THREE.Mesh(this.unitPlaneGeo, this.flashMats.imp);
-      flash.rotation.x = -0.22;
+      const flash = new THREE.Mesh(this.unitSpriteGeoR, this.flashMats.imp);
+      flash.rotation.x = -0.14;
       flash.position.z = 0.03;
       flash.visible = false;
 
@@ -1673,10 +1735,10 @@ export class HD2DRenderer {
       wrath.position.y = 0.05;
       wrath.visible = false;
 
-      g.add(body, flash, wrath);
+      g.add(contactShadow, body, flash, wrath);
       g.visible = false;
       this.scene.add(g);
-      this.enemyPool.push({ g, body, flash, wrath });
+      this.enemyPool.push({ g, contactShadow, body, flash, wrath });
     }
 
     // 5. Blasted Corpses Pool (28)
@@ -1694,7 +1756,7 @@ export class HD2DRenderer {
     this.pickupPool = [];
     for (let i = 0; i < 85; i++) {
       const m = new THREE.Mesh(this.unitPlaneGeo, this.projCutoutMats.pickup_gold);
-      m.rotation.x = -0.22;
+      m.rotation.x = -0.14;
       m.castShadow = true;
       m.visible = false;
       this.scene.add(m);
@@ -1727,7 +1789,7 @@ export class HD2DRenderer {
       new THREE.Mesh(this.unitPlaneGeo, this.projCutoutMats.orbital_bead),
     ];
     for (const om of this.orbitalMeshes) {
-      om.rotation.x = -0.22;
+      om.rotation.x = -0.14;
       om.scale.set(0.68, 0.68, 1);
       om.castShadow = true;
       om.visible = false;
@@ -1757,7 +1819,7 @@ export class HD2DRenderer {
     const aspect = this.viewW / Math.max(1, this.viewH);
     this.camera.aspect = aspect;
     // Widen FOV gracefully on narrow portrait phones so the courtyard arena stays comfortably readable!
-    this.camera.fov = aspect < 1.0 ? Math.min(46, 28 / Math.pow(aspect, 0.58)) : 28;
+    this.camera.fov = aspect < 1.0 ? Math.min(44, 26 / Math.pow(aspect, 0.58)) : 26;
     this.camera.updateProjectionMatrix();
 
     this.renderer.setPixelRatio(this.dpr);
@@ -1787,8 +1849,8 @@ export class HD2DRenderer {
       this.heroGroup.visible = false;
       this.titleShowcase.children[1].position.y = 0.96 + Math.sin(t * 3.2) * 0.14;
       const swayX = Math.sin(t * 0.25) * 2.2;
-      this.camera.position.set(swayX, 11.8, 17.6);
-      this.camera.lookAt(swayX * 0.5, 0.5, -0.8);
+      this.camera.position.set(swayX, 9.8, 18.8);
+      this.camera.lookAt(swayX * 0.5, 0.65, -0.8);
       this.sunLight.position.set(this.sunOffset.x, this.sunOffset.y, this.sunOffset.z);
       this.sunLight.target.position.set(0, 0, 0);
       this.hideAllPools();
@@ -1807,12 +1869,13 @@ export class HD2DRenderer {
       const camTargetZ = Math.max(-HALF_H + 3.2, Math.min(HALF_H - 2.6, pz));
       const distScale = 1 / Math.max(0.85, zoom);
 
+      // Lower ~28.5 deg Octopath miniature-stage camera angle for dramatic depth while preserving clear dodging readability
       this.camera.position.set(
         camTargetX + shakeX,
-        13.6 * distScale,
-        camTargetZ + 17.8 * distScale + shakeZ
+        11.4 * distScale,
+        camTargetZ + 19.6 * distScale + shakeZ
       );
-      this.camera.lookAt(camTargetX + shakeX * 0.5, 0.45, camTargetZ - 0.45);
+      this.camera.lookAt(camTargetX + shakeX * 0.5, 0.52, camTargetZ - 0.55);
 
       // Keep high-res shadow frustum centered around active hero zone!
       this.sunLight.position.set(
@@ -1909,14 +1972,21 @@ export class HD2DRenderer {
       : (moving ? Math.abs(Math.sin(p.walkPhase)) * 0.18 : Math.sin(t * 3.5) * 0.035);
     const tilt = moving ? Math.sin(p.walkPhase) * (isFloat ? 0.05 : 0.085) : 0;
     const faceDir = Math.cos(p.facing) < -0.1 ? -1 : 1;
-    const sqX = faceDir * p.squash * 1.94;
+    const heroGeo = faceDir < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR;
+    if (this.heroMesh.geometry !== heroGeo) this.heroMesh.geometry = heroGeo;
+    if (this.heroFlashMesh.geometry !== heroGeo) this.heroFlashMesh.geometry = heroGeo;
+    const sqX = p.squash * 1.94;
     const sqY = Math.max(0.62, 2 - p.squash) * 1.94;
 
     const invulnPulse = p.invuln > 0 && Math.floor(t * 20) % 2 === 0 && p.dashTime <= 0;
     this.heroMesh.visible = true;
-    this.heroMesh.position.y = 0.94 + hop;
+    this.heroMesh.position.y = 0.90 + hop;
     this.heroMesh.rotation.z = tilt;
     this.heroMesh.scale.set(sqX, sqY, 1);
+
+    // Dynamic grounding Contact AO Shadow beneath hero's feet (shrinks gently when hopping/floating!)
+    const shadowScale = Math.max(0.68, 1 - hop * 0.65);
+    this.heroContactShadow.scale.set(1.32 * shadowScale, 0.74 * shadowScale, 1);
 
     if (p.hitFlash > 0 || invulnPulse) {
       this.heroFlashMesh.visible = true;
@@ -1987,16 +2057,20 @@ export class HD2DRenderer {
 
         const [sw, sh] = sizeTable[w.id] || [1.18, 1.18];
         if (w.id === 'chakram') {
+          if (m.geometry !== this.unitSpriteGeoR) m.geometry = this.unitSpriteGeoR;
           m.rotation.z = -t * 7.5;
           m.scale.set(sw, sh, 1);
         } else if (w.id === 'talisman') {
+          if (m.geometry !== this.unitSpriteGeoR) m.geometry = this.unitSpriteGeoR;
           m.rotation.z = Math.sin(t * 5 + w.uid) * 0.14;
           m.scale.set(sw, sh, 1);
         } else {
           // 16-bit pixel weapons are drawn natively at +45 deg (top-right); offset by -/+45 deg to align with aim!
           const flipY = Math.cos(w.angle) < 0 ? -1 : 1;
+          const wGeo = flipY < 0 ? this.unitSpriteGeoFlipV : this.unitSpriteGeoR;
+          if (m.geometry !== wGeo) m.geometry = wGeo;
           m.rotation.z = -w.angle + (flipY < 0 ? Math.PI * 0.25 : -Math.PI * 0.25);
-          m.scale.set(sw, sh * flipY, 1);
+          m.scale.set(sw, sh, 1);
         }
       } else {
         m.visible = false;
@@ -2059,11 +2133,18 @@ export class HD2DRenderer {
           : Math.abs(Math.sin(e.spin * 3.8)) * 0.14;
         const wob = isFloat ? Math.sin(e.spin * 1.6) * 0.06 : Math.sin(e.spin * 3.8) * 0.07;
 
-        const sx = faceLeft * sq * h;
+        const sx = sq * h;
         const sy = Math.max(0.54, 2 - sq) * h;
-        slot.body.position.y = h * 0.48 + bob;
+        const enemyGeo = faceLeft < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR;
+        if (slot.body.geometry !== enemyGeo) slot.body.geometry = enemyGeo;
+        if (slot.flash.geometry !== enemyGeo) slot.flash.geometry = enemyGeo;
+        slot.body.position.y = h * 0.46 + bob;
         slot.body.rotation.z = wob;
         slot.body.scale.set(sx, sy, 1);
+
+        // Grounding Contact AO Shadow directly underneath each monster's feet
+        const aoFoot = (isFloat ? 0.56 : 0.72) * h * Math.max(0.68, 1 - bob * 0.52);
+        slot.contactShadow.scale.set(aoFoot, aoFoot * 0.56, 1);
 
         if (e.hitFlash > 0) {
           slot.flash.visible = true;
@@ -2121,12 +2202,12 @@ export class HD2DRenderer {
         if (pk.type === 'heal') {
           if (m.material !== this.projCutoutMats.pickup_heal) m.material = this.projCutoutMats.pickup_heal;
           m.scale.set(0.68, 0.76, 1);
-          m.rotation.set(-0.22, 0, Math.sin(t * 4 + pk.x) * 0.12);
+          m.rotation.set(-0.14, 0, Math.sin(t * 4 + pk.x) * 0.12);
         } else {
           if (m.material !== this.projCutoutMats.pickup_gold) m.material = this.projCutoutMats.pickup_gold;
           const spinW = 0.35 + Math.abs(Math.cos(t * 3.2 + pk.x)) * 0.27;
           m.scale.set(spinW, 0.62, 1);
-          m.rotation.set(-0.22, 0, 0);
+          m.rotation.set(-0.14, 0, 0);
         }
         m.position.set(this.toWorldX(pk.x), 0.42 + Math.sin(t * 6 + pk.x) * 0.08, this.toWorldZ(pk.y));
       } else {

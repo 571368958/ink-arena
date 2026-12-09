@@ -519,26 +519,28 @@ export function createCalligraphyEnsoCanvas(size = 520, R = 186) {
   return cv;
 }
 
+const pxUrl = (name) => new URL(`../assets/pixel/${name}.webp?v=2`, import.meta.url).href;
+
 export const PIXEL_SPRITE_URLS = {
-  hero_wanderer: new URL('../assets/pixel/hero_wanderer.webp', import.meta.url).href,
-  hero_mystic: new URL('../assets/pixel/hero_mystic.webp', import.meta.url).href,
-  hero_zealot: new URL('../assets/pixel/hero_zealot.webp', import.meta.url).href,
-  imp: new URL('../assets/pixel/imp.webp', import.meta.url).href,
-  mini: new URL('../assets/pixel/imp.webp', import.meta.url).href,
-  dasher: new URL('../assets/pixel/dasher.webp', import.meta.url).href,
-  spitter: new URL('../assets/pixel/spitter.webp', import.meta.url).href,
-  mitosis: new URL('../assets/pixel/mitosis.webp', import.meta.url).href,
-  brute: new URL('../assets/pixel/brute.webp', import.meta.url).href,
-  elite: new URL('../assets/pixel/brute.webp', import.meta.url).href,
-  boss: new URL('../assets/pixel/boss.webp', import.meta.url).href,
-  wp_katana: new URL('../assets/pixel/wp_katana.webp', import.meta.url).href,
-  wp_flintlock: new URL('../assets/pixel/wp_flintlock.webp', import.meta.url).href,
-  wp_talisman: new URL('../assets/pixel/wp_talisman.webp', import.meta.url).href,
-  wp_chakram: new URL('../assets/pixel/wp_chakram.webp', import.meta.url).href,
-  wp_spear: new URL('../assets/pixel/wp_spear.webp', import.meta.url).href,
-  wp_staff: new URL('../assets/pixel/wp_staff.webp', import.meta.url).href,
-  pk_gold: new URL('../assets/pixel/pk_gold.webp', import.meta.url).href,
-  pk_heal: new URL('../assets/pixel/pk_heal.webp', import.meta.url).href,
+  hero_wanderer: pxUrl('hero_wanderer'),
+  hero_mystic: pxUrl('hero_mystic'),
+  hero_zealot: pxUrl('hero_zealot'),
+  imp: pxUrl('imp'),
+  mini: pxUrl('imp'),
+  dasher: pxUrl('dasher'),
+  spitter: pxUrl('spitter'),
+  mitosis: pxUrl('mitosis'),
+  brute: pxUrl('brute'),
+  elite: pxUrl('brute'),
+  boss: pxUrl('boss'),
+  wp_katana: pxUrl('wp_katana'),
+  wp_flintlock: pxUrl('wp_flintlock'),
+  wp_talisman: pxUrl('wp_talisman'),
+  wp_chakram: pxUrl('wp_chakram'),
+  wp_spear: pxUrl('wp_spear'),
+  wp_staff: pxUrl('wp_staff'),
+  pk_gold: pxUrl('pk_gold'),
+  pk_heal: pxUrl('pk_heal'),
 };
 
 /**
