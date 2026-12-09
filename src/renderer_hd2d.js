@@ -1489,7 +1489,7 @@ export class HD2DRenderer {
 
     for (const id of Object.keys(Q_HERO_SVGS)) {
       const animUrl = PIXEL_SPRITE_URLS[`hero_${id}_anim`] || PIXEL_SPRITE_URLS[`hero_${id}`];
-      const frames = PIXEL_SPRITE_URLS[`hero_${id}_anim`] ? 4 : 1;
+      const frames = PIXEL_SPRITE_URLS[`hero_${id}_anim`] ? 8 : 1;
       makePixelCutout(`hero_${id}`, animUrl, true, this.cutoutMats, false, frames);
     }
     for (const id of Object.keys(Q_ENEMY_SVGS)) {
@@ -1582,9 +1582,11 @@ export class HD2DRenderer {
     this.unitSpriteGeoR = makeOctopathSpriteGeo(false, false, 0, 1);
     this.unitSpriteGeoL = makeOctopathSpriteGeo(true, false, 0, 1);
     this.unitSpriteGeoFlipV = makeOctopathSpriteGeo(false, true, 0, 1);
-    // 4-frame per-entity UV geometries so every hero & enemy animates independently while sharing 1 material per species!
+    // 4-frame (monsters) & 8-frame (PixelLab heroes) per-entity UV geometries with positive winding + upward normals!
     this.unitAnimGeoR = [0, 1, 2, 3].map((f) => makeOctopathSpriteGeo(false, false, f, 4));
     this.unitAnimGeoL = [0, 1, 2, 3].map((f) => makeOctopathSpriteGeo(true, false, f, 4));
+    this.unitAnim8GeoR = [0, 1, 2, 3, 4, 5, 6, 7].map((f) => makeOctopathSpriteGeo(false, false, f, 8));
+    this.unitAnim8GeoL = [0, 1, 2, 3, 4, 5, 6, 7].map((f) => makeOctopathSpriteGeo(true, false, f, 8));
 
     // Soft elliptical Contact AO Shadow puddle grounding every character & monster solidly onto flagstones/sand!
     const aoCv = document.createElement('canvas');
@@ -1685,12 +1687,12 @@ export class HD2DRenderer {
 
     // Title Screen decorative showcase allies (visible only while state === 'title')
     this.titleShowcase = new THREE.Group();
-    const s1 = new THREE.Mesh(this.unitAnimGeoR[0], this.cutoutMats.hero_wanderer);
-    s1.scale.set(2.26, 2.26, 1); s1.position.set(0, 1.09, 0.4); s1.rotation.x = -0.14; s1.castShadow = true; s1.receiveShadow = true;
-    const s2 = new THREE.Mesh(this.unitAnimGeoR[0], this.cutoutMats.hero_mystic);
-    s2.scale.set(2.22, 2.22, 1); s2.position.set(-2.5, 1.07, -0.6); s2.rotation.x = -0.14; s2.castShadow = true; s2.receiveShadow = true;
-    const s3 = new THREE.Mesh(this.unitAnimGeoL[0], this.cutoutMats.hero_zealot);
-    s3.scale.set(2.22, 2.22, 1); s3.position.set(2.5, 1.07, -0.6); s3.rotation.x = -0.14; s3.castShadow = true; s3.receiveShadow = true;
+    const s1 = new THREE.Mesh(this.unitAnim8GeoR[0], this.cutoutMats.hero_wanderer);
+    s1.scale.set(2.60, 2.60, 1); s1.position.set(0, 1.24, 0.4); s1.rotation.x = -0.14; s1.castShadow = true; s1.receiveShadow = true;
+    const s2 = new THREE.Mesh(this.unitAnim8GeoR[0], this.cutoutMats.hero_mystic);
+    s2.scale.set(2.56, 2.56, 1); s2.position.set(-2.5, 1.22, -0.6); s2.rotation.x = -0.14; s2.castShadow = true; s2.receiveShadow = true;
+    const s3 = new THREE.Mesh(this.unitAnim8GeoL[0], this.cutoutMats.hero_zealot);
+    s3.scale.set(2.56, 2.56, 1); s3.position.set(2.5, 1.22, -0.6); s3.rotation.x = -0.14; s3.castShadow = true; s3.receiveShadow = true;
     const sh1 = makeContactShadow(1.36, 0.76); sh1.position.set(0, 0.024, 0.4);
     const sh2 = makeContactShadow(1.26, 0.70); sh2.position.set(-2.5, 0.024, -0.6);
     const sh3 = makeContactShadow(1.34, 0.74); sh3.position.set(2.5, 0.024, -0.6);
@@ -1863,11 +1865,10 @@ export class HD2DRenderer {
     if (isTitle) {
       this.titleShowcase.visible = true;
       this.heroGroup.visible = false;
-      // Gentle staggered 2-frame Octopath idle breathing on Title Screen showcase heroes (F0 <-> F2)
+      // Show crisp PixelLab 8-frame hero stance on Title Screen diorama
       for (let i = 0; i < 3; i++) {
         const mesh = this.titleShowcase.children[i];
-        const bf = Math.floor(t * 2.1 + i * 0.65) % 2 === 0 ? 0 : 2;
-        const targetGeo = i === 2 ? this.unitAnimGeoL[bf] : this.unitAnimGeoR[bf];
+        const targetGeo = i === 2 ? this.unitAnim8GeoL[0] : this.unitAnim8GeoR[0];
         if (mesh.geometry !== targetGeo) mesh.geometry = targetGeo;
       }
       const swayX = Math.sin(t * 0.25) * 2.2;
@@ -1988,34 +1989,35 @@ export class HD2DRenderer {
     this.heroGroup.position.set(hx, 0, hz);
 
     const moving = Math.hypot(p.vx, p.vy) > 18;
-    // Natural 4-frame Octopath walk cycle [F0 Contact -> F1 Near Fwd -> F2 Passing -> F3 Far Fwd] + 2-frame idle breathe [F0 <-> F2]
-    const frameIdx = moving
-      ? (Math.floor(p.walkPhase / 1.55) & 3)
-      : (Math.floor(t * 2.0) % 2 === 0 ? 0 : 2);
     const fc = mat.userData.frameCount || 1;
+    // Silky-smooth 8-frame PixelLab v3 walk cycle (~11.6 fps) while moving, crisp grounded F0 stance when idle!
+    const frameIdx = moving
+      ? (Math.floor(p.walkPhase / 1.12) & (fc - 1))
+      : 0;
 
-    // Grounded subtle stride bounce & natural lean (real leg animation replaces old chess-piece hopping!)
-    const hop = moving ? Math.abs(Math.sin(p.walkPhase)) * 0.038 : 0;
-    const tilt = moving ? Math.sin(p.walkPhase) * 0.02 : 0;
+    // PixelLab frames already bake natural vertical walk bob & cloth flow -> keep mesh rock-steady on Contact AO shadow!
+    const hop = 0;
+    const tilt = 0;
     const faceDir = p.faceDir ?? (Math.cos(p.facing) < -0.1 ? -1 : 1);
-    const heroGeo = fc > 1
-      ? (faceDir < 0 ? this.unitAnimGeoL[frameIdx] : this.unitAnimGeoR[frameIdx])
-      : (faceDir < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR);
+    const heroGeo = fc === 8
+      ? (faceDir < 0 ? this.unitAnim8GeoL[frameIdx] : this.unitAnim8GeoR[frameIdx])
+      : fc === 4
+        ? (faceDir < 0 ? this.unitAnimGeoL[frameIdx] : this.unitAnimGeoR[frameIdx])
+        : (faceDir < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR);
     if (this.heroMesh.geometry !== heroGeo) this.heroMesh.geometry = heroGeo;
     if (this.heroFlashMesh.geometry !== heroGeo) this.heroFlashMesh.geometry = heroGeo;
-    const heroH = 2.18;
+    const heroH = 2.54;
     const sqX = p.squash * heroH;
     const sqY = Math.max(0.62, 2 - p.squash) * heroH;
 
     const invulnPulse = p.invuln > 0 && Math.floor(t * 20) % 2 === 0 && p.dashTime <= 0;
     this.heroMesh.visible = true;
-    this.heroMesh.position.y = 1.04 + hop;
+    this.heroMesh.position.y = 1.21 + hop;
     this.heroMesh.rotation.z = tilt;
     this.heroMesh.scale.set(sqX, sqY, 1);
 
-    // Dynamic grounding Contact AO Shadow beneath hero's feet (shrinks gently when stepping!)
-    const shadowScale = Math.max(0.84, 1 - hop * 0.8);
-    this.heroContactShadow.scale.set(1.26 * shadowScale, 0.70 * shadowScale, 1);
+    // Grounding Contact AO Shadow directly beneath hero's boots
+    this.heroContactShadow.scale.set(1.24, 0.68, 1);
 
     if (p.hitFlash > 0 || invulnPulse) {
       this.heroFlashMesh.visible = true;
@@ -2052,7 +2054,7 @@ export class HD2DRenderer {
         if (m.geometry !== heroGeo) m.geometry = heroGeo;
         m.material.map = mat.map;
         m.material.opacity = ai.alpha * 0.38;
-        m.position.set(this.toWorldX(ai.x), 1.02, this.toWorldZ(ai.y));
+        m.position.set(this.toWorldX(ai.x), 1.20, this.toWorldZ(ai.y));
         m.scale.set(heroH * 0.96, heroH * 0.96, 1);
       } else {
         m.visible = false;

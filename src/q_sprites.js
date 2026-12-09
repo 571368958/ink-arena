@@ -519,7 +519,7 @@ export function createCalligraphyEnsoCanvas(size = 520, R = 186) {
   return cv;
 }
 
-const pxUrl = (name) => new URL(`../assets/pixel/${name}.webp?v=4`, import.meta.url).href;
+const pxUrl = (name) => new URL(`../assets/pixel/${name}.webp?v=5`, import.meta.url).href;
 
 export const PIXEL_SPRITE_URLS = {
   hero_wanderer: pxUrl('hero_wanderer'),

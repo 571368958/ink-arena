@@ -431,11 +431,7 @@ export class InkRenderer {
     }
 
     const moving = Math.hypot(p.vx, p.vy) > 18;
-    const frameIdx = moving
-      ? (Math.floor(p.walkPhase / 1.55) & 3)
-      : (Math.floor(engine.elapsed * 2.0) % 2 === 0 ? 0 : 2);
-    const hop = moving ? Math.abs(Math.sin(p.walkPhase)) * 1.4 : 0;
-    const tilt = moving ? Math.sin(p.walkPhase) * 0.02 : 0;
+    const frameIdx = moving ? (Math.floor(p.walkPhase / 1.12) & 7) : 0;
     const faceDir = p.faceDir ?? (Math.cos(p.facing) < -0.1 ? -1 : 1);
 
     const hKey = this.getHeroSpriteKey(engine);
@@ -444,17 +440,18 @@ export class InkRenderer {
     const sp = animSp || this.sprites[hKey];
     const fsp = animSp ? animFsp : this.flashSprites[hKey];
     if (sp) {
-      const th = 84;
-      ctx.translate(p.x, p.y - 12 - hop);
-      ctx.rotate(tilt);
+      const th = 96;
+      ctx.translate(p.x, p.y - 16);
       ctx.scale(faceDir * p.squash, Math.max(0.62, 2 - p.squash));
       if (animSp) {
-        const fw = animSp.width / 4;
+        const frames = Math.max(1, Math.round(animSp.width / animSp.height));
+        const fw = animSp.width / frames;
         const fh = animSp.height;
-        ctx.drawImage(animSp, frameIdx * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
+        const fi = frameIdx % frames;
+        ctx.drawImage(animSp, fi * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
         if (p.hitFlash > 0 && fsp) {
           ctx.globalAlpha = Math.min(0.85, p.hitFlash * 3.2);
-          ctx.drawImage(fsp, frameIdx * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
+          ctx.drawImage(fsp, fi * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
         }
       } else {
         ctx.drawImage(sp, -th / 2, -th / 2, th, th);
