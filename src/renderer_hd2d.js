@@ -1656,15 +1656,96 @@ export class HD2DRenderer {
     this.titleShowcase.add(s1, s2, s3, sh1, sh2, sh3);
     this.scene.add(this.titleShowcase);
 
-    // 2. Orbiting Wuxia Weapons Pool (6)
+    // 2. Orbiting Wuxia Weapons Pool (6 slots with Tier I~IV progressive qi aura, sacred ring & orbiting spirit wisps!)
+    const makeWeaponRingTex = () => {
+      const cv = document.createElement('canvas');
+      cv.width = 128;
+      cv.height = 128;
+      const c = cv.getContext('2d');
+      const g = c.createRadialGradient(64, 64, 24, 64, 64, 60);
+      g.addColorStop(0.0, 'rgba(255, 220, 120, 0.0)');
+      g.addColorStop(0.68, 'rgba(255, 180, 72, 0.14)');
+      g.addColorStop(0.84, 'rgba(255, 118, 52, 0.72)');
+      g.addColorStop(0.92, 'rgba(255, 232, 148, 0.92)');
+      g.addColorStop(1.0, 'rgba(255, 180, 72, 0.0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(64, 64, 60, 0, Math.PI * 2);
+      c.fill();
+      // 8 tiny ancient gold rune notches around the sacred Tier IV halo
+      c.strokeStyle = 'rgba(255, 238, 170, 0.92)';
+      c.lineWidth = 3;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        c.beginPath();
+        c.moveTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44);
+        c.lineTo(64 + Math.cos(a) * 56, 64 + Math.sin(a) * 56);
+        c.stroke();
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+    this.weaponRingTex = makeWeaponRingTex();
+    const wpRingGeo = new THREE.PlaneGeometry(1, 1);
+
     this.weaponPool = [];
     for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(this.unitSpriteGeoR, this.weaponMats.katana);
-      m.castShadow = true;
-      m.rotation.x = -0.14;
-      m.visible = false;
-      this.scene.add(m);
-      this.weaponPool.push(m);
+      const g = new THREE.Group();
+      const mesh = new THREE.Mesh(this.unitSpriteGeoR, this.weaponMats.katana);
+      mesh.castShadow = true;
+      mesh.rotation.x = -0.14;
+      g.add(mesh);
+
+      // Tier II~IV soft qi aura glow behind the weapon
+      const auraMat = new THREE.SpriteMaterial({
+        map: this.warmHaloTex,
+        color: '#52E5C6',
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const aura = new THREE.Sprite(auraMat);
+      aura.position.set(0, 0, -0.05);
+      aura.visible = false;
+      g.add(aura);
+
+      // Tier IV rotating sacred golden-cinnabar talisman ring
+      const ringMat = new THREE.MeshBasicMaterial({
+        map: this.weaponRingTex,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const ring = new THREE.Mesh(wpRingGeo, ringMat);
+      ring.position.set(0, 0, -0.07);
+      ring.rotation.x = -0.14;
+      ring.visible = false;
+      g.add(ring);
+
+      // Tier III (1 wisp) & Tier IV (2 counter-orbiting spirit flames)
+      const wisps = [];
+      for (let k = 0; k < 2; k++) {
+        const wm = new THREE.SpriteMaterial({
+          map: this.warmHaloTex,
+          color: k === 0 ? '#FFE278' : '#FF5A32',
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        const ws = new THREE.Sprite(wm);
+        ws.visible = false;
+        g.add(ws);
+        wisps.push({ sp: ws, mat: wm });
+      }
+
+      g.visible = false;
+      this.scene.add(g);
+      this.weaponPool.push({ g, mesh, aura, auraMat, ring, ringMat, wisps });
     }
 
     // 3. Dash Afterimage Pool (14)
@@ -2007,7 +2088,7 @@ export class HD2DRenderer {
   }
 
   hideAllPools() {
-    for (const m of this.weaponPool) m.visible = false;
+    for (const slot of this.weaponPool) slot.g.visible = false;
     for (const m of this.afterimagePool) m.visible = false;
     for (const e of this.enemyPool) e.g.visible = false;
     for (const c of this.corpsePool) c.visible = false;
@@ -2109,33 +2190,46 @@ export class HD2DRenderer {
 
   syncWeapons(engine, t) {
     const sizeTable = {
-      katana: [0.92, 0.92],
-      flintlock: [0.88, 0.88],
-      talisman: [0.85, 0.85],
-      chakram: [0.80, 0.80],
-      spear: [1.04, 1.04],
-      staff: [0.98, 0.98],
+      katana: [0.94, 0.94],
+      flintlock: [0.90, 0.90],
+      talisman: [0.88, 0.88],
+      chakram: [0.82, 0.82],
+      spear: [1.06, 1.06],
+      staff: [1.00, 1.00],
     };
+    const tierVisuals = [
+      null,
+      { scale: 1.00, auraColor: null,      auraOp: 0.00, ring: false, wispCount: 0 }, // Tier 1 凡品
+      { scale: 1.06, auraColor: '#52E5C6', auraOp: 0.34, ring: false, wispCount: 0 }, // Tier 2 精工 · 青玉剑气
+      { scale: 1.13, auraColor: '#FFD25C', auraOp: 0.44, ring: false, wispCount: 1 }, // Tier 3 传世 · 鎏金灵韵
+      { scale: 1.20, auraColor: '#FF562E', auraOp: 0.56, ring: true,  wispCount: 2 }, // Tier 4 绝世 · 朱炎神威
+    ];
     const wList = engine.weapons || [];
     for (let i = 0; i < this.weaponPool.length; i++) {
-      const m = this.weaponPool[i];
+      const slot = this.weaponPool[i];
       if (i < wList.length && wList[i].wx !== undefined) {
         const w = wList[i];
+        const m = slot.mesh;
+        const tier = Math.max(1, Math.min(4, w.tier || 1));
+        const tv = tierVisuals[tier] || tierVisuals[1];
         const mat = this.weaponMats[w.id] || this.weaponMats.katana;
         if (m.material !== mat) m.material = mat;
-        m.visible = true;
+        slot.g.visible = true;
 
-        const kickX = Math.cos(w.angle) * w.kick;
-        const kickY = Math.sin(w.angle) * w.kick;
+        const kickMag = Math.abs(w.kick || 0);
+        const kickX = Math.cos(w.angle) * (w.kick || 0);
+        const kickY = Math.sin(w.angle) * (w.kick || 0);
         const wx = this.toWorldX(w.wx + kickX);
         const wz = this.toWorldZ(w.wy + kickY);
-        const bob = Math.sin(t * 4.2 + i * 1.4) * 0.06;
-        m.position.set(wx, 0.78 + bob, wz);
+        const bob = Math.sin(t * (4.2 + tier * 0.45) + i * 1.4) * (0.055 + tier * 0.008);
+        slot.g.position.set(wx, 0.78 + bob, wz);
 
-        const [sw, sh] = sizeTable[w.id] || [0.92, 0.92];
+        const [bw, bh] = sizeTable[w.id] || [0.92, 0.92];
+        const sw = bw * tv.scale;
+        const sh = bh * tv.scale;
         if (w.id === 'chakram') {
           if (m.geometry !== this.unitSpriteGeoR) m.geometry = this.unitSpriteGeoR;
-          m.rotation.z = -t * 7.5;
+          m.rotation.z = -t * (7.5 + tier * 1.8);
           m.scale.set(sw, sh, 1);
         } else if (w.id === 'talisman') {
           if (m.geometry !== this.unitSpriteGeoR) m.geometry = this.unitSpriteGeoR;
@@ -2149,8 +2243,54 @@ export class HD2DRenderer {
           m.rotation.z = -w.angle + (flipY < 0 ? Math.PI * 0.25 : -Math.PI * 0.25);
           m.scale.set(sw, sh, 1);
         }
+
+        // Progressive Tier II~IV Aura Glow (flares crisply on every strike recoil!)
+        if (tv.auraColor) {
+          const strikeBoost = kickMag > 1.2 ? 0.24 : 0;
+          const breath = 0.85 + 0.15 * Math.sin(t * (5.2 + tier) + i * 1.7);
+          slot.aura.visible = true;
+          slot.auraMat.color.set(tv.auraColor);
+          slot.auraMat.opacity = Math.min(0.88, (tv.auraOp + strikeBoost) * breath);
+          const auraSc = (sw * (1.25 + tier * 0.12)) * (kickMag > 1.2 ? 1.18 : breath);
+          slot.aura.scale.set(auraSc, auraSc, 1);
+        } else {
+          slot.aura.visible = false;
+        }
+
+        // Tier IV Mythic Rotating Sacred Rune Halo
+        if (tv.ring) {
+          slot.ring.visible = true;
+          slot.ring.rotation.z = t * 2.2 + i * 0.9;
+          const ringSc = sw * (1.16 + 0.08 * Math.sin(t * 6 + i));
+          slot.ring.scale.set(ringSc, ringSc, 1);
+          slot.ringMat.opacity = 0.56 + (kickMag > 1.2 ? 0.26 : 0.10 * Math.sin(t * 6 + i));
+        } else {
+          slot.ring.visible = false;
+        }
+
+        // Tier III (1 gold wisp) & Tier IV (2 counter-orbiting gold & crimson spirit flames)
+        for (let k = 0; k < slot.wisps.length; k++) {
+          const ws = slot.wisps[k];
+          if (k < tv.wispCount) {
+            ws.sp.visible = true;
+            const spd = (k === 0 ? 4.4 : -3.8);
+            const orbA = t * spd + i * 2.1 + k * Math.PI;
+            const orbR = sw * (0.46 + k * 0.08);
+            ws.sp.position.set(
+              Math.cos(orbA) * orbR,
+              Math.sin(orbA) * orbR * 0.72,
+              0.04
+            );
+            const wsSc = (0.34 + 0.08 * Math.sin(t * 11 + k * 2)) * (tier === 4 ? 1.18 : 0.95);
+            ws.sp.scale.set(wsSc, wsSc, 1);
+            ws.mat.color.set(tier === 4 && k === 1 ? '#FF4E2A' : '#FFE482');
+            ws.mat.opacity = 0.85;
+          } else {
+            ws.sp.visible = false;
+          }
+        }
       } else {
-        m.visible = false;
+        slot.g.visible = false;
       }
     }
   }

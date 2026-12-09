@@ -145,7 +145,16 @@ export class GameEngine {
       baseStats: { ...charDef.stats },
     };
 
-    charDef.startWeapons.forEach((wId) => this.addWeapon(wId, 1));
+    if (typeof window !== 'undefined' && window.location?.search?.includes('preview=weapons')) {
+      this.addWeapon('katana', 1);
+      this.addWeapon('flintlock', 2);
+      this.addWeapon('talisman', 2);
+      this.addWeapon('spear', 3);
+      this.addWeapon('staff', 4);
+      this.addWeapon('chakram', 4);
+    } else {
+      charDef.startWeapons.forEach((wId) => this.addWeapon(wId, 1));
+    }
     charDef.startMutations.forEach((mId) => this.mutations.add(mId));
 
     this.recalcStats(true);

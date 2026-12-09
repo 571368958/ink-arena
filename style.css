@@ -550,9 +550,13 @@ html, body {
   box-shadow: none;
 }
 
-.hud-weapon-slot.tier-2 { border-color: var(--vermilion); background: #FDF0EC; }
-.hud-weapon-slot.tier-3 { border-color: var(--gold-dark); background: #FCF6E3; box-shadow: 2px 2px 0 var(--gold-dark); }
-.hud-weapon-slot.tier-4 { border-color: var(--vermilion); background: var(--ink); color: var(--gold-bright); box-shadow: 2px 2px 0 var(--vermilion); }
+@keyframes tier4Pulse {
+  0%, 100% { box-shadow: 2px 2px 0 var(--vermilion), 0 0 8px rgba(232, 67, 46, 0.55); }
+  50% { box-shadow: 2px 2px 0 var(--gold-bright), 0 0 14px rgba(244, 198, 76, 0.85); }
+}
+.hud-weapon-slot.tier-2 { border-color: #2B9E88; background: #ECF9F5; box-shadow: 0 0 6px rgba(64, 212, 184, 0.35); }
+.hud-weapon-slot.tier-3 { border-color: var(--gold-dark); background: #FCF6E3; box-shadow: 2px 2px 0 var(--gold-dark), 0 0 8px rgba(234, 184, 68, 0.45); }
+.hud-weapon-slot.tier-4 { border-color: var(--vermilion); background: var(--ink); color: var(--gold-bright); animation: tier4Pulse 1.8s ease-in-out infinite; }
 
 .weapon-glyph {
   font-family: var(--font-serif);
