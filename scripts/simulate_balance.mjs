@@ -249,7 +249,7 @@ function runSuite(label, botType, difficulty, runs = 12) {
 }
 
 const t0 = Date.now();
-console.log('==================== 墨刃·异变 MONTE CARLO BALANCE REPORT ====================');
+console.log('==================== 墨刹 MONTE CARLO BALANCE REPORT ====================');
 runSuite('AFK_Bot (Normal)', 'afk', 'normal', 12);
 runSuite('Casual_Bot (Normal)', 'casual', 'normal', 12);
 runSuite('Tryhard_Bot (Normal)', 'tryhard', 'normal', 12);

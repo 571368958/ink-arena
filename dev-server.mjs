@@ -47,5 +47,5 @@ const server = http.createServer((req, res) => {
 
 const HOST = process.env.HOST || '127.0.0.1';
 server.listen(PORT, HOST, () => {
-  console.log(`Ink & Vermilion running at http://${HOST}:${PORT}`);
+  console.log(`Ink Sanctum (墨刹) running at http://${HOST}:${PORT}`);
 });
