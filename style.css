@@ -1172,20 +1172,6 @@ html, body {
   box-shadow: 0 0 0 3px #EAB844, 0 18px 46px rgba(176, 26, 18, 0.42);
 }
 
-.desperate-art {
-  display: none;
-}
-
-.is-desperate .desperate-art {
-  display: block;
-  width: min(100%, 500px);
-  aspect-ratio: 2.8;
-  margin: -8px auto 8px;
-  background: url("./assets/ink-lotus-revival.webp") center / cover no-repeat;
-  mix-blend-mode: multiply;
-  mask-image: radial-gradient(ellipse at center, #000 51%, transparent 81%);
-}
-
 .levelup-panel.is-desperate .modal-seal {
   background: radial-gradient(circle at 35% 30%, #E84426 0%, #9E1410 100%);
   color: #FFE9A8;
