@@ -1773,12 +1773,12 @@ export class HD2DRenderer {
 
   syncWeapons(engine, t) {
     const sizeTable = {
-      katana: [1.18, 1.18],
-      flintlock: [1.14, 1.14],
-      talisman: [1.10, 1.10],
-      chakram: [1.02, 1.02],
-      spear: [1.34, 1.34],
-      staff: [1.26, 1.26],
+      katana: [0.92, 0.92],
+      flintlock: [0.88, 0.88],
+      talisman: [0.85, 0.85],
+      chakram: [0.80, 0.80],
+      spear: [1.04, 1.04],
+      staff: [0.98, 0.98],
     };
     const wList = engine.weapons || [];
     for (let i = 0; i < this.weaponPool.length; i++) {
@@ -1793,10 +1793,10 @@ export class HD2DRenderer {
         const kickY = Math.sin(w.angle) * w.kick;
         const wx = this.toWorldX(w.wx + kickX);
         const wz = this.toWorldZ(w.wy + kickY);
-        const bob = Math.sin(t * 4.2 + i * 1.4) * 0.08;
-        m.position.set(wx, 0.9 + bob, wz);
+        const bob = Math.sin(t * 4.2 + i * 1.4) * 0.06;
+        m.position.set(wx, 0.78 + bob, wz);
 
-        const [sw, sh] = sizeTable[w.id] || [1.18, 1.18];
+        const [sw, sh] = sizeTable[w.id] || [0.92, 0.92];
         if (w.id === 'chakram') {
           if (m.geometry !== this.unitSpriteGeoR) m.geometry = this.unitSpriteGeoR;
           m.rotation.z = -t * 7.5;
