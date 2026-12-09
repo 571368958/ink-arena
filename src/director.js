@@ -316,17 +316,17 @@ export class FlowDirector {
     const diff = DIFFICULTIES[engine.difficulty] || DIFFICULTIES.normal;
     // Hidden Mythic Relic secret pressure reduction (~1/50 runs godlike fantasy!)
     const mythicMult = engine.ownedItems?.includes('mythic_seal') ? 0.68 : 1.0;
-    const rhythmSpawnMult = this.rhythmPhase === 'breather' ? 0.80 : 1.18;
-    const rhythmSpeedMult = this.rhythmPhase === 'breather' ? 0.93 : 1.05;
+    const rhythmSpawnMult = this.rhythmPhase === 'breather' ? 0.76 : 1.12;
+    const rhythmSpeedMult = this.rhythmPhase === 'breather' ? 0.93 : 1.04;
 
     // 6. Compute Flow Channel Output:
     // Let base wave scaling carry the real challenge, while Director gently nudges HP & crowd without penalizing glass-cannon DPS!
     const refDps = Math.max(28, waveFloorDps * 1.05);
     const powerRatio = Math.max(0.85, Math.min(2.6, this.currentTargetDps / refDps));
 
-    const hpScale = Math.max(0.92, Math.min(1.62, Math.pow(powerRatio, 0.36))) * mythicMult;
-    const spawnRateMult = Math.max(0.88, Math.min(1.48, Math.pow(powerRatio, 0.22))) * rhythmSpawnMult * mythicMult * (diff.id === 'asura' ? 1.12 : 1.0);
-    const targetMaxEnemies = Math.min(76, Math.round((17 + engine.wave * 5.0) * Math.pow(powerRatio, 0.20)));
+    const hpScale = Math.max(0.92, Math.min(1.58, Math.pow(powerRatio, 0.35))) * mythicMult;
+    const spawnRateMult = Math.max(0.85, Math.min(1.36, Math.pow(powerRatio, 0.20))) * rhythmSpawnMult * mythicMult * (diff.id === 'asura' ? 1.10 : 1.0);
+    const targetMaxEnemies = Math.min(44, Math.round((13 + engine.wave * 2.8) * Math.pow(powerRatio, 0.18)));
 
     this.lastMetrics = {
       effDps: Math.round(metrics.effDps),

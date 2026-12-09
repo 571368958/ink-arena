@@ -1077,8 +1077,8 @@ export class GameEngine {
     sound.taiko(true);
     const midElites = this.waveCfg?.midElites || 0;
     this.cb.onBanner?.(midElites > 0 ? `赤甲鬼将增援 · 远程妖阵合围!` : `墨潮奇袭 · 妖灯合围!`);
-    const count = Math.min(8, 4 + Math.floor(this.wave * 0.6));
-    const maxSpitters = Math.min(7, 2 + this.wave);
+    const count = Math.min(6, 3 + Math.floor(this.wave * 0.4));
+    const maxSpitters = Math.min(5, 2 + Math.floor(this.wave * 0.5));
     let curSpitters = this.enemies.filter((e) => e.kind === 'spitter').length +
       this.spawnMarkers.filter((m) => m.kind === 'spitter').length;
     const ringR = 370;
@@ -1144,17 +1144,17 @@ export class GameEngine {
     const cfg = this.waveCfg;
     const dm = this.director?.lastMetrics || { spawnRateMult: 1, targetMaxEnemies: 42, rhythm: 'push' };
     this.spawnTimer -= dt * Math.max(0.55, dm.spawnRateMult);
-    const maxCap = Math.min(54, Math.max(14, dm.targetMaxEnemies || 42));
+    const maxCap = Math.min(40, Math.max(12, dm.targetMaxEnemies || 32));
     // Include pending spawnMarkers in cap so AoE screen-clears never cause runaway 500-mob queues & 9000-gold snowballs!
     const totalActive = this.enemies.length + this.spawnMarkers.length;
     if (this.spawnTimer <= 0 && this.waveTimeLeft > 1.5 && totalActive < maxCap) {
-      this.spawnTimer = Math.max(0.28, cfg.spawnInterval);
+      this.spawnTimer = Math.max(0.36, cfg.spawnInterval);
       const rawBatch = dm.rhythm === 'breather'
-        ? Math.max(1, Math.floor((1 + Math.floor(this.wave / 3)) * 0.7))
-        : Math.min(3, 1 + Math.floor((this.wave + 1) / 3));
+        ? 1
+        : (this.wave >= 8 ? 3 : this.wave >= 3 ? 2 : 1);
       const batch = Math.min(rawBatch, Math.max(1, maxCap - totalActive));
       // Keep a lively squad of ranged spitters on screen without letting them snowball into an undodgeable sniper wall!
-      const maxSpitters = Math.min(7, 2 + this.wave);
+      const maxSpitters = Math.min(5, 2 + Math.floor(this.wave * 0.5));
       let curSpitters = this.enemies.filter((e) => e.kind === 'spitter').length +
         this.spawnMarkers.filter((m) => m.kind === 'spitter').length;
       for (let i = 0; i < batch; i++) {
@@ -1196,14 +1196,14 @@ export class GameEngine {
   spawnEnemy(kind, x, y) {
     const cfg = this.waveCfg;
     const templates = {
-      imp:     { name: '噬墨妖猫', hp: 30,   speed: 142, radius: 17, dmg: 10, gold: 2, xp: 5,   shape: 'diamond' },
-      spitter: { name: '鬼面赤灯笼', hp: 34,  speed: 100, radius: 17, dmg: 10, gold: 3, xp: 8,   shape: 'eye', shootCd: rand(1.6, 2.35) },
-      dasher:  { name: '冲阵牛妖', hp: 44,   speed: 118, radius: 19, dmg: 14, gold: 3, xp: 8,   shape: 'arrow', dashCd: rand(1.65, 2.45) },
-      mitosis: { name: '墨眼史莱姆', hp: 58,  speed: 102, radius: 21, dmg: 12, gold: 4, xp: 10,  shape: 'hex' },
-      mini:    { name: '小墨猫仔', hp: 18,   speed: 175, radius: 10, dmg: 9,  gold: 1, xp: 3,   shape: 'circle' },
-      brute:   { name: '赤鬼力士', hp: 150,  speed: 82,  radius: 28, dmg: 20, gold: 7, xp: 16,  shape: 'square' },
-      elite:   { name: '赤甲大鬼将', hp: 820,  speed: 116, radius: 34, dmg: 28, gold: 28, xp: 50, shape: 'elite', shootCd: 1.75, dashCd: 5.8 },
-      boss:    { name: this.wave < 10 ? '无面墨尊·分身' : '无面墨尊', hp: 3300, speed: 110, radius: 46, dmg: 36, gold: 80, xp: 120, shape: 'boss', shootCd: 1.25, dashCd: 4.8, phase: 0 },
+      imp:     { name: '噬墨妖猫', hp: 30,   speed: 142, radius: 17, dmg: 9,  gold: 2, xp: 5,   shape: 'diamond' },
+      spitter: { name: '鬼面赤灯笼', hp: 34,  speed: 100, radius: 17, dmg: 9,  gold: 3, xp: 8,   shape: 'eye', shootCd: rand(1.75, 2.55) },
+      dasher:  { name: '冲阵牛妖', hp: 44,   speed: 118, radius: 19, dmg: 12, gold: 3, xp: 8,   shape: 'arrow', dashCd: rand(1.75, 2.60) },
+      mitosis: { name: '墨眼史莱姆', hp: 58,  speed: 102, radius: 21, dmg: 11, gold: 4, xp: 10,  shape: 'hex' },
+      mini:    { name: '小墨猫仔', hp: 18,   speed: 175, radius: 10, dmg: 8,  gold: 1, xp: 3,   shape: 'circle' },
+      brute:   { name: '赤鬼力士', hp: 150,  speed: 82,  radius: 28, dmg: 17, gold: 7, xp: 16,  shape: 'square' },
+      elite:   { name: '赤甲大鬼将', hp: 820,  speed: 116, radius: 34, dmg: 25, gold: 28, xp: 50, shape: 'elite', shootCd: 1.85, dashCd: 5.8 },
+      boss:    { name: this.wave < 10 ? '无面墨尊·分身' : '无面墨尊', hp: 3300, speed: 110, radius: 46, dmg: 32, gold: 80, xp: 120, shape: 'boss', shootCd: 1.35, dashCd: 4.8, phase: 0 },
     };
 
     const t = templates[kind] || templates.imp;
@@ -1801,10 +1801,14 @@ export class GameEngine {
       return;
     }
 
-    // Brotato-style armor mitigation formula
+    // Brotato-style armor mitigation formula + Anti-One-Shot cap (healthy players can't be literally 1-shot!)
     const armor = this.computedStats.armor;
     const mult = armor >= 0 ? 15 / (15 + armor) : 1 + Math.abs(armor) * 0.07;
     let dmg = Math.max(1, Math.round(rawDmg * mult));
+    if (p.hp >= p.maxHp * 0.45) {
+      dmg = Math.min(dmg, Math.max(18, Math.round(p.maxHp * 0.42)));
+    }
+    const displayDmg = dmg;
 
     // Absorb with Leaf Gold Shield first!
     if (p.shield > 0) {
@@ -1814,7 +1818,7 @@ export class GameEngine {
     }
 
     p.hp = Math.max(0, p.hp - dmg);
-    p.invuln = 0.55;
+    p.invuln = 0.62;
     p.hitFlash = 0.25;
     p.squash = 0.78;
     this.director.recordPlayerStress(0.35);
@@ -1827,7 +1831,7 @@ export class GameEngine {
     this.popups.push({
       x: p.x,
       y: p.y - 28,
-      text: `-${rawDmg}`,
+      text: `-${displayDmg}`,
       color: '#D63324',
       scale: 1.15,
       life: 0.65,

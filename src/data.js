@@ -647,22 +647,22 @@ export const DIFFICULTIES = {
     name: '入墨·标准',
     desc: '土豆兄弟式高压曲线：须持续走位吃钱、避开咒印与弹幕',
     hpMult: 0.96,
-    dmgMult: 0.92,
-    speedMult: 1.02,
-    spawnRateMult: 1.10,
-    bulletSpeedMult: 1.05,
-    goldMult: 1.0,
+    dmgMult: 0.91,
+    speedMult: 1.01,
+    spawnRateMult: 0.98,
+    bulletSpeedMult: 1.03,
+    goldMult: 1.02,
   },
   asura: {
     id: 'asura',
     name: '血劫·修罗',
-    desc: '怪量 +22%、血量 +22%、弹幕狂暴加速，硬核刀尖起舞（魂印 +15%）',
+    desc: '怪量 +18%、血量 +22%、弹幕狂暴加速，硬核刀尖起舞（魂印 +18%）',
     hpMult: 1.22,
     dmgMult: 1.06,
-    speedMult: 1.10,
-    spawnRateMult: 1.22,
-    bulletSpeedMult: 1.16,
-    goldMult: 1.15,
+    speedMult: 1.09,
+    spawnRateMult: 1.18,
+    bulletSpeedMult: 1.15,
+    goldMult: 1.18,
   },
 };
 
@@ -688,13 +688,13 @@ export function getWaveConfig(wave, diffId = 'normal') {
 
   const isElite = (startElites + midElites) > 0;
   const duration = wave === 10 ? 58 : isBoss ? 48 : Math.min(46, 24 + wave * 2.1);
-  const baseInterval = Math.max(0.32, 0.88 - wave * 0.052);
+  const baseInterval = Math.max(0.46, 0.98 - wave * 0.044);
   const spawnInterval = baseInterval / diff.spawnRateMult;
-  // Balanced ramp: crisp regular mobs + heavy Boss/Elite base HP & 3x more major encounters!
+  // Balanced ramp: crisp readable waves + heavy Boss/Elite encounters without Wave 5+ mob flooding or one-shots!
   const hpMult = (0.90 + (wave - 1) * 0.34 + Math.pow(Math.max(0, wave - 2), 1.36) * 0.20) * diff.hpMult;
-  const dmgMult = (0.70 + (wave - 1) * 0.102 + Math.pow(Math.max(0, wave - 3), 1.08) * 0.022) * diff.dmgMult;
-  const waveSpeedBoost = 1 + Math.max(0, wave - 2) * 0.025;
-  const waveBulletBoost = 1 + Math.max(0, wave - 2) * 0.028;
+  const dmgMult = (0.68 + (wave - 1) * 0.072 + Math.pow(Math.max(0, wave - 4), 1.05) * 0.015) * diff.dmgMult;
+  const waveSpeedBoost = 1 + Math.max(0, wave - 2) * 0.022;
+  const waveBulletBoost = 1 + Math.max(0, wave - 2) * 0.024;
 
   // High ranged ratio (33% Wave 1 -> 40-46% Waves 2-10) so dodging & positioning stay meaningful!
   let pool;
@@ -719,7 +719,7 @@ export function getWaveConfig(wave, diffId = 'normal') {
     speedMult: diff.speedMult * waveSpeedBoost,
     bulletSpeedMult: diff.bulletSpeedMult * waveBulletBoost,
     goldMult: diff.goldMult,
-    hazardInterval: wave >= 2 ? Math.max(1.45, 4.1 - wave * 0.30) : 999,
+    hazardInterval: wave >= 2 ? Math.max(1.85, 4.35 - wave * 0.25) : 999,
     pool,
     isBoss,
     isElite,
