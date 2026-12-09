@@ -159,7 +159,7 @@ export class HD2DRenderer {
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(this.viewW, this.viewH);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
 
@@ -197,7 +197,7 @@ export class HD2DRenderer {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(this.viewW, this.viewH),
-      0.2,
+      0.13,
       0.45,
       0.86
     );
@@ -216,12 +216,12 @@ export class HD2DRenderer {
     if (mode === 'noon') {
       this.scene.background.set('#B8D2EC');
       this.scene.fog.color.set('#C9D8E6');
-      this.sunLight.color.set('#FFF3DC');
-      this.sunLight.intensity = 2.45;
+      this.sunLight.color.set('#FFF2DF');
+      this.sunLight.intensity = 2.15;
       this.sunOffset = new THREE.Vector3(15, 25, 12);
-      this.hemiLight.color.set('#9BC3F2');
-      this.hemiLight.groundColor.set('#7E6B58');
-      this.hemiLight.intensity = 0.94;
+      this.hemiLight.color.set('#C0C9D7');
+      this.hemiLight.groundColor.set('#968778');
+      this.hemiLight.intensity = 1.08;
       if (this.matWindow) this.matWindow.emissiveIntensity = 0.25;
       for (const l of this.lanternLights || []) {
         l.pl.intensity = 1.0;
@@ -244,16 +244,16 @@ export class HD2DRenderer {
     } else {
       this.scene.background.set('#182238');
       this.scene.fog.color.set('#1C2842');
-      this.sunLight.color.set('#94BAF8');
-      this.sunLight.intensity = 1.28;
+      this.sunLight.color.set('#AFC2E2');
+      this.sunLight.intensity = 1.48;
       this.sunOffset = new THREE.Vector3(-14, 22, 11);
-      this.hemiLight.color.set('#44629C');
-      this.hemiLight.groundColor.set('#282B3A');
-      this.hemiLight.intensity = 0.78;
-      if (this.matWindow) this.matWindow.emissiveIntensity = 1.95;
+      this.hemiLight.color.set('#8191AF');
+      this.hemiLight.groundColor.set('#514B56');
+      this.hemiLight.intensity = 1.02;
+      if (this.matWindow) this.matWindow.emissiveIntensity = 1.42;
       for (const l of this.lanternLights || []) {
-        l.pl.intensity = 5.4;
-        l.bulbMat.emissiveIntensity = 3.2;
+        l.pl.intensity = 4.8;
+        l.bulbMat.emissiveIntensity = 2.55;
       }
     }
   }
@@ -353,7 +353,7 @@ export class HD2DRenderer {
     } else if (d.type === 'crit_x') {
       c.translate(d.x, d.y);
       c.rotate(Math.random() * 0.6 - 0.3);
-      c.strokeStyle = 'rgba(214, 51, 36, 0.45)';
+      c.strokeStyle = 'rgba(154, 114, 59, 0.32)';
       c.lineWidth = 3.2;
       c.lineCap = 'round';
       const s = d.r || 18;
@@ -369,28 +369,6 @@ export class HD2DRenderer {
   // ==================== PIXEL-TEXTURED 3D CRIMSON MAPLE ZEN TEMPLE COURTYARD ====================
   buildCourtyardDiorama() {
     this.lanternLights = [];
-
-    // 1. Warm Ivory Raked-Sand Karesansui Garden Texture (枯山水米白耙纹砂庭 — natural Xuan-paper contrast!)
-    const karesansuiTex = makePixelTex(64, 64, (c, w, h) => {
-      c.fillStyle = '#EAE0CA';
-      c.fillRect(0, 0, w, h);
-      // Subtle horizontal zen sand raking grooves (枯山水耙纹)
-      for (let y = 0; y < h; y += 8) {
-        c.fillStyle = '#F2EAD8';
-        c.fillRect(0, y, w, 3);
-        c.fillStyle = '#DDD0B6';
-        c.fillRect(0, y + 4, w, 2);
-        c.fillStyle = 'rgba(95, 82, 64, 0.14)';
-        c.fillRect(0, y + 6, w, 1);
-      }
-      // Fine mineral sand speckles
-      for (let i = 0; i < 95; i++) {
-        const px = (i * 29 + (i >> 2) * 7) % w;
-        const py = (i * 43 + (i >> 1) * 11) % h;
-        c.fillStyle = i % 3 === 0 ? 'rgba(255,253,246,0.45)' : 'rgba(110,94,72,0.14)';
-        c.fillRect(px, py, 2, 2);
-      }
-    }, 14, 10);
 
     // 2. Outer mossy mountain-temple stone grounds
     const outerStoneTex = makePixelTex(64, 64, (c, w, h) => {
@@ -410,9 +388,9 @@ export class HD2DRenderer {
 
     // 3. Weathered Blue-Grey Temple Flagstone Walkway (古寺青石板道)
     const flagstoneTex = makePixelTex(64, 64, (c, w, h) => {
-      c.fillStyle = '#73767A';
+      c.fillStyle = '#A09B8F';
       c.fillRect(0, 0, w, h);
-      const stones = ['#7E8185', '#6C6F73', '#85888A', '#66696D'];
+      const stones = ['#A6A297', '#A39F94', '#A8A499', '#A19E94'];
       for (let row = 0; row < 4; row++) {
         const y = row * 16;
         const off = (row % 2) * 16;
@@ -420,9 +398,9 @@ export class HD2DRenderer {
           const x = col * 32 + off;
           c.fillStyle = stones[(row * 3 + col + 8) % stones.length];
           c.fillRect(x + 1, y + 1, 30, 14);
-          c.fillStyle = 'rgba(242, 236, 222, 0.22)';
+          c.fillStyle = 'rgba(242, 236, 222, 0.12)';
           c.fillRect(x + 1, y + 1, 30, 1);
-          c.fillStyle = 'rgba(26, 24, 22, 0.36)';
+          c.fillStyle = 'rgba(44, 41, 37, 0.18)';
           c.fillRect(x, y, 32, 1);
           c.fillRect(x, y, 1, 16);
         }
@@ -456,18 +434,18 @@ export class HD2DRenderer {
 
     // 5. Ribbed Dark Charcoal Chinese Clay Roof Tiles (黛瓦)
     const roofTileTex = makePixelTex(32, 32, (c, w, h) => {
-      c.fillStyle = '#2E3138';
+      c.fillStyle = '#30333A';
       c.fillRect(0, 0, w, h);
       for (let x = 0; x < w; x += 4) {
-        c.fillStyle = '#3C404A';
+        c.fillStyle = '#42464C';
         c.fillRect(x, 0, 2, h);
-        c.fillStyle = '#22242A';
+        c.fillStyle = '#272A2F';
         c.fillRect(x + 2, 0, 2, h);
       }
       for (let y = 0; y < h; y += 8) {
         c.fillStyle = 'rgba(255, 250, 240, 0.1)';
         c.fillRect(0, y, w, 1);
-        c.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        c.fillStyle = 'rgba(0, 0, 0, 0.22)';
         c.fillRect(0, y + 7, w, 1);
       }
     }, 10, 3);
@@ -486,12 +464,16 @@ export class HD2DRenderer {
     }, 1, 1);
 
     // 7. Lacquered Vermilion Temple Wood & Dark Timber
-    const redTimberTex = makePixelTex(16, 32, (c, w, h) => {
-      c.fillStyle = '#9E261C';
+    const redTimberTex = makePixelTex(32, 64, (c, w, h) => {
+      c.fillStyle = '#7D4032';
       c.fillRect(0, 0, w, h);
       for (let x = 0; x < w; x += 4) {
-        c.fillStyle = x % 8 === 0 ? '#B22F23' : '#8A1F16';
+        c.fillStyle = x % 8 === 0 ? '#8E493A' : '#6C382D';
         c.fillRect(x, 0, 3, h);
+      }
+      for (let i = 0; i < 25; i++) {
+        c.fillStyle = i % 3 === 0 ? '#A66B51' : '#61372E';
+        c.fillRect((i * 13) % w, (i * 29) % h, 1, 2 + i % 6);
       }
     }, 1, 2);
 
@@ -524,12 +506,22 @@ export class HD2DRenderer {
         }
       }, 1, 1);
 
-    const mapleBrightTex = makeFoliageTex(['#F26338', '#DC3724', '#B42218', '#7F1610']);
-    const mapleGoldTex = makeFoliageTex(['#F2A83B', '#E25B28', '#C6311F', '#8F1C14']);
+    const mapleBrightTex = makeFoliageTex(['#BD6B4B', '#A25138', '#884435', '#61322B']);
+    const mapleGoldTex = makeFoliageTex(['#C9995A', '#B77B47', '#9C5A3C', '#744235']);
     const pineLeafTex = makeFoliageTex(['#436B46', '#315436', '#223D27', '#16291B']);
 
     const matOuter = new THREE.MeshStandardMaterial({ map: outerStoneTex, roughness: 0.94 });
-    const matSand = new THREE.MeshStandardMaterial({ map: karesansuiTex, roughness: 0.92 });
+    const matSand = new THREE.MeshStandardMaterial({ color: '#E5D8C2', roughness: 0.96 });
+    const sandUrl = new URL('../assets/karesansui-sand.webp', import.meta.url).href;
+    new THREE.TextureLoader().load(sandUrl, (sand) => {
+      sand.colorSpace = THREE.SRGBColorSpace;
+      sand.wrapS = sand.wrapT = THREE.RepeatWrapping;
+      sand.repeat.set(8, 6);
+      sand.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+      matSand.color.set('#FFFFFF');
+      matSand.map = sand;
+      matSand.needsUpdate = true;
+    });
     const matFlagstone = new THREE.MeshStandardMaterial({ map: flagstoneTex, roughness: 0.88 });
     const matPlasterWall = new THREE.MeshStandardMaterial({ map: plasterWallTex, roughness: 0.88 });
     const matRoof = new THREE.MeshStandardMaterial({ map: roofTileTex, roughness: 0.78 });
@@ -556,7 +548,7 @@ export class HD2DRenderer {
       return m;
     };
 
-    // --- GROUND: Outer Mossy Stone + Playable Karesansui Raked-Sand Courtyard ---
+    // --- GROUND: Outer mossy stone and pale dry-garden sand ---
     const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(110, 88), matOuter);
     outerGround.rotation.x = -Math.PI / 2;
     outerGround.position.y = -0.04;
@@ -582,7 +574,7 @@ export class HD2DRenderer {
     // Subtle recessed Zen stone circle in the courtyard center (kept pale so it never competes with hero's Enso pickup ring)
     const centerStoneRing = new THREE.Mesh(
       new THREE.RingGeometry(4.45, 4.68, 48),
-      new THREE.MeshStandardMaterial({ color: '#D6CEBC', roughness: 0.94, transparent: true, opacity: 0.32 })
+      new THREE.MeshStandardMaterial({ color: '#D6CEBC', roughness: 0.94, transparent: true, opacity: 0.19 })
     );
     centerStoneRing.rotation.x = -Math.PI / 2;
     centerStoneRing.position.y = 0.015;
@@ -594,6 +586,24 @@ export class HD2DRenderer {
     addBox(ARENA_W * WORLD_SCALE + 0.6, 0.24, 0.42, matStone, 0, 0.12, HALF_H + 0.21);
     addBox(0.42, 0.24, ARENA_H * WORLD_SCALE + 0.6, matStone, -HALF_W - 0.21, 0.12, 0);
     addBox(0.42, 0.24, ARENA_H * WORLD_SCALE + 0.6, matStone, HALF_W + 0.21, 0.12, 0);
+
+    // Weathered stone and moss sit outside the playable sand.
+    const gardenRock = new THREE.DodecahedronGeometry(0.6, 0);
+    const mossStone = new THREE.MeshStandardMaterial({ color: '#68705B', roughness: 0.75 });
+    const edgeRocks = [
+      [-HALF_W - 1.1, -6.1, 1.3], [-HALF_W - 1.5, -5.4, 0.9],
+      [HALF_W + 1.0, 3.9, 1.4], [HALF_W + 1.4, 4.7, 0.8],
+      [-4.7, HALF_H + 1.1, 1.1], [-5.5, HALF_H + 1.3, 0.8],
+    ];
+    for (const [x, z, scale] of edgeRocks) {
+      const rock = new THREE.Mesh(gardenRock, mossStone);
+      rock.position.set(x, 0.17 * scale, z);
+      rock.scale.set(scale, 0.55 * scale, 0.83 * scale);
+      rock.rotation.y = z * 0.7;
+      rock.receiveShadow = true;
+      rock.castShadow = true;
+      this.scene.add(rock);
+    }
 
     // --- NORTH: GRAND CRIMSON-PILLAR ZEN TEMPLE HALL ("墨 禅 寺") ---
     const northZ = -HALF_H - 1.1;
@@ -809,7 +819,7 @@ export class HD2DRenderer {
       }
       this.scene.add(g);
     };
-    // Lush blazing crimson & amber-red autumn maples framing the temple courtyard!
+    // Ochre and russet maples frame the courtyard.
     addTree(-HALF_W - 2.1, -6.8, mapleBrightTex, 1.45);
     addTree(HALF_W + 2.1, -6.4, mapleGoldTex, 1.4);
     addTree(-HALF_W - 2.0, 2.6, mapleGoldTex, 1.45);
@@ -841,13 +851,13 @@ export class HD2DRenderer {
     ];
     const MAPLE_PALS = [
       // 朱砂赤枫 (Wuxia Vermilion)
-      { O: '#520706', R: '#C22214', M: '#E34618', A: '#F5821E', Y: '#F7BE32', S: '#441206', B: '#782E10' },
+      { O: '#56362E', R: '#9D4836', M: '#B86040', A: '#C77B4C', Y: '#D19960', S: '#4A3025', B: '#78533A' },
       // 古刹丹枫 (Temple Deep Crimson)
-      { O: '#420708', R: '#9E1814', M: '#CA2D1E', A: '#E55B24', Y: '#F09B32', S: '#3B0F08', B: '#6B2412' },
+      { O: '#4D302B', R: '#834434', M: '#A25942', A: '#B96D4D', Y: '#CB9164', S: '#423027', B: '#6B4733' },
       // 落日霜金 (Autumn Sunset Amber-Gold)
-      { O: '#581508', R: '#BD3D12', M: '#DF6E1A', A: '#F2A326', Y: '#FCE062', S: '#4A1808', B: '#823914' },
+      { O: '#5C3E2E', R: '#9E623D', M: '#B97A4C', A: '#C89259', Y: '#D7AE70', S: '#503628', B: '#7D5537' },
       // 醉墨绛红 (Dusk Claret-Crimson)
-      { O: '#34070B', R: '#84151B', M: '#B22524', A: '#D64D28', Y: '#EC8A38', S: '#300C0B', B: '#5E2016' },
+      { O: '#483136', R: '#7B4848', M: '#9B5851', A: '#B37358', Y: '#C58B60', S: '#3B2D2E', B: '#65453B' },
     ];
 
     const makePixelMapleMat = (pal) => {
@@ -886,7 +896,7 @@ export class HD2DRenderer {
     const leafGeo = new THREE.PlaneGeometry(0.56, 0.59);
 
     this.mapleLeaves = [];
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 24; i++) {
       const m = new THREE.Mesh(leafGeo, mapleMats[i % mapleMats.length]);
       const sc = 0.82 + Math.random() * 0.42;
       m.scale.set(sc, sc, sc);
@@ -990,7 +1000,7 @@ export class HD2DRenderer {
           fctx.clearRect(0, 0, w, h);
           fctx.drawImage(img, 0, 0, w, h);
           fctx.globalCompositeOperation = 'source-in';
-          fctx.fillStyle = '#FF2617';
+          fctx.fillStyle = key.startsWith('hero_') ? '#D65B45' : '#E6D4B4';
           fctx.fillRect(0, 0, w, h);
           flashTex.needsUpdate = true;
         }
@@ -1415,7 +1425,7 @@ export class HD2DRenderer {
     const drawW = (this.ensoRingSize / this.ensoRingRadius) * rWorld;
     this.ensoMesh.scale.set(drawW, drawW, 1);
     this.ensoMesh.rotation.z = -t * 0.22;
-    this.ensoMat.opacity = hasPullingCoin ? 0.78 : 0.56;
+    this.ensoMat.opacity = hasPullingCoin ? 0.68 : 0.36;
 
     // Dash afterimages
     const aList = engine.afterimages || [];
@@ -1544,7 +1554,7 @@ export class HD2DRenderer {
           slot.flash.position.y = slot.body.position.y;
           slot.flash.rotation.z = wob;
           slot.flash.scale.set(sx * 1.01, sy * 1.01, 1);
-          slot.flash.material.opacity = e.hitFlash > 0.08 ? 0.85 : 0.45;
+          slot.flash.material.opacity = e.hitFlash > 0.08 ? 0.52 : 0.24;
         } else {
           slot.flash.visible = false;
         }
@@ -1831,7 +1841,7 @@ export class HD2DRenderer {
           this.toWorldZ(e.y + Math.sin(e.telegraphAngle) * 290)
         );
         ctx.save();
-        ctx.strokeStyle = 'rgba(226, 55, 40, 0.85)';
+        ctx.strokeStyle = '#F33326';
         ctx.lineWidth = e.kind === 'boss' ? 4.5 : 3;
         ctx.setLineDash([10, 7]);
         ctx.beginPath();
@@ -1864,7 +1874,7 @@ export class HD2DRenderer {
           const rW = s.radius * 0.84 * WORLD_SCALE;
           const seed = s.seed || 1.7;
           const fade = Math.min(1, s.alpha * 1.45);
-          const accent = s.tier >= 3 ? '#EAB844' : '#E23728';
+          const accent = s.tier >= 3 ? '#C79549' : '#E9DDC4';
 
           // Soft wash halo
           ctx.globalAlpha = fade * 0.25;
@@ -1882,7 +1892,7 @@ export class HD2DRenderer {
           ctx.globalAlpha = fade * 0.78;
           ctx.fillStyle = '#181513';
           this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.1, a0 + (a1 - a0) * 0.2, a1, 3.0 * s.alpha, seed + 9.2, 0.13, 0.2, 16);
-          // Sleek vermilion / gold blade sheen
+          // Paper-white blade edge with aged gold at high tiers
           ctx.globalAlpha = fade * 0.92;
           ctx.fillStyle = accent;
           this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.05, a0 + (a1 - a0) * 0.28, a1, (s.isFlame ? 6.8 : 5.0) * s.alpha, seed + 2.8, 0.13, 0.08, 18);
@@ -1895,7 +1905,7 @@ export class HD2DRenderer {
         const p1 = this.projectToScreen(this.toWorldX(s.x1), 0.72, this.toWorldZ(s.y1));
         const p2 = this.projectToScreen(this.toWorldX(s.x2), 0.72, this.toWorldZ(s.y2));
         const seed = s.seed || 2.5;
-        const accent = s.type === 'thunder_dash' ? '#EAB844' : '#E23728';
+        const accent = s.type === 'thunder_dash' ? '#C79549' : '#F5EFE1';
         ctx.fillStyle = '#141210';
         this.fillScreenBrushLine(ctx, p1.x, p1.y, p2.x, p2.y, 15 * s.alpha, seed);
         ctx.fillStyle = accent;
@@ -1916,7 +1926,7 @@ export class HD2DRenderer {
         const pt = this.projectToScreen(this.toWorldX(s.x), 0.78, this.toWorldZ(s.y));
         ctx.translate(pt.x, pt.y);
         const expand = 1.2 - s.alpha * 0.5;
-        ctx.strokeStyle = s.isCrit ? '#E23728' : '#141210';
+        ctx.strokeStyle = s.isCrit ? '#A57535' : '#141210';
         ctx.lineWidth = (s.isCrit ? 4.8 : 3.0) * s.alpha;
         ctx.beginPath(); ctx.arc(0, 0, (s.ringR || 24) * 0.85 * expand, 0, Math.PI * 2); ctx.stroke();
 
@@ -1928,7 +1938,7 @@ export class HD2DRenderer {
         ctx.moveTo(halfL + 4, 0); ctx.lineTo(0, -(halfW + 2));
         ctx.lineTo(-(halfL + 4), 0); ctx.lineTo(0, halfW + 2);
         ctx.closePath(); ctx.fill();
-        ctx.fillStyle = s.isCrit ? '#FF2A1A' : '#EAB844';
+        ctx.fillStyle = s.isCrit ? '#C79549' : '#F5EFE1';
         ctx.beginPath();
         ctx.moveTo(halfL, 0); ctx.lineTo(0, -halfW);
         ctx.lineTo(-halfL, 0); ctx.lineTo(0, halfW);

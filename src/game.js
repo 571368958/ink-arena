@@ -1463,7 +1463,7 @@ export class GameEngine {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
     }
 
-    // Elastic parabolic damage popup (clean numbers only; crits stand out via bold vermilion + '!')
+    // Elastic damage popups with aged gold and an exclamation mark for critical hits.
     if (this.popups.length > 75) this.popups.shift();
     const popAng = hitAngle + rand(-0.6, 0.6);
     this.popups.push({
@@ -1473,7 +1473,7 @@ export class GameEngine {
       vy: isCrit ? -185 : -135,
       gravity: 420,
       text: isCrit ? `${dmg}!` : `${dmg}`,
-      color: isCrit ? '#E02416' : '#141210',
+      color: isCrit ? '#825715' : '#141210',
       scale: isCrit ? 1.52 : 1.04,
       age: 0,
       life: isCrit ? 0.68 : 0.46,
@@ -1487,7 +1487,7 @@ export class GameEngine {
     }
 
     // Directional calligraphic ink droplets flying along hit vector!
-    this.spawnParticles(e.x, e.y, isCrit ? 9 : 4, isCrit ? '#D63324' : '#141210', isCrit ? 260 : 180, hitAngle, true);
+    this.spawnParticles(e.x, e.y, isCrit ? 9 : 4, isCrit ? '#B78947' : '#141210', isCrit ? 260 : 180, hitAngle, true);
 
     if (e.hp <= 0) {
       this.killEnemy(e, fromExplosion, hitAngle);

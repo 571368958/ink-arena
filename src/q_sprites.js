@@ -521,7 +521,7 @@ export function createCalligraphyEnsoCanvas(size = 520, R = 186) {
 
 /**
  * Rasterizes every Q-version SVG (heroes, enemies & 6 Wuxia weapons) into crisp
- * offscreen canvases + pre-baked blazing vermilion (#FF2617) hit-flash canvases.
+ * offscreen canvases with tinted hero and enemy hit-flash variants.
  */
 export function loadQSpritePack(onEntryLoaded) {
   const sprites = {};
@@ -591,7 +591,7 @@ export function loadQSpritePack(onEntryLoaded) {
         const fctx = flashCanvas.getContext('2d');
         fctx.drawImage(img, 0, 0, info.w, info.h);
         fctx.globalCompositeOperation = 'source-in';
-        fctx.fillStyle = '#FF2617';
+        fctx.fillStyle = info.keys[0].startsWith('hero_') ? '#D65B45' : '#E6D4B4';
         fctx.fillRect(0, 0, info.w, info.h);
       }
 

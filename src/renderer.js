@@ -193,7 +193,7 @@ export class InkRenderer {
     } else if (d.type === 'crit_x') {
       c.translate(d.x, d.y);
       c.rotate(Math.random() * 0.6 - 0.3);
-      c.strokeStyle = 'rgba(214, 51, 36, 0.45)';
+      c.strokeStyle = 'rgba(154, 114, 59, 0.32)';
       c.lineWidth = 3.2;
       c.lineCap = 'round';
       const s = d.r || 18;
@@ -337,7 +337,7 @@ export class InkRenderer {
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(t * 0.22);
-    ctx.globalAlpha = hasPullingCoin ? 0.68 : 0.48;
+    ctx.globalAlpha = hasPullingCoin ? 0.68 : 0.36;
     ctx.drawImage(this.ensoRingCanvas, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
     ctx.restore();
   }
@@ -569,8 +569,8 @@ export class InkRenderer {
           ctx.drawImage(fsp, -th / 2, -th / 2, th, th);
         }
       } else {
-        ctx.fillStyle = u > 0.72 ? '#FF2617' : u > 0.42 ? '#D63324' : '#141210';
-        ctx.strokeStyle = u > 0.72 ? '#FFF7C2' : '#F5EFE1';
+        ctx.fillStyle = u > 0.72 ? '#B6A48C' : u > 0.42 ? '#56463B' : '#141210';
+        ctx.strokeStyle = '#F5EFE1';
         ctx.lineWidth = 2;
         const r = c.radius * (0.7 + u * 0.35);
         ctx.beginPath();
@@ -614,7 +614,7 @@ export class InkRenderer {
     for (const e of engine.enemies) {
       if ((e.kind === 'dasher' || e.kind === 'boss') && e.telegraph > 0) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(214, 51, 36, 0.8)';
+        ctx.strokeStyle = '#F33326';
         ctx.lineWidth = e.kind === 'boss' ? 5 : 3;
         ctx.setLineDash([12, 7]);
         ctx.beginPath();
@@ -675,7 +675,7 @@ export class InkRenderer {
 
         // Crisp blazing vermilion hit-flash composited cleanly over the Q-version vector sprite!
         if (e.hitFlash > 0 && this.flashSprites[e.kind]) {
-          ctx.globalAlpha = e.hitFlash > 0.08 ? 0.85 : 0.45;
+          ctx.globalAlpha = e.hitFlash > 0.08 ? 0.52 : 0.24;
           ctx.drawImage(this.flashSprites[e.kind], -th / 2, -th / 2, th, th);
         }
         ctx.restore();
@@ -695,8 +695,8 @@ export class InkRenderer {
       ctx.scale(faceLeft * sq, Math.max(0.52, 2 - sq));
 
       const isPeakFlash = e.hitFlash > 0.08;
-      const bodyFill = isPeakFlash ? '#FF2617' : e.hitFlash > 0 ? '#A81D12' : '#11100F';
-      const facetStroke = isPeakFlash ? '#FFF7C2' : e.hitFlash > 0 ? '#FF8B7A' : '#F5EFE1';
+      const bodyFill = isPeakFlash ? '#B6A48C' : e.hitFlash > 0 ? '#4B4239' : '#11100F';
+      const facetStroke = isPeakFlash ? '#FFF7E6' : '#F5EFE1';
       const eyeColor = isPeakFlash ? '#141210' : '#E03727';
 
       if (e.shape === 'diamond') {
@@ -968,7 +968,7 @@ export class InkRenderer {
           const rMain = s.radius * 0.84;
           const seed = s.seed || 1.7;
           const fade = Math.min(1, s.alpha * 1.45);
-          const accent = s.tier >= 3 ? '#EAB844' : '#D63324';
+          const accent = s.tier >= 3 ? '#C79549' : '#E9DDC4';
 
           // 1. Soft diluted sumi-ink wash halo behind the brush sweep
           ctx.globalAlpha = fade * 0.22;
@@ -993,7 +993,7 @@ export class InkRenderer {
           this.fillBrushArcRibbon(ctx, s.x, s.y, rMain + 11.5, a0 + (a1 - a0) * 0.18, a1, 3.4 * s.alpha, seed + 9.2, 0.14, 0.2, 18);
           this.fillBrushArcRibbon(ctx, s.x, s.y, rMain - 12.5, a0, a0 + (a1 - a0) * 0.78, 2.6 * s.alpha, seed + 12.5, 0.09, 0.2, 16);
 
-          // 5. Sleek razor-thin Vermilion / Gold blade edge sheen hugging the leading outer rim
+          // 5. Paper-white blade edge with aged gold at high tiers
           ctx.globalAlpha = fade * 0.92;
           ctx.fillStyle = accent;
           this.fillBrushArcRibbon(ctx, s.x, s.y, rMain + 5.5, a0 + (a1 - a0) * 0.28, a1, (s.isFlame ? 7.2 : 5.2) * s.alpha, seed + 2.8, 0.13, 0.08, 22);
@@ -1029,7 +1029,7 @@ export class InkRenderer {
         const len = Math.hypot(dx, dy) || 1;
         const nx = -dy / len;
         const ny = dx / len;
-        const accent = s.type === 'thunder_dash' ? '#EAB844' : '#D63324';
+        const accent = s.type === 'thunder_dash' ? '#C79549' : '#F5EFE1';
 
         // Bold tapered calligraphy ink spear-flick
         ctx.fillStyle = '#141210';
@@ -1050,7 +1050,7 @@ export class InkRenderer {
           s.x1 + dx * 0.78 + nx * 5.5, s.y1 + dy * 0.78 + ny * 5.5,
           2.4 * s.alpha, seed + 5.7, 10
         );
-        // Sleek vermilion / gold edge gleam along leading spear tip
+        // Paper-white or gold edge along the spear tip
         ctx.fillStyle = accent;
         this.fillBrushLineRibbon(
           ctx,
@@ -1073,7 +1073,7 @@ export class InkRenderer {
       } else if (s.type === 'impact_cut') {
         ctx.translate(s.x, s.y);
         const expand = 1.25 - s.alpha * 0.55;
-        ctx.strokeStyle = s.isCrit ? '#D63324' : '#141210';
+        ctx.strokeStyle = s.isCrit ? '#A57535' : '#141210';
         ctx.lineWidth = (s.isCrit ? 5.5 : 3.5) * s.alpha;
         ctx.beginPath();
         ctx.arc(0, 0, s.ringR * expand, 0, Math.PI * 2);
@@ -1090,7 +1090,7 @@ export class InkRenderer {
         ctx.closePath();
         ctx.fill();
 
-        ctx.fillStyle = s.isCrit ? '#FF2A1A' : '#E4B65B';
+        ctx.fillStyle = s.isCrit ? '#C79549' : '#E9DDC4';
         ctx.beginPath();
         ctx.moveTo(halfL, 0); ctx.lineTo(0, -halfW);
         ctx.lineTo(-halfL, 0); ctx.lineTo(0, halfW);
@@ -1106,7 +1106,7 @@ export class InkRenderer {
 
         if (s.isCrit) {
           ctx.rotate(Math.PI * 0.5);
-          ctx.fillStyle = '#FF2A1A';
+          ctx.fillStyle = '#C79549';
           ctx.beginPath();
           ctx.moveTo(halfL * 0.65, 0); ctx.lineTo(0, -halfW * 0.65);
           ctx.lineTo(-halfL * 0.65, 0); ctx.lineTo(0, halfW * 0.65);
