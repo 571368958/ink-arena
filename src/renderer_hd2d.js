@@ -8,6 +8,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
 import {
@@ -27,10 +28,10 @@ const TiltShiftShader = {
   uniforms: {
     tDiffuse: { value: null },
     uDir: { value: new THREE.Vector2(1 / 1280, 0) },
-    uFocusY: { value: 0.47 },
-    uSharpBand: { value: 0.16 },
-    uStrength: { value: 3.8 },
-    uBokehBoost: { value: 0.65 },
+    uFocusY: { value: 0.52 },
+    uSharpBand: { value: 0.25 },
+    uStrength: { value: 1.85 },
+    uBokehBoost: { value: 0.55 },
     uVignette: { value: 0.0 },
   },
   vertexShader: `
@@ -190,10 +191,10 @@ export class HD2DRenderer {
     this.scene.background = new THREE.Color('#B8D2EC');
     this.scene.fog = new THREE.Fog('#C9D8E6', 38, 82);
 
-    // Iconic Octopath narrow-FOV telephoto lens (~26 deg, ~28.5 deg diorama pitch)
-    this.camera = new THREE.PerspectiveCamera(26, this.viewW / this.viewH, 0.5, 140);
-    this.camera.position.set(0, 11.4, 19.6);
-    this.camera.lookAt(0, 0.52, -0.55);
+    // Cinematic Octopath HD-2D lens (~30 deg FOV, ~26.5 deg diorama pitch showing temple eaves & autumn maples!)
+    this.camera = new THREE.PerspectiveCamera(30, this.viewW / this.viewH, 0.5, 140);
+    this.camera.position.set(0, 10.6, 20.6);
+    this.camera.lookAt(0, 1.05, -1.65);
 
     // Directional sunlit shadows + cool hemisphere fill
     this.hemiLight = new THREE.HemisphereLight('#9BC3F2', '#7E6B58', 0.94);
@@ -239,31 +240,32 @@ export class HD2DRenderer {
   setMood(mode) {
     this.activeMood = mode;
     if (mode === 'noon') {
-      this.scene.background.set('#B8D2EC');
-      this.scene.fog.color.set('#C9D8E6');
-      this.sunLight.color.set('#FFF2DF');
-      this.sunLight.intensity = 2.12;
-      this.sunOffset = new THREE.Vector3(15, 25, 12);
-      this.hemiLight.color.set('#C0C9D7');
-      this.hemiLight.groundColor.set('#968778');
-      this.hemiLight.intensity = 1.05;
-      if (this.bloomPass) { this.bloomPass.strength = 0.15; this.bloomPass.threshold = 0.84; }
-      if (this.vBlur) this.vBlur.uniforms.uVignette.value = 0.22;
-      if (this.matWindow) this.matWindow.emissiveIntensity = 0.28;
-      if (this.heroLight) this.heroLight.intensity = 0.55;
-      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.12;
-      if (this.dustPoints) { this.dustPoints.material.color.set('#FFF4CE'); this.dustPoints.material.opacity = 0.52; this.dustPoints.material.size = 0.22; }
+      // Rich Octopath Traveler II Deep-Autumn Golden Sun: warm raking sunlight + luminous atmospheric shadows!
+      this.scene.background.set('#586B82');
+      this.scene.fog.color.set('#6E7886');
+      this.sunLight.color.set('#FFD086');
+      this.sunLight.intensity = 3.15;
+      this.sunOffset = new THREE.Vector3(22, 19, 12);
+      this.hemiLight.color.set('#88A6CC');
+      this.hemiLight.groundColor.set('#523E2D');
+      this.hemiLight.intensity = 0.94;
+      if (this.bloomPass) { this.bloomPass.strength = 0.20; this.bloomPass.threshold = 0.80; }
+      if (this.vBlur) this.vBlur.uniforms.uVignette.value = 0.24;
+      if (this.matWindow) this.matWindow.emissiveIntensity = 1.15;
+      if (this.heroLight) this.heroLight.intensity = 1.15;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.16;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#FFE4A0'); this.dustPoints.material.opacity = 0.68; this.dustPoints.material.size = 0.26; }
       for (const l of this.lanternLights || []) {
-        l.pl.intensity = 1.0;
-        l.bulbMat.emissiveIntensity = 1.4;
-        if (l.halo) l.halo.material.opacity = 0.16;
+        l.pl.intensity = l.isCandle ? 1.4 : 2.1;
+        l.bulbMat.emissiveIntensity = 1.9;
+        if (l.halo) l.halo.material.opacity = 0.28;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.color.set('#FFE9B3');
-        sh.baseOpacity = 0.14;
+        sh.mat.color.set('#FFDA8E');
+        sh.baseOpacity = 0.19;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = bk.isForeground ? 0.12 : 0.16;
+        bk.baseOpacity = bk.isForeground ? 0.16 : 0.28;
       }
     } else if (mode === 'dusk') {
       this.scene.background.set('#C97B5E');
@@ -303,7 +305,7 @@ export class HD2DRenderer {
       this.hemiLight.groundColor.set('#1B1F36');
       this.hemiLight.intensity = 0.62;
       if (this.bloomPass) { this.bloomPass.strength = 0.24; this.bloomPass.threshold = 0.78; }
-      if (this.vBlur) this.vBlur.uniforms.uVignette.value = 0.52;
+      if (this.vBlur) this.vBlur.uniforms.uVignette.value = 0.42;
       if (this.matWindow) this.matWindow.emissiveIntensity = 1.12;
       if (this.heroLight) this.heroLight.intensity = 3.8;
       if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.42;
@@ -433,236 +435,134 @@ export class HD2DRenderer {
     this.decalTex.needsUpdate = true;
   }
 
-  // ==================== PIXEL-TEXTURED 3D CRIMSON MAPLE ZEN TEMPLE COURTYARD ====================
+  // ==================== REALISTIC PBR + 3D GLB AUTUMN MOUNTAIN TEMPLE DIORAMA (HD-2D) ====================
   buildCourtyardDiorama() {
     this.lanternLights = [];
-
-    // 2. Outer mossy mountain-temple stone grounds
-    const outerStoneTex = makePixelTex(64, 64, (c, w, h) => {
-      c.fillStyle = '#C9BFA9';
-      c.fillRect(0, 0, w, h);
-      const shades = ['#BFB49C', '#D2C8B3', '#B4A990', '#96A083'];
-      for (let y = 0; y < h; y += 4) {
-        for (let x = 0; x < w; x += 4) {
-          const n = ((x * 23 + y * 41) ^ (x * y)) & 15;
-          if (n < 4) {
-            c.fillStyle = shades[n];
-            c.fillRect(x, y, 4, 4);
-          }
-        }
-      }
-    }, 20, 16);
-
-    // 3. Weathered Blue-Grey Temple Flagstone Walkway (古寺青石板道)
-    const flagstoneTex = makePixelTex(64, 64, (c, w, h) => {
-      c.fillStyle = '#A09B8F';
-      c.fillRect(0, 0, w, h);
-      const stones = ['#A6A297', '#A39F94', '#A8A499', '#A19E94'];
-      for (let row = 0; row < 4; row++) {
-        const y = row * 16;
-        const off = (row % 2) * 16;
-        for (let col = -1; col < 3; col++) {
-          const x = col * 32 + off;
-          c.fillStyle = stones[(row * 3 + col + 8) % stones.length];
-          c.fillRect(x + 1, y + 1, 30, 14);
-          c.fillStyle = 'rgba(242, 236, 222, 0.12)';
-          c.fillRect(x + 1, y + 1, 30, 1);
-          c.fillStyle = 'rgba(44, 41, 37, 0.18)';
-          c.fillRect(x, y, 32, 1);
-          c.fillRect(x, y, 1, 16);
-        }
-      }
-    }, 2.2, 7.5);
-
-    // 4. Whitewashed Jiangnan/Zen Temple Plaster Wall with Ink Weathering (粉墙)
-    const plasterWallTex = makePixelTex(64, 48, (c, w, h) => {
-      c.fillStyle = '#EFE8D8';
-      c.fillRect(0, 0, w, h);
-      // Warm weathered paper-plaster mottling
-      for (let y = 0; y < h; y += 4) {
-        for (let x = 0; x < w; x += 4) {
-          const n = ((x * 19 + y * 37) ^ (x + y)) & 15;
-          if (n < 3) {
-            c.fillStyle = n === 0 ? '#E6DEC9' : '#F5F0E3';
-            c.fillRect(x, y, 4, 4);
-          }
-        }
-      }
-      // Charcoal stone plinth & rain-ink staining along bottom of wall
-      c.fillStyle = '#585652';
-      c.fillRect(0, h - 10, w, 10);
-      c.fillStyle = '#474542';
-      c.fillRect(0, h - 12, w, 2);
-      for (let x = 0; x < w; x += 8) {
-        c.fillStyle = 'rgba(40, 38, 35, 0.22)';
-        c.fillRect(x + 2, h - 16, 4, 4);
-      }
-    }, 6, 1);
-
-    // 5. Ribbed Dark Charcoal Chinese Clay Roof Tiles (黛瓦)
-    const roofTileTex = makePixelTex(32, 32, (c, w, h) => {
-      c.fillStyle = '#30333A';
-      c.fillRect(0, 0, w, h);
-      for (let x = 0; x < w; x += 4) {
-        c.fillStyle = '#42464C';
-        c.fillRect(x, 0, 2, h);
-        c.fillStyle = '#272A2F';
-        c.fillRect(x + 2, 0, 2, h);
-      }
-      for (let y = 0; y < h; y += 8) {
-        c.fillStyle = 'rgba(255, 250, 240, 0.1)';
-        c.fillRect(0, y, w, 1);
-        c.fillStyle = 'rgba(0, 0, 0, 0.22)';
-        c.fillRect(0, y + 7, w, 1);
-      }
-    }, 10, 3);
-
-    // 6. Warm Glowing Chinese Lattice Temple Window (古刹木格花窗)
-    const windowTex = makePixelTex(32, 32, (c, w, h) => {
-      c.fillStyle = '#6E1D15';
-      c.fillRect(0, 0, w, h);
-      c.fillStyle = '#FCE6B0';
-      c.fillRect(3, 3, w - 6, h - 6);
-      c.fillStyle = '#F3C574';
-      c.fillRect(3, 18, w - 6, h - 21);
-      c.fillStyle = '#5A1912';
-      for (let x = 9; x < w - 4; x += 7) c.fillRect(x, 3, 2, h - 6);
-      for (let y = 10; y < h - 4; y += 9) c.fillRect(3, y, w - 6, 2);
-    }, 1, 1);
-
-    // 7. Lacquered Vermilion Temple Wood & Dark Timber
-    const redTimberTex = makePixelTex(32, 64, (c, w, h) => {
-      c.fillStyle = '#7D4032';
-      c.fillRect(0, 0, w, h);
-      for (let x = 0; x < w; x += 4) {
-        c.fillStyle = x % 8 === 0 ? '#8E493A' : '#6C382D';
-        c.fillRect(x, 0, 3, h);
-      }
-      for (let i = 0; i < 25; i++) {
-        c.fillStyle = i % 3 === 0 ? '#A66B51' : '#61372E';
-        c.fillRect((i * 13) % w, (i * 29) % h, 1, 2 + i % 6);
-      }
-    }, 1, 2);
-
-    const darkWoodTex = makePixelTex(16, 32, (c, w, h) => {
-      c.fillStyle = '#3B2B22';
-      c.fillRect(0, 0, w, h);
-      for (let x = 0; x < w; x += 4) {
-        c.fillStyle = x % 8 === 0 ? '#46342A' : '#31231B';
-        c.fillRect(x, 0, 3, h);
-      }
-    }, 1, 2);
-
-    // 8. Pixel-Art Autumn Maple & Zen Ink-Pine Leaf Canopies
-    const makeFoliageTex = (palette) =>
-      makePixelTex(32, 32, (c, w, h) => {
-        c.clearRect(0, 0, w, h);
-        for (let y = 0; y < h; y += 2) {
-          for (let x = 0; x < w; x += 2) {
-            const dx = (x + 1 - 16) / 14;
-            const dy = (y + 1 - 16) / 14;
-            const d = dx * dx + dy * dy;
-            const j = ((x * 19 + y * 31) % 7) / 20;
-            if (d + j < 0.98) {
-              const shade = dy < -0.28 ? 0 : dy < 0.2 ? 1 : dy < 0.58 ? 2 : 3;
-              const pick = (shade + ((x + y) % 3 === 0 ? 1 : 0)) % palette.length;
-              c.fillStyle = palette[Math.min(palette.length - 1, pick)];
-              c.fillRect(x, y, 2, 2);
-            }
-          }
-        }
-      }, 1, 1);
-
-    const mapleBrightTex = makeFoliageTex(['#BD6B4B', '#A25138', '#884435', '#61322B']);
-    const mapleGoldTex = makeFoliageTex(['#C9995A', '#B77B47', '#9C5A3C', '#744235']);
-    const pineLeafTex = makeFoliageTex(['#436B46', '#315436', '#223D27', '#16291B']);
-
-    const matOuter = new THREE.MeshStandardMaterial({ map: outerStoneTex, roughness: 0.94 });
-    const maxAniso = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
     const texLoader = new THREE.TextureLoader();
+    const gltfLoader = new GLTFLoader();
 
-    const loadPixelRepeatTex = (relPath, repX, repY, onReady) => {
-      const url = new URL(relPath, import.meta.url).href;
-      texLoader.load(url, (tex) => {
-        tex.colorSpace = THREE.SRGBColorSpace;
+    // Helper: create authentic photogrammetry PBR MeshStandardMaterial (Diffuse + NormalGL + ARM [AO/Rough/Metal])
+    const makePbrMat = (prefix, repX, repY, opts = {}) => {
+      const mat = new THREE.MeshStandardMaterial({
+        color: opts.color || '#FFFFFF',
+        roughness: opts.roughness ?? 0.92,
+        metalness: opts.metalness ?? 0.0,
+        normalScale: new THREE.Vector2(opts.normalScale ?? 1.15, opts.normalScale ?? 1.15),
+        transparent: Boolean(opts.alphaMap),
+        alphaMap: opts.alphaMap || null,
+        depthWrite: opts.depthWrite ?? true,
+      });
+      const setupTex = (tex, isColor) => {
+        tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
         tex.repeat.set(repX, repY);
-        tex.magFilter = THREE.NearestFilter;
-        tex.minFilter = THREE.NearestMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
         tex.anisotropy = maxAniso;
-        onReady(tex);
+      };
+      const base = `../assets/pbr/${prefix}`;
+      texLoader.load(new URL(`${base}_diff.webp`, import.meta.url).href, (t) => {
+        setupTex(t, true);
+        mat.map = t;
+        mat.needsUpdate = true;
       });
+      texLoader.load(new URL(`${base}_nor.webp`, import.meta.url).href, (t) => {
+        setupTex(t, false);
+        mat.normalMap = t;
+        mat.needsUpdate = true;
+      });
+      texLoader.load(new URL(`${base}_arm.webp`, import.meta.url).href, (t) => {
+        setupTex(t, false);
+        mat.roughnessMap = t;
+        mat.aoMap = t;
+        mat.aoMapIntensity = opts.aoIntensity ?? 0.85;
+        mat.needsUpdate = true;
+      });
+      return mat;
     };
 
-    const matSand = new THREE.MeshStandardMaterial({ color: '#E5D8C2', roughness: 0.96 });
-    loadPixelRepeatTex('../assets/karesansui-sand-px.webp', 8, 6, (sand) => {
-      matSand.color.set('#FFFFFF');
-      matSand.map = sand;
-      matSand.needsUpdate = true;
+    // 7 Real Poly Haven CC0 Photogrammetry PBR Material Sets
+    const matCobble = makePbrMat('mossy_cobblestone', 9.5, 7.0, { color: '#E8DFD2', roughness: 0.88, normalScale: 1.35, aoIntensity: 0.85 });
+    const matForestFloor = makePbrMat('forest_leaves_02', 16, 12, { color: '#D2B598', roughness: 0.94, normalScale: 1.25 });
+    const matStoneWall = makePbrMat('japanese_stone_wall', 4.0, 1.15, { color: '#DCD4C6', roughness: 0.90, normalScale: 1.45 });
+    const matStoneUnit = makePbrMat('japanese_stone_wall', 1.2, 1.2, { color: '#D4CCC0', roughness: 0.90, normalScale: 1.35 });
+    const matRoof = makePbrMat('clay_roof_tiles_02', 2.6, 1.8, { color: '#8A8D96', roughness: 0.78, normalScale: 1.35 });
+    const matWood = makePbrMat('oak_wood_planks', 1.6, 1.6, { color: '#8F7158', roughness: 0.86, normalScale: 1.15 });
+    const matRedWood = makePbrMat('oak_wood_planks', 1.2, 2.0, { color: '#7D3025', roughness: 0.72, normalScale: 1.05 });
+    const matPlaster = makePbrMat('damaged_plaster', 2.4, 1.2, { color: '#CFC2AD', roughness: 0.90, normalScale: 1.20 });
+    const matBark = makePbrMat('chinese_cedar_bark', 1.2, 2.8, { color: '#866D58', roughness: 0.95, normalScale: 1.30 });
+    const matGold = new THREE.MeshStandardMaterial({ color: '#DFAF46', roughness: 0.34, metalness: 0.72 });
+    this.matWindow = new THREE.MeshStandardMaterial({
+      color: '#FFE09E',
+      emissive: new THREE.Color('#FF9E3D'),
+      emissiveIntensity: 1.15,
+      roughness: 0.42,
+    });
+    const matHearth = new THREE.MeshStandardMaterial({
+      color: '#FFE8A6',
+      emissive: new THREE.Color('#FF8C2A'),
+      emissiveIntensity: 2.0,
+      roughness: 0.25,
     });
 
-    // Crisp pixel-stepped stone-edge alphaMap so pixel flagstone border stair-steps cleanly into pixel sand!
+    // Organic autumn leaf-strewn perimeter blend mask (transitions cobblestone arena naturally into woodland floor!)
+    const edgeCv = document.createElement('canvas');
+    edgeCv.width = 256;
+    edgeCv.height = 256;
+    const ectx = edgeCv.getContext('2d');
+    ectx.fillStyle = '#FFFFFF';
+    ectx.fillRect(0, 0, 256, 256);
+    const rg = ectx.createRadialGradient(128, 128, 56, 128, 128, 134);
+    rg.addColorStop(0.0, 'rgba(0, 0, 0, 1.0)');
+    rg.addColorStop(0.58, 'rgba(0, 0, 0, 0.94)');
+    rg.addColorStop(0.82, 'rgba(0, 0, 0, 0.28)');
+    rg.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    ectx.fillStyle = rg;
+    ectx.fillRect(0, 0, 256, 256);
+    // Dappled organic leaf-drift patches near corners & stone wall foot
+    for (let i = 0; i < 48; i++) {
+      const ang = (i / 48) * Math.PI * 2 + Math.sin(i * 3.1) * 0.2;
+      const rad = 76 + (i % 5) * 11;
+      const px = 128 + Math.cos(ang) * rad;
+      const py = 128 + Math.sin(ang) * rad;
+      const pr = 14 + (i % 4) * 7;
+      const pg = ectx.createRadialGradient(px, py, 2, px, py, pr);
+      pg.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+      pg.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+      ectx.fillStyle = pg;
+      ectx.beginPath();
+      ectx.arc(px, py, pr, 0, Math.PI * 2);
+      ectx.fill();
+    }
+    const edgeAlphaTex = new THREE.CanvasTexture(edgeCv);
+    const matLeafDrift = makePbrMat('forest_leaves_02', 6.5, 5.0, {
+      color: '#C8A582',
+      roughness: 0.95,
+      normalScale: 1.2,
+      alphaMap: edgeAlphaTex,
+      depthWrite: false,
+    });
+
+    // Subtle processional flagstone path leading straight to the north temple steps!
     const pathAlphaCv = document.createElement('canvas');
     pathAlphaCv.width = 64;
     pathAlphaCv.height = 128;
     const pactx = pathAlphaCv.getContext('2d');
-    pactx.imageSmoothingEnabled = false;
-    pactx.fillStyle = '#000000';
+    const pGrad = pactx.createLinearGradient(0, 0, 64, 0);
+    pGrad.addColorStop(0.0, '#000000');
+    pGrad.addColorStop(0.14, '#FFFFFF');
+    pGrad.addColorStop(0.86, '#FFFFFF');
+    pGrad.addColorStop(1.0, '#000000');
+    pactx.fillStyle = pGrad;
     pactx.fillRect(0, 0, 64, 128);
-    pactx.fillStyle = '#FFFFFF';
-    pactx.fillRect(4, 0, 56, 128);
-    for (let y = 0; y < 128; y += 3) {
-      const nL = ((y * 7) % 3) + (Math.sin(y * 0.45) > 0.1 ? 1 : 0);
-      const nR = ((y * 11) % 3) + (Math.cos(y * 0.52) > 0.1 ? 1 : 0);
-      pactx.fillStyle = '#FFFFFF';
-      pactx.fillRect(4 - nL, y, nL + 1, 3);
-      pactx.fillRect(60, y, nR, 3);
-    }
     const pathAlphaTex = new THREE.CanvasTexture(pathAlphaCv);
-    pathAlphaTex.magFilter = THREE.NearestFilter;
-    pathAlphaTex.minFilter = THREE.NearestFilter;
-
-    const matFlagstone = new THREE.MeshStandardMaterial({
-      map: flagstoneTex,
+    const matPathStone = makePbrMat('mossy_cobblestone', 1.6, 6.2, {
+      color: '#B6ACA0',
+      roughness: 0.84,
+      normalScale: 1.45,
       alphaMap: pathAlphaTex,
-      transparent: true,
-      roughness: 0.88,
-    });
-    loadPixelRepeatTex('../assets/flagstone-moss-px.webp', 1.35, 6.2, (flag) => {
-      matFlagstone.map = flag;
-      matFlagstone.bumpMap = flag;
-      matFlagstone.bumpScale = 0.055;
-      matFlagstone.needsUpdate = true;
-    });
-
-    const matPlasterWall = new THREE.MeshStandardMaterial({ map: plasterWallTex, roughness: 0.88 });
-    loadPixelRepeatTex('../assets/temple-wall-moss-px.webp', 3.4, 1, (wall) => {
-      matPlasterWall.map = wall;
-      matPlasterWall.bumpMap = wall;
-      matPlasterWall.bumpScale = 0.045;
-      matPlasterWall.needsUpdate = true;
-    });
-
-    const matRoof = new THREE.MeshStandardMaterial({ map: roofTileTex, roughness: 0.78 });
-    loadPixelRepeatTex('../assets/clay-roof-tiles-px.webp', 4.6, 1.35, (roof) => {
-      matRoof.map = roof;
-      matRoof.bumpMap = roof;
-      matRoof.bumpScale = 0.06;
-      matRoof.needsUpdate = true;
-    });
-
-    const matRedTimber = new THREE.MeshStandardMaterial({ map: redTimberTex, roughness: 0.72 });
-    const matDarkWood = new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.84 });
-    const matStone = new THREE.MeshStandardMaterial({ color: '#7D7B74', roughness: 0.92 });
-    const matStoneDark = new THREE.MeshStandardMaterial({ color: '#585650', roughness: 0.92 });
-    const matGold = new THREE.MeshStandardMaterial({ color: '#E4B64B', roughness: 0.4, metalness: 0.55 });
-    const matBronze = new THREE.MeshStandardMaterial({ color: '#4A4338', roughness: 0.55, metalness: 0.5 });
-    this.matWindow = new THREE.MeshStandardMaterial({
-      map: windowTex,
-      emissiveMap: windowTex,
-      emissive: new THREE.Color('#FFBE64'),
-      emissiveIntensity: 0.35,
-      roughness: 0.5,
+      depthWrite: false,
     });
 
     const addBox = (w, h, d, mat, x, y, z, cast = true, recv = true) => {
@@ -674,416 +574,224 @@ export class HD2DRenderer {
       return m;
     };
 
-    // --- GROUND: Outer mossy stone and pale dry-garden sand ---
-    const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(110, 88), matOuter);
+    // --- 1. REALISTIC PBR GROUND: AUTUMN WOODLAND FLOOR + MOSSY COBBLESTONE COURTYARD + FALLEN LEAF DRIFTS ---
+    const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(118, 96), matForestFloor);
     outerGround.rotation.x = -Math.PI / 2;
-    outerGround.position.y = -0.04;
+    outerGround.position.y = -0.05;
     outerGround.receiveShadow = true;
     this.scene.add(outerGround);
 
     const arenaFloor = new THREE.Mesh(
-      new THREE.PlaneGeometry(ARENA_W * WORLD_SCALE, ARENA_H * WORLD_SCALE),
-      matSand
+      new THREE.PlaneGeometry(ARENA_W * WORLD_SCALE + 2.2, ARENA_H * WORLD_SCALE + 2.2),
+      matCobble
     );
     arenaFloor.rotation.x = -Math.PI / 2;
     arenaFloor.position.y = 0.0;
     arenaFloor.receiveShadow = true;
     this.scene.add(arenaFloor);
 
-    // North-South Mossy Weathered Flagstone Processional Path leading straight up to the Temple Hall!
-    const pathV = new THREE.Mesh(new THREE.PlaneGeometry(4.65, ARENA_H * WORLD_SCALE - 0.15), matFlagstone);
+    // Processional stone runner toward the north temple stairway
+    const pathV = new THREE.Mesh(new THREE.PlaneGeometry(5.2, ARENA_H * WORLD_SCALE + 1.0), matPathStone);
     pathV.rotation.x = -Math.PI / 2;
-    pathV.position.y = 0.012;
+    pathV.position.y = 0.008;
     pathV.receiveShadow = true;
     this.scene.add(pathV);
 
-    // Crisp 16-bit pixel-art moss clusters hugging the flagstone border + north wall foot (matching character texel density!)
-    const mossPatchCv = document.createElement('canvas');
-    mossPatchCv.width = 20;
-    mossPatchCv.height = 20;
-    const mpctx = mossPatchCv.getContext('2d');
-    mpctx.imageSmoothingEnabled = false;
-    const mossGrid = [
-      '....................',
-      '........mm..........',
-      '......mMMm..........',
-      '.....mMLLMm....m....',
-      '....dMMLLMMm..mMm...',
-      '...dMMMLLMMLmmMMm...',
-      '...dMMLMMMLLMMMm....',
-      '..dMMMMLLMMMMMMd....',
-      '..dMLLMMMMMLLMMd....',
-      '...dMMMMLLMMMMd.....',
-      '....dMMMLMMMMdd.....',
-      '.....ddMMMMMdd......',
-      '.......ddmmdd.......',
-      '....................',
-      '....mm..............',
-      '...mMMm....mm.......',
-      '....dd....mMm.......',
-      '...........d........',
-      '....................',
-      '....................',
-    ];
-    const mossCol = { d: 'rgba(54, 76, 40, 0.82)', m: 'rgba(78, 102, 54, 0.76)', M: 'rgba(98, 122, 64, 0.84)', L: 'rgba(126, 146, 78, 0.84)' };
-    for (let y = 0; y < 20; y++) {
-      for (let x = 0; x < 20; x++) {
-        const ch = mossGrid[y][x];
-        if (mossCol[ch]) {
-          mpctx.fillStyle = mossCol[ch];
-          mpctx.fillRect(x, y, 1, 1);
-        }
-      }
-    }
-    const mossPatchTex = new THREE.CanvasTexture(mossPatchCv);
-    mossPatchTex.colorSpace = THREE.SRGBColorSpace;
-    mossPatchTex.magFilter = THREE.NearestFilter;
-    mossPatchTex.minFilter = THREE.NearestFilter;
-    const mossPatchMat = new THREE.MeshStandardMaterial({
-      map: mossPatchTex,
-      transparent: true,
-      roughness: 0.96,
-      depthWrite: false,
-    });
-    const mossPlacements = [
-      // Along left & right edges of the bluestone walkway
-      [-2.25, -8.8, 1.35], [2.25, -7.2, 1.25], [-2.28, -4.1, 1.15], [2.22, -2.5, 1.3],
-      [-2.24, 1.4, 1.2], [2.28, 3.2, 1.4], [-2.26, 6.4, 1.3], [2.24, 8.2, 1.25],
-      // Along north stone wall foot & stairway corners
-      [-6.8, -HALF_H + 0.35, 1.85], [-4.2, -HALF_H + 0.3, 1.5], [4.3, -HALF_H + 0.32, 1.65],
-      [7.6, -HALF_H + 0.36, 1.9], [11.2, -HALF_H + 0.34, 1.7], [-11.5, -HALF_H + 0.34, 1.65],
-    ];
-    const mossPlaneGeo = new THREE.PlaneGeometry(1, 1);
-    for (const [mx, mz, ms] of mossPlacements) {
-      const mm = new THREE.Mesh(mossPlaneGeo, mossPatchMat);
-      mm.rotation.set(-Math.PI / 2, 0, mx * 1.3 + mz * 0.7);
-      mm.scale.set(ms, ms * 0.82, 1);
-      mm.position.set(mx, 0.015, mz);
-      mm.receiveShadow = true;
-      this.scene.add(mm);
-    }
-
-    // Pixel-art dappled maple-branch canopy shadow projected gently onto the white Karesansui sand corners
-    const canopyShadowCv = document.createElement('canvas');
-    canopyShadowCv.width = 96;
-    canopyShadowCv.height = 96;
-    const csctx = canopyShadowCv.getContext('2d');
-    csctx.imageSmoothingEnabled = false;
-    csctx.save();
-    csctx.translate(88, 9);
-    csctx.fillStyle = 'rgba(26, 32, 46, 0.24)';
-    const branches = [
-      [[0, 0], [-26, 16], [-54, 27]],
-      [[-18, 11], [-36, 35], [-50, 52]],
-      [[-8, 6], [-18, 36], [-27, 62]],
-      [[-28, 17], [-50, 12], [-70, 18]],
-    ];
-    for (const br of branches) {
-      for (let k = 0; k < 28; k++) {
-        const t = k / 27;
-        const bx = Math.round((1 - t) * (1 - t) * br[0][0] + 2 * (1 - t) * t * br[1][0] + t * t * br[2][0]);
-        const by = Math.round((1 - t) * (1 - t) * br[0][1] + 2 * (1 - t) * t * br[1][1] + t * t * br[2][1]);
-        csctx.fillRect(bx, by, 2, 2);
-        if (k > 5 && k % 2 === 0) {
-          const ox = Math.round(Math.sin(k * 4.7) * 6);
-          const oy = Math.round(Math.cos(k * 3.9) * 5);
-          const sz = 3 + (k % 3);
-          csctx.fillRect(bx + ox, by + oy, sz, sz);
-        }
-      }
-    }
-    csctx.restore();
-    const canopyShadowTex = new THREE.CanvasTexture(canopyShadowCv);
-    canopyShadowTex.magFilter = THREE.NearestFilter;
-    canopyShadowTex.minFilter = THREE.NearestFilter;
-    const canopyShadowMat = new THREE.MeshBasicMaterial({
-      map: canopyShadowTex,
-      transparent: true,
-      opacity: 0.65,
-      depthWrite: false,
-    });
-    const neShadow = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 9.5), canopyShadowMat);
-    neShadow.rotation.x = -Math.PI / 2;
-    neShadow.position.set(10.6, 0.016, -6.2);
-    this.scene.add(neShadow);
-    const swShadow = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 8.8), canopyShadowMat);
-    swShadow.rotation.set(-Math.PI / 2, 0, Math.PI);
-    swShadow.position.set(-10.8, 0.016, 6.4);
-    this.scene.add(swShadow);
-
-    // Subtle recessed Zen stone circle in the courtyard center (kept pale so it never competes with hero's Enso pickup ring)
-    const centerStoneRing = new THREE.Mesh(
-      new THREE.RingGeometry(4.45, 4.68, 48),
-      new THREE.MeshStandardMaterial({ color: '#D6CEBC', roughness: 0.94, transparent: true, opacity: 0.19 })
+    // Organic fallen-leaf & earth perimeter blending into the cobblestone courtyard edges!
+    const leafBorder = new THREE.Mesh(
+      new THREE.PlaneGeometry(ARENA_W * WORLD_SCALE + 3.0, ARENA_H * WORLD_SCALE + 3.0),
+      matLeafDrift
     );
-    centerStoneRing.rotation.x = -Math.PI / 2;
-    centerStoneRing.position.y = 0.015;
-    centerStoneRing.receiveShadow = true;
-    this.scene.add(centerStoneRing);
+    leafBorder.rotation.x = -Math.PI / 2;
+    leafBorder.position.y = 0.014;
+    leafBorder.receiveShadow = true;
+    this.scene.add(leafBorder);
 
-    // Carved Stone Curb Border outlining the exact Karesansui arena
-    addBox(ARENA_W * WORLD_SCALE + 0.6, 0.24, 0.42, matStone, 0, 0.12, -HALF_H - 0.21);
-    addBox(ARENA_W * WORLD_SCALE + 0.6, 0.24, 0.42, matStone, 0, 0.12, HALF_H + 0.21);
-    addBox(0.42, 0.24, ARENA_H * WORLD_SCALE + 0.6, matStone, -HALF_W - 0.21, 0.12, 0);
-    addBox(0.42, 0.24, ARENA_H * WORLD_SCALE + 0.6, matStone, HALF_W + 0.21, 0.12, 0);
+    // --- 2. MULTI-TIERED MOSSY JAPANESE STONE RETAINING WALLS (TERRACE ELEVATION LIKE OCTOPATH!) ---
+    const northZ = -HALF_H - 1.0;
+    const southZ = HALF_H + 1.0;
 
-    // --- NORTH: GRAND CRIMSON-PILLAR ZEN TEMPLE HALL ("墨 禅 寺") ---
-    const northZ = -HALF_H - 1.1;
-    // Whitewashed plaster & mossy stone-base temple walls flanking the central stone stairway
-    addBox(12.2, 1.95, 0.55, matPlasterWall, -10.8, 0.98, northZ);
-    addBox(12.2, 1.95, 0.55, matPlasterWall, 10.8, 0.98, northZ);
-    // Pitched overhanging Kawara clay tile eaves tilted slightly toward camera so tiles shine clearly!
-    const addWallEave = (x) => {
-      const eave = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.24, 1.38), matRoof);
-      eave.position.set(x, 2.08, northZ + 0.14);
-      eave.rotation.x = 0.34;
-      eave.castShadow = true;
-      eave.receiveShadow = true;
-      this.scene.add(eave);
-      // Dark clay ridge beam along roof crest
-      addBox(12.8, 0.18, 0.24, matStoneDark, x, 2.34, northZ - 0.45);
-    };
-    addWallEave(-10.8);
-    addWallEave(10.8);
+    // North tiered stone retaining wall flanking the central temple stairway + stone cap coping!
+    addBox(12.8, 1.55, 1.15, matStoneWall, -10.8, 0.78, northZ - 0.3);
+    addBox(13.2, 0.24, 1.38, matStoneUnit, -10.8, 1.62, northZ - 0.3);
+    addBox(12.8, 1.55, 1.15, matStoneWall, 10.8, 0.78, northZ - 0.3);
+    addBox(13.2, 0.24, 1.38, matStoneUnit, 10.8, 1.62, northZ - 0.3);
+    // Raised earthen woodland plateau behind the north retaining walls (true height tiering!)
+    addBox(16.0, 1.45, 12.0, matForestFloor, -14.5, 0.72, northZ - 6.6, false, true);
+    addBox(16.0, 1.45, 12.0, matForestFloor, 14.5, 0.72, northZ - 6.6, false, true);
 
-    // Warm low temple veranda candles flanking the north stairway (casts cozy amber light at dusk/night!)
-    const addStepCandle = (x, z) => {
-      addBox(0.32, 0.1, 0.32, matStoneDark, x, 0.05, z);
-      addBox(0.14, 0.34, 0.14, new THREE.MeshStandardMaterial({ color: '#EFE5CE', roughness: 0.7 }), x, 0.27, z);
-      const flameMat = new THREE.MeshStandardMaterial({
-        color: '#FFE699',
-        emissive: '#FF8C2A',
-        emissiveIntensity: 2.2,
-        roughness: 0.2,
-      });
-      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), flameMat);
-      flame.scale.set(0.85, 1.45, 0.85);
-      flame.position.set(x, 0.52, z);
-      this.scene.add(flame);
-      const pl = new THREE.PointLight('#FF9638', 0.9, 6.2, 1.9);
-      pl.position.set(x, 0.72, z + 0.18);
-      this.scene.add(pl);
-      this.lanternLights.push({ pl, bulbMat: flameMat, isCandle: true });
-    };
-    addStepCandle(-3.45, northZ + 1.05);
-    addStepCandle(3.45, northZ + 1.05);
-    addStepCandle(-1.75, northZ + 0.15);
-    addStepCandle(1.75, northZ + 0.15);
+    // East & West weathered low stone retaining walls framing the arena cleanly
+    addBox(1.15, 1.15, ARENA_H * WORLD_SCALE + 2.4, matStoneWall, -HALF_W - 1.1, 0.56, 0);
+    addBox(1.38, 0.22, ARENA_H * WORLD_SCALE + 2.6, matStoneUnit, -HALF_W - 1.1, 1.20, 0);
+    addBox(1.15, 1.15, ARENA_H * WORLD_SCALE + 2.4, matStoneWall, HALF_W + 1.1, 0.56, 0);
+    addBox(1.38, 0.22, ARENA_H * WORLD_SCALE + 2.6, matStoneUnit, HALF_W + 1.1, 1.20, 0);
+    // Raised flanking autumn hillocks outside East & West stone walls!
+    addBox(14.0, 0.95, ARENA_H * WORLD_SCALE + 14.0, matForestFloor, -HALF_W - 8.6, 0.45, -1.0, false, true);
+    addBox(14.0, 0.95, ARENA_H * WORLD_SCALE + 14.0, matForestFloor, HALF_W + 8.6, 0.45, -1.0, false, true);
 
-    // 3-Step Carved Stone Temple Staircase + Raised Stone Terrace
-    addBox(6.8, 0.28, 1.2, matStone, 0, 0.14, northZ + 0.5);
-    addBox(6.4, 0.56, 1.2, matStone, 0, 0.28, northZ - 0.35);
-    addBox(17.5, 0.92, 6.4, matStone, 0, 0.46, northZ - 3.9);
-    // Staircase stone balustrades
-    addBox(0.42, 0.95, 2.2, matStoneDark, -3.45, 0.48, northZ - 0.1);
-    addBox(0.42, 0.95, 2.2, matStoneDark, 3.45, 0.48, northZ - 0.1);
-
-    // Main Temple Sanctuary Body (White plaster + Vermilion Pillars + Warm Lattice Windows)
-    const hallZ = northZ - 4.4;
-    addBox(14.6, 4.4, 4.8, matPlasterWall, 0, 3.1, hallZ);
-    // Row of iconic Chinese Vermilion Lacquered Temple Pillars across the porch!
-    for (const px of [-6.8, -3.8, -1.5, 1.5, 3.8, 6.8]) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.27, 4.4, 10), matRedTimber);
-      col.position.set(px, 3.1, hallZ + 2.85);
-      col.castShadow = true;
-      col.receiveShadow = true;
-      this.scene.add(col);
-      // Carved stone column base (柱础)
-      addBox(0.68, 0.24, 0.68, matStoneDark, px, 1.02, hallZ + 2.85);
-    }
-    // Red architrave lintel beam + golden brackets
-    addBox(15.2, 0.42, 0.55, matRedTimber, 0, 5.15, hallZ + 2.85);
-    addBox(15.6, 0.2, 1.5, matDarkWood, 0, 5.42, hallZ + 2.65);
-
-    // Warm glowing lattice doors & temple windows
-    addBox(2.4, 2.9, 0.16, this.matWindow, 0, 2.55, hallZ + 2.42, false, true);
-    for (const wx of [-5.2, -2.65, 2.65, 5.2]) {
-      addBox(1.55, 1.75, 0.14, this.matWindow, wx, 2.95, hallZ + 2.42, false, true);
+    // Foreground south low mossy stone retaining parapet + corner stepped stone piers (blurred foreground diorama depth!)
+    addBox(11.8, 0.72, 0.82, matStoneWall, -9.8, 0.36, southZ + 0.4);
+    addBox(12.1, 0.18, 0.98, matStoneUnit, -9.8, 0.78, southZ + 0.4);
+    addBox(11.8, 0.72, 0.82, matStoneWall, 9.8, 0.36, southZ + 0.4);
+    addBox(12.1, 0.18, 0.98, matStoneUnit, 9.8, 0.78, southZ + 0.4);
+    for (const px of [-3.6, 3.6, -15.6, 15.6]) {
+      addBox(0.95, 1.12, 0.95, matStoneUnit, px, 0.56, southZ + 0.4);
+      addBox(1.12, 0.20, 1.12, matStoneUnit, px, 1.18, southZ + 0.4);
     }
 
-    // Gold-Framed Calligraphy Temple Plaque ("墨 禅 古 刹")
-    const plaqueTex = makePixelTex(96, 28, (c, w, h) => {
-      c.fillStyle = '#181513';
-      c.fillRect(0, 0, w, h);
-      c.strokeStyle = '#EAB844';
-      c.lineWidth = 2;
-      c.strokeRect(2, 2, w - 4, h - 4);
-      c.fillStyle = '#EAB844';
-      c.font = 'bold 14px serif';
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.fillText('墨 禅 古 刹', w / 2, h / 2 + 1);
-    });
-    addBox(2.9, 0.86, 0.16, new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.45 }), 0, 4.75, hallZ + 3.12, true, false);
-
-    // Double-Tiered Upturned Chinese Temple Roof (重檐黛瓦飞檐 + 鎏金正脊)
-    const lowerRoofGeo = new THREE.ConeGeometry(12.2, 2.4, 4);
-    lowerRoofGeo.rotateY(Math.PI / 4);
-    const lowerRoof = new THREE.Mesh(lowerRoofGeo, matRoof);
-    lowerRoof.scale.set(1.24, 1, 0.56);
-    lowerRoof.position.set(0, 6.55, hallZ + 0.5);
-    lowerRoof.castShadow = true;
-    lowerRoof.receiveShadow = true;
-    this.scene.add(lowerRoof);
-
-    // Upper pagoda roof tier + Golden Roof Ridge (鎏金脊饰)
-    addBox(9.2, 1.35, 3.0, matRedTimber, 0, 7.65, hallZ + 0.2);
-    const upperRoofGeo = new THREE.ConeGeometry(8.2, 2.1, 4);
-    upperRoofGeo.rotateY(Math.PI / 4);
-    const upperRoof = new THREE.Mesh(upperRoofGeo, matRoof);
-    upperRoof.scale.set(1.25, 1, 0.54);
-    upperRoof.position.set(0, 9.2, hallZ + 0.2);
-    upperRoof.castShadow = true;
-    this.scene.add(upperRoof);
-    addBox(6.4, 0.24, 0.26, matGold, 0, 10.22, hallZ + 0.2);
-    addBox(0.32, 0.65, 0.32, matGold, -3.25, 10.45, hallZ + 0.2);
-    addBox(0.32, 0.65, 0.32, matGold, 3.25, 10.45, hallZ + 0.2);
-
-    // Hanging Vermilion Temple Lanterns under the eaves
-    const addHangingLantern = (x, y, z) => {
-      addBox(0.06, 0.55, 0.06, matDarkWood, x, y + 0.45, z, false, false);
-      const bMat = new THREE.MeshStandardMaterial({
-        color: '#E83A24',
-        emissive: '#FF4E24',
-        emissiveIntensity: 1.65,
-        roughness: 0.3,
-      });
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 8), bMat);
-      orb.scale.set(1, 1.18, 1);
-      orb.position.set(x, y, z);
-      this.scene.add(orb);
-      addBox(0.32, 0.09, 0.32, matGold, x, y + 0.42, z, false, false);
-      addBox(0.28, 0.09, 0.28, matGold, x, y - 0.42, z, false, false);
-      const pl = new THREE.PointLight('#FF7A38', 1.3, 12, 1.7);
-      pl.position.set(x, y - 0.2, z + 0.3);
-      this.scene.add(pl);
-      this.lanternLights.push({ pl, bulbMat: bMat });
+    // --- 3. LOAD REAL 3D .GLB ARCHITECTURE, AUTUMN FOREST & PHOTOGRAMMETRY PROPS VIA GLTFLOADER! ---
+    const pbrNameMap = {
+      mat_stone: matStoneUnit,
+      mat_plaster: matPlaster,
+      mat_roof: matRoof,
+      mat_wood: matWood,
+      mat_redwood: matRedWood,
+      mat_bark: matBark,
+      mat_gold: matGold,
+      mat_window: this.matWindow,
+      mat_hearth: matHearth,
     };
-    addHangingLantern(-2.65, 4.3, hallZ + 3.05);
-    addHangingLantern(2.65, 4.3, hallZ + 3.05);
-    addHangingLantern(-5.3, 4.3, hallZ + 3.05);
-    addHangingLantern(5.3, 4.3, hallZ + 3.05);
 
-    // Ancient Bronze Incense Burner (古铜香炉) on the north terrace landing
-    const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.46, 0.85, 10), matBronze);
-    burner.position.set(0, 1.38, northZ - 1.35);
-    burner.castShadow = true;
-    this.scene.add(burner);
-    addBox(1.42, 0.14, 0.2, matGold, 0, 1.75, northZ - 1.35);
+    const loadGlbInstances = (relPath, instances, onEach = null) => {
+      const url = new URL(relPath, import.meta.url).href;
+      gltfLoader.load(url, (gltf) => {
+        const proto = gltf.scene;
+        proto.traverse((node) => {
+          if (!node.isMesh) return;
+          node.castShadow = true;
+          node.receiveShadow = true;
+          const mName = node.material?.name;
+          if (mName && pbrNameMap[mName]) {
+            node.material = pbrNameMap[mName];
+          } else if (node.material) {
+            // Ensure embedded foliage/prop textures render crisp & physically grounded
+            if (node.material.map) {
+              node.material.map.anisotropy = maxAniso;
+            }
+            if (node.material.alphaMode === 'MASK' || node.material.alphaTest > 0) {
+              node.material.alphaTest = 0.42;
+              node.material.side = THREE.DoubleSide;
+            }
+          }
+        });
+        for (const inst of instances) {
+          const clone = proto.clone(true);
+          clone.position.set(inst.x, inst.y ?? 0, inst.z);
+          if (inst.ry) clone.rotation.y = inst.ry;
+          const s = inst.s ?? 1;
+          clone.scale.set(inst.sx ?? s, inst.sy ?? s, inst.sz ?? s);
+          this.scene.add(clone);
+          if (onEach) onEach(clone, inst);
+        }
+      });
+    };
 
-    // --- FAR DISTANT MISTY SUMI-INK MOUNTAIN SILHOUETTES (远山墨影) ---
+    // A) Grand Sculpted Double-Tier Curved-Eave Wuxia Temple Hall (古刹正殿 · 飞檐翘角!)
+    loadGlbInstances('../assets/models/temple_hall.glb', [
+      { x: 0, y: 0.0, z: northZ - 3.6, s: 1.28 },
+      // Companion side shrine pavilion on north-west terrace (just like the cottage next to the church in screenshot!)
+      { x: -11.6, y: 1.38, z: northZ - 3.2, s: 0.74, ry: 0.14 },
+    ]);
+
+    // Warm temple entrance & porch glow lights
+    const addGlowPoint = (x, y, z, color, intensity, dist, isCandle = false) => {
+      const pl = new THREE.PointLight(color, intensity, dist, 1.65);
+      pl.position.set(x, y, z);
+      this.scene.add(pl);
+      this.lanternLights.push({ pl, bulbMat: matHearth, isCandle });
+    };
+    addGlowPoint(0, 4.2, northZ - 1.5, '#FF9E3D', 2.4, 15);
+    addGlowPoint(-5.4, 3.8, northZ - 1.6, '#FF9436', 1.8, 12);
+    addGlowPoint(5.4, 3.8, northZ - 1.6, '#FF9436', 1.8, 12);
+    addGlowPoint(-3.2, 1.0, northZ + 0.9, '#FFA042', 1.4, 8, true);
+    addGlowPoint(3.2, 1.0, northZ + 0.9, '#FFA042', 1.4, 8, true);
+
+    // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) with warm glowing fireboxes!
+    const lanternSpots = [
+      { x: -4.4, y: 0.0, z: northZ + 0.85, s: 1.15 },
+      { x:  4.4, y: 0.0, z: northZ + 0.85, s: 1.15 },
+      { x: -HALF_W - 0.15, y: 0.0, z: -4.6, s: 1.02 },
+      { x:  HALF_W + 0.15, y: 0.0, z: -4.6, s: 1.02 },
+      { x: -HALF_W - 0.15, y: 0.0, z:  5.2, s: 1.02 },
+      { x:  HALF_W + 0.15, y: 0.0, z:  5.2, s: 1.02 },
+      { x: -3.6, y: 1.25, z: southZ + 0.4, s: 0.88 },
+      { x:  3.6, y: 1.25, z: southZ + 0.4, s: 0.88 },
+    ];
+    loadGlbInstances('../assets/models/stone_lantern.glb', lanternSpots);
+    for (const ls of lanternSpots) {
+      addGlowPoint(ls.x, (ls.y || 0) + 2.2 * ls.s, ls.z, '#FF9538', 1.9, 11.5);
+    }
+
+    // C) Real Poly Haven Photogrammetry CC0 Props: Bronze Temple Urns, Forest Ferns & Weathered Barrels!
+    loadGlbInstances('../assets/models/brass_urn.glb', [
+      { x: -3.65, y: 1.52, z: northZ + 0.25, s: 3.4 },
+      { x:  3.65, y: 1.52, z: northZ + 0.25, s: 3.4 },
+      { x:  0.0,  y: 1.62, z: northZ - 1.35, s: 4.0 },
+    ]);
+    loadGlbInstances('../assets/models/wood_barrel.glb', [
+      { x: -HALF_W - 2.1, y: 0.92, z: -2.2, s: 1.35, ry: 0.4 },
+      { x: -HALF_W - 2.6, y: 0.92, z: -1.3, s: 1.25, ry: 1.6 },
+      { x:  HALF_W + 2.2, y: 0.92, z:  2.4, s: 1.32, ry: 0.9 },
+      { x: -9.8, y: 1.45, z: northZ - 1.5, s: 1.35, ry: 2.1 },
+    ]);
+    loadGlbInstances('../assets/models/fern_02.glb', [
+      { x: -HALF_W + 0.3, y: 0.0, z: -7.8, s: 1.75, ry: 0.4 },
+      { x:  HALF_W - 0.3, y: 0.0, z: -7.2, s: 1.85, ry: 2.1 },
+      { x: -HALF_W + 0.2, y: 0.0, z:  7.8, s: 1.7,  ry: 1.2 },
+      { x:  HALF_W - 0.2, y: 0.0, z:  7.4, s: 1.8,  ry: 3.8 },
+      { x: -6.8, y: 0.0, z: northZ + 0.55, s: 1.95, ry: 0.8 },
+      { x:  6.8, y: 0.0, z: northZ + 0.55, s: 1.95, ry: 2.6 },
+      { x: -12.6, y: 0.0, z: northZ + 0.55, s: 1.85, ry: 1.5 },
+      { x:  12.6, y: 0.0, z: northZ + 0.55, s: 1.85, ry: 4.1 },
+      { x: -HALF_W - 2.2, y: 0.92, z: 3.4, s: 2.2, ry: 0.3 },
+      { x:  HALF_W + 2.2, y: 0.92, z: -2.6, s: 2.3, ry: 2.8 },
+    ]);
+
+    // D) Rustic Weathered Timber Temple Fences flanking the terraces
+    loadGlbInstances('../assets/models/wooden_fence.glb', [
+      { x: -7.6, y: 1.55, z: northZ - 0.65, s: 1.05 },
+      { x:  7.6, y: 1.55, z: northZ - 0.65, s: 1.05 },
+      { x: -HALF_W - 2.2, y: 0.92, z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
+      { x:  HALF_W + 2.2, y: 0.92, z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
+    ]);
+
+    // E) Lush Realistic Autumn Forest Framing (Deep Crimson Maples + Burnt-Amber Maples + Towering Evergreen Pines!)
+    loadGlbInstances('../assets/models/autumn_maple_red.glb', [
+      { x: -7.4,  y: 1.42, z: northZ - 1.4, s: 1.42, ry: 2.4 },
+      { x:  7.8,  y: 1.42, z: northZ - 1.3, s: 1.50, ry: 0.9 },
+      { x: -HALF_W - 1.6, y: 0.90, z: -6.2, s: 1.55, ry: 0.3 },
+      { x:  HALF_W + 1.8, y: 0.90, z:  1.8, s: 1.60, ry: 1.8 },
+      { x: -12.8, y: 0.0, z: southZ + 2.8, s: 1.45, ry: 1.2 }, // Blurred foreground left autumn maple!
+      { x:  12.8, y: 0.0, z: southZ + 3.0, s: 1.42, ry: 3.4 }, // Blurred foreground right autumn maple!
+    ]);
+    loadGlbInstances('../assets/models/autumn_maple_gold.glb', [
+      { x:  11.4, y: 1.42, z: northZ - 1.8, s: 1.52, ry: 1.7 },
+      { x: -14.8, y: 1.42, z: northZ - 2.4, s: 1.55, ry: 0.7 },
+      { x:  HALF_W + 1.7, y: 0.90, z: -5.8, s: 1.55, ry: 2.2 },
+      { x: -HALF_W - 1.8, y: 0.90, z:  3.2, s: 1.58, ry: 4.1 },
+    ]);
+    loadGlbInstances('../assets/models/ancient_pine.glb', [
+      { x:  10.2, y: 1.42, z: northZ - 3.6, s: 1.45, ry: 0.5 },
+      { x: -10.0, y: 1.42, z: northZ - 5.2, s: 1.50, ry: 2.1 },
+      { x:  HALF_W + 3.2, y: 0.90, z: -2.0, s: 1.52, ry: 1.7 },
+      { x: -HALF_W - 3.2, y: 0.90, z: -2.2, s: 1.48, ry: 2.9 },
+      { x: -6.4,  y: 1.42, z: northZ - 7.6, s: 1.65, ry: 1.1 },
+      { x:  7.2,  y: 1.42, z: northZ - 7.8, s: 1.68, ry: 3.8 },
+    ]);
+
+    // --- 4. DISTANT LAYERED AUTUMN MOUNTAIN RIDGE (DEEP ATMOSPHERIC DEPTH!) ---
     const addMountain = (x, z, r, h, col) => {
       const m = new THREE.Mesh(
-        new THREE.ConeGeometry(r, h, 7),
-        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.42 })
+        new THREE.ConeGeometry(r, h, 9),
+        new THREE.MeshStandardMaterial({ color: col, roughness: 0.98 })
       );
-      m.position.set(x, h * 0.42, z);
-      m.scale.set(1.6, 1, 0.5);
+      m.position.set(x, h * 0.40, z);
+      m.scale.set(1.8, 1.0, 0.55);
       this.scene.add(m);
     };
-    addMountain(-18, hallZ - 15, 11, 14, '#5E6C7A');
-    addMountain(2, hallZ - 19, 14, 17, '#6F7E8D');
-    addMountain(20, hallZ - 14, 12, 13, '#586674');
-
-    // --- WEST & EAST: WHITEWASHED PLASTER & CHARCOAL-TILE TEMPLE CLOISTER WALLS ---
-    addBox(0.55, 1.75, ARENA_H * WORLD_SCALE + 2.6, matPlasterWall, -HALF_W - 1.15, 0.88, 0);
-    addBox(0.9, 0.28, ARENA_H * WORLD_SCALE + 3.0, matRoof, -HALF_W - 1.15, 1.88, 0);
-    addBox(0.55, 1.75, ARENA_H * WORLD_SCALE + 2.6, matPlasterWall, HALF_W + 1.15, 0.88, 0);
-    addBox(0.9, 0.28, ARENA_H * WORLD_SCALE + 3.0, matRoof, HALF_W + 1.15, 1.88, 0);
-
-    // --- FOREGROUND SOUTH: VERMILION TEMPLE CLOISTER RAILING + CORNER STONE LANTERN ---
-    const southZ = HALF_H + 1.05;
-    addBox(12.2, 0.15, 0.15, matRedTimber, -9.4, 0.78, southZ);
-    addBox(12.2, 0.1, 0.1, matRedTimber, -9.4, 0.38, southZ);
-    addBox(12.2, 0.15, 0.15, matRedTimber, 9.4, 0.78, southZ);
-    addBox(12.2, 0.1, 0.1, matRedTimber, 9.4, 0.38, southZ);
-    for (let x = -15.2; x <= 15.2; x += 1.9) {
-      if (Math.abs(x) < 2.6) continue;
-      addBox(0.18, 0.96, 0.18, matRedTimber, x, 0.48, southZ);
-      addBox(0.24, 0.1, 0.24, matGold, x, 0.98, southZ);
-    }
-    // Foreground corner Zen garden rocks & low temple roof corner (creamy blurred depth framing!)
-    addBox(4.2, 1.45, 4.2, matPlasterWall, 13.4, 0.72, southZ + 3.2);
-    addBox(4.8, 0.35, 4.8, matRoof, 13.4, 1.62, southZ + 3.2);
-    const zenRock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), matStoneDark);
-    zenRock.scale.set(1.4, 0.75, 1.1);
-    zenRock.position.set(-12.2, 0.55, southZ + 2.2);
-    zenRock.castShadow = true;
-    this.scene.add(zenRock);
-
-    // --- CARVED STONE TEMPLE LANTERNS (石灯笼) ---
-    const addStoneLantern = (x, z, tall = true) => {
-      const h = tall ? 2.1 : 1.35;
-      addBox(0.62, 0.24, 0.62, matStone, x, 0.12, z);
-      addBox(0.26, h, 0.26, matStone, x, h * 0.5 + 0.1, z);
-      const bulbMat = new THREE.MeshStandardMaterial({
-        color: '#FF7036',
-        emissive: '#FF5A24',
-        emissiveIntensity: 1.55,
-        roughness: 0.3,
-      });
-      addBox(0.44, 0.48, 0.44, bulbMat, x, h + 0.34, z, false, false);
-      const capGeo = new THREE.ConeGeometry(0.66, 0.42, 4);
-      capGeo.rotateY(Math.PI / 4);
-      const cap = new THREE.Mesh(capGeo, matStoneDark);
-      cap.position.set(x, h + 0.76, z);
-      cap.castShadow = true;
-      this.scene.add(cap);
-      const pl = new THREE.PointLight('#FF8B44', 1.15, 12, 1.7);
-      pl.position.set(x, h + 0.45, z);
-      this.scene.add(pl);
-      this.lanternLights.push({ pl, bulbMat });
-    };
-    addStoneLantern(-4.5, northZ + 0.95, true);
-    addStoneLantern(4.5, northZ + 0.95, true);
-    addStoneLantern(-HALF_W - 0.5, -4.6, true);
-    addStoneLantern(HALF_W + 0.5, -4.6, true);
-    addStoneLantern(-HALF_W - 0.5, 5.4, true);
-    addStoneLantern(HALF_W + 0.5, 5.4, true);
-    addStoneLantern(-4.2, southZ + 0.85, false);
-
-    // --- BLAZING AUTUMN CRIMSON MAPLES & ANCIENT INK PINES ---
-    const addTree = (x, z, leafTex, scale = 1) => {
-      const g = new THREE.Group();
-      g.position.set(x, 0, z);
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18 * scale, 0.3 * scale, 2.6 * scale, 6),
-        matDarkWood
-      );
-      trunk.position.y = 1.3 * scale;
-      trunk.rotation.z = (x < 0 ? -0.1 : 0.1);
-      trunk.castShadow = true;
-      trunk.receiveShadow = true;
-      g.add(trunk);
-
-      const leafMat = new THREE.MeshStandardMaterial({
-        map: leafTex,
-        alphaTest: 0.44,
-        side: THREE.DoubleSide,
-        roughness: 0.86,
-      });
-      const puffs = [
-        [0, 3.1, 0, 2.8], [-1.05, 2.45, 0.45, 2.15], [1.05, 2.55, 0.35, 2.15],
-        [-0.45, 2.75, -0.55, 2.3], [0.55, 3.55, 0.2, 1.95], [0, 2.2, 0.82, 1.85],
-      ];
-      for (const [px, py, pz, ps] of puffs) {
-        const card = new THREE.Mesh(new THREE.PlaneGeometry(ps * scale, ps * scale), leafMat);
-        card.position.set(px * scale, py * scale, pz * scale);
-        card.rotation.x = -0.24;
-        card.castShadow = true;
-        card.receiveShadow = true;
-        g.add(card);
-      }
-      this.scene.add(g);
-    };
-    // Ochre and russet maples frame the courtyard.
-    addTree(-HALF_W - 2.1, -6.8, mapleBrightTex, 1.45);
-    addTree(HALF_W + 2.1, -6.4, mapleGoldTex, 1.4);
-    addTree(-HALF_W - 2.0, 2.6, mapleGoldTex, 1.45);
-    addTree(HALF_W + 2.2, 3.4, mapleBrightTex, 1.4);
-    addTree(-10.8, northZ - 2.2, mapleBrightTex, 1.3);
-    addTree(11.0, northZ - 2.0, pineLeafTex, 1.35);
-    addTree(-15.0, southZ + 2.6, mapleBrightTex, 1.25); // Foreground left maple overhang!
+    addMountain(-22, northZ - 20, 14, 15, '#594C3F');
+    addMountain(4,   northZ - 24, 18, 19, '#4D4844');
+    addMountain(25,  northZ - 19, 15, 16, '#5D4D3D');
 
     // --- 17x18 PIXEL-ART MAPLE LEAVES (User Reference Style + Wuxia Ink-Vermilion Palettes) ---
     const MAPLE_GRID = [
@@ -1840,7 +1548,7 @@ export class HD2DRenderer {
     const aspect = this.viewW / Math.max(1, this.viewH);
     this.camera.aspect = aspect;
     // Widen FOV gracefully on narrow portrait phones so the courtyard arena stays comfortably readable!
-    this.camera.fov = aspect < 1.0 ? Math.min(44, 26 / Math.pow(aspect, 0.58)) : 26;
+    this.camera.fov = aspect < 1.0 ? Math.min(46, 30 / Math.pow(aspect, 0.54)) : 30;
     this.camera.updateProjectionMatrix();
 
     this.renderer.setPixelRatio(this.dpr);
@@ -1896,13 +1604,13 @@ export class HD2DRenderer {
       const camTargetZ = Math.max(-HALF_H + 3.2, Math.min(HALF_H - 2.6, pz));
       const distScale = 1 / Math.max(0.85, zoom);
 
-      // Lower ~28.5 deg Octopath miniature-stage camera angle for dramatic depth while preserving clear dodging readability
+      // Cinematic ~26.5 deg Octopath miniature-stage camera angle revealing temple architecture, autumn maples & crisp combat readability!
       this.camera.position.set(
         camTargetX + shakeX,
-        11.4 * distScale,
-        camTargetZ + 19.6 * distScale + shakeZ
+        10.6 * distScale,
+        camTargetZ + 20.6 * distScale + shakeZ
       );
-      this.camera.lookAt(camTargetX + shakeX * 0.5, 0.52, camTargetZ - 0.55);
+      this.camera.lookAt(camTargetX + shakeX * 0.5, 1.05, camTargetZ - 1.65);
 
       // Keep high-res shadow frustum centered around active hero zone!
       this.sunLight.position.set(
