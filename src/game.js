@@ -292,6 +292,8 @@ export class GameEngine {
     this.desperatePendingDelay = 0;
     this.waveKills = 0;
     this.lifestealCd = 0;
+    this.globalReactionCd = 0;
+    this.blossomCd = 0;
 
     // Immediate opening encirclement wave (intense right from second 1!)
     const initCount = Math.min(11, 5 + waveNum);
@@ -299,11 +301,18 @@ export class GameEngine {
       this.queueEnemySpawn(pick(cfg.pool));
     }
 
-    if (cfg.isElite && !cfg.isBoss) {
-      this.queueEnemySpawn('elite', ARENA_W / 2, 165);
+    // Spawn opening Elite vanguard(s) & Boss(es) spread cleanly across the north temple court!
+    const startElites = cfg.startElites || 0;
+    for (let i = 0; i < startElites; i++) {
+      const ex = startElites === 1
+        ? ARENA_W * (cfg.bossCount ? 0.32 : 0.5)
+        : ARENA_W * (0.26 + (i / (startElites - 1)) * 0.48);
+      this.queueEnemySpawn('elite', ex, 168);
     }
-    if (cfg.isBoss) {
-      this.queueEnemySpawn('boss', ARENA_W / 2, 185);
+    const bossCount = cfg.bossCount || 0;
+    for (let i = 0; i < bossCount; i++) {
+      const bx = bossCount === 1 ? ARENA_W * 0.5 : ARENA_W * (0.35 + i * 0.30);
+      this.queueEnemySpawn('boss', bx, 185);
     }
 
     this.state = 'playing';
@@ -431,15 +440,31 @@ export class GameEngine {
     this.camera.punchX *= Math.pow(0.0008, dt);
     this.camera.punchY *= Math.pow(0.0008, dt);
 
+    // Tick internal proc cooldowns
+    this.globalReactionCd = Math.max(0, (this.globalReactionCd || 0) - simDt);
+    this.blossomCd = Math.max(0, (this.blossomCd || 0) - simDt);
+
     // Mid-wave Ink Beast Surge at 50% wave time (Wave 2+)
     if (!this.midWaveSurgeDone && this.wave >= 2 && this.waveTimeLeft <= this.waveDuration * 0.5) {
       this.midWaveSurgeDone = true;
       this.triggerMidWaveSurge();
     }
 
-    // Check wave completion
-    const bossAlive = this.bossRef && this.bossRef.hp > 0;
-    if (this.waveTimeLeft <= 0 && !bossAlive) {
+    // Keep bossRef pointing to the highest-priority living Boss or Elite so multi-boss waves & HUD bar work seamlessly!
+    let topBoss = null;
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue;
+      if (e.kind === 'boss') {
+        if (!topBoss || topBoss.kind !== 'boss' || e.hp > topBoss.hp) topBoss = e;
+      } else if (e.kind === 'elite') {
+        if (!topBoss || (topBoss.kind !== 'boss' && e.hp > topBoss.hp)) topBoss = e;
+      }
+    }
+    this.bossRef = topBoss;
+
+    // Check wave completion (wait for ALL living or spawning Bosses & Elites!)
+    const majorPending = this.spawnMarkers.some((m) => m.kind === 'boss' || m.kind === 'elite');
+    if (this.waveTimeLeft <= 0 && !this.bossRef && !majorPending) {
       this.finishWave();
     }
 
@@ -1046,15 +1071,27 @@ export class GameEngine {
   // Mid-wave dramatic beast encirclement surge!
   triggerMidWaveSurge() {
     sound.taiko(true);
-    this.cb.onBanner?.(`墨潮奇袭 · 兽群围猎!`);
-    const count = Math.min(10, 5 + Math.floor(this.wave * 0.75));
-    const ringR = 360;
+    const midElites = this.waveCfg?.midElites || 0;
+    this.cb.onBanner?.(midElites > 0 ? `赤甲鬼将增援 · 远程妖阵合围!` : `墨潮奇袭 · 妖灯合围!`);
+    const count = Math.min(8, 4 + Math.floor(this.wave * 0.6));
+    const maxSpitters = Math.min(7, 2 + this.wave);
+    let curSpitters = this.enemies.filter((e) => e.kind === 'spitter').length +
+      this.spawnMarkers.filter((m) => m.kind === 'spitter').length;
+    const ringR = 370;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + rand(-0.2, 0.2);
       const sx = clamp(this.player.x + Math.cos(a) * ringR, 70, ARENA_W - 70);
       const sy = clamp(this.player.y + Math.sin(a) * ringR, 70, ARENA_H - 70);
-      const kind = i % 3 === 0 ? 'dasher' : pick(this.waveCfg.pool);
+      let kind = (i % 3 === 0 && curSpitters < maxSpitters) ? 'spitter' : (i % 3 === 1 ? 'dasher' : pick(this.waveCfg.pool));
+      if (kind === 'spitter' && curSpitters >= maxSpitters) kind = 'dasher';
+      if (kind === 'spitter') curSpitters++;
       this.queueEnemySpawn(kind, sx, sy);
+    }
+    for (let i = 0; i < midElites; i++) {
+      const a = rand(0, Math.PI * 2);
+      const sx = clamp(this.player.x + Math.cos(a) * 410, 120, ARENA_W - 120);
+      const sy = clamp(this.player.y + Math.sin(a) * 320, 140, ARENA_H - 120);
+      this.queueEnemySpawn('elite', sx, sy);
     }
   }
 
@@ -1112,9 +1149,19 @@ export class GameEngine {
         ? Math.max(1, Math.floor((1 + Math.floor(this.wave / 3)) * 0.7))
         : Math.min(3, 1 + Math.floor((this.wave + 1) / 3));
       const batch = Math.min(rawBatch, Math.max(1, maxCap - totalActive));
+      // Keep a lively squad of ranged spitters on screen without letting them snowball into an undodgeable sniper wall!
+      const maxSpitters = Math.min(7, 2 + this.wave);
+      let curSpitters = this.enemies.filter((e) => e.kind === 'spitter').length +
+        this.spawnMarkers.filter((m) => m.kind === 'spitter').length;
       for (let i = 0; i < batch; i++) {
-        // During breather windows, favor slower fodder mobs so player enjoys cathartic crowd-clearing!
-        const kind = dm.rhythm === 'breather' && Math.random() < 0.5 ? 'imp' : pick(cfg.pool);
+        // During breather windows, keep meaningful ranged pressure alongside fodder mobs!
+        let kind = dm.rhythm === 'breather' && Math.random() < 0.45
+          ? (Math.random() < 0.45 ? 'spitter' : 'imp')
+          : pick(cfg.pool);
+        if (kind === 'spitter' && curSpitters >= maxSpitters) {
+          kind = this.wave >= 4 && Math.random() < 0.38 ? 'brute' : (Math.random() < 0.5 ? 'dasher' : 'imp');
+        }
+        if (kind === 'spitter') curSpitters++;
         this.queueEnemySpawn(kind);
       }
     }
@@ -1145,21 +1192,24 @@ export class GameEngine {
   spawnEnemy(kind, x, y) {
     const cfg = this.waveCfg;
     const templates = {
-      imp:     { name: '小墨猫团', hp: 30,  speed: 142, radius: 17, dmg: 12, gold: 2, xp: 5,  shape: 'diamond' },
-      spitter: { name: '鬼脸小灯笼', hp: 36, speed: 98, radius: 17, dmg: 13, gold: 3, xp: 7,  shape: 'eye', shootCd: rand(1.1, 1.8) },
-      dasher:  { name: '暴躁牛角团', hp: 44, speed: 118, radius: 19, dmg: 16, gold: 3, xp: 8, shape: 'arrow', dashCd: rand(1.6, 2.5) },
-      mitosis: { name: '大眼墨灵豆', hp: 58, speed: 102, radius: 21, dmg: 14, gold: 4, xp: 10, shape: 'hex' },
-      mini:    { name: '小墨猫仔', hp: 18,  speed: 175, radius: 10, dmg: 10, gold: 1, xp: 3,  shape: 'circle' },
-      brute:   { name: '狼牙胖鬼将', hp: 145, speed: 80, radius: 28, dmg: 22, gold: 7, xp: 16, shape: 'square' },
-      elite:   { name: '赤甲大鬼将', hp: 480, speed: 120, radius: 34, dmg: 22, gold: 24, xp: 45, shape: 'elite', shootCd: 1.2 },
-      boss:    { name: '千墨大魔王', hp: 1650, speed: 110, radius: 46, dmg: 26, gold: 65, xp: 100, shape: 'boss', shootCd: 1.05, dashCd: 4.5, phase: 0 },
+      imp:     { name: '噬墨妖猫', hp: 30,   speed: 142, radius: 17, dmg: 10, gold: 2, xp: 5,   shape: 'diamond' },
+      spitter: { name: '鬼面赤灯笼', hp: 34,  speed: 100, radius: 17, dmg: 10, gold: 3, xp: 8,   shape: 'eye', shootCd: rand(1.6, 2.35) },
+      dasher:  { name: '冲阵牛妖', hp: 44,   speed: 118, radius: 19, dmg: 14, gold: 3, xp: 8,   shape: 'arrow', dashCd: rand(1.65, 2.45) },
+      mitosis: { name: '墨眼史莱姆', hp: 58,  speed: 102, radius: 21, dmg: 12, gold: 4, xp: 10,  shape: 'hex' },
+      mini:    { name: '小墨猫仔', hp: 18,   speed: 175, radius: 10, dmg: 9,  gold: 1, xp: 3,   shape: 'circle' },
+      brute:   { name: '赤鬼力士', hp: 150,  speed: 82,  radius: 28, dmg: 20, gold: 7, xp: 16,  shape: 'square' },
+      elite:   { name: '赤甲大鬼将', hp: 820,  speed: 116, radius: 34, dmg: 28, gold: 28, xp: 50, shape: 'elite', shootCd: 1.75, dashCd: 5.8 },
+      boss:    { name: this.wave < 10 ? '无面墨尊·分身' : '无面墨尊', hp: 3300, speed: 110, radius: 46, dmg: 36, gold: 80, xp: 120, shape: 'boss', shootCd: 1.25, dashCd: 4.8, phase: 0 },
     };
 
     const t = templates[kind] || templates.imp;
     const dm = this.director?.lastMetrics || { hpScale: 1, speedMult: 1 };
-    // Boss/Elite scale more gently with director hpScale so they stay dramatic without becoming sponges
-    const dirHpMult = (kind === 'boss' || kind === 'elite') ? (0.85 + (dm.hpScale || 1) * 0.35) : (dm.hpScale || 1);
-    const scaledHp = Math.max(8, Math.round(t.hp * cfg.hpMult * dirHpMult));
+    // Boss & Elite normalize cleanly to 1.0x at baseline hpScale=1.0, scaling up against snowballed builds!
+    const dirHpMult = (kind === 'boss' || kind === 'elite')
+      ? Math.max(0.95, 0.45 + (dm.hpScale || 1) * 0.55)
+      : (dm.hpScale || 1);
+    const bossScale = kind === 'boss' ? (cfg.bossHpScale || 1.0) : 1.0;
+    const scaledHp = Math.max(8, Math.round(t.hp * bossScale * cfg.hpMult * dirHpMult));
     const e = {
       uid: this.nextUid++,
       kind,
@@ -1237,18 +1287,21 @@ export class GameEngine {
       const bSpdMult = this.waveCfg?.bulletSpeedMult || 1;
 
       if (e.kind === 'spitter') {
-        const moveFactor = d > 290 ? 1 : d < 180 ? -0.55 : 0.2;
-        e.vx = Math.cos(ang) * e.speed * moveFactor;
-        e.vy = Math.sin(ang) * e.speed * moveFactor;
+        // Agile skirmishing ranged lantern: engages within playable range (175..285px) and strafes laterally so hunting them feels great!
+        const moveFactor = d > 285 ? 1.0 : d < 175 ? -0.52 : 0.12;
+        const strafeDir = (e.uid % 2 === 0 ? 1 : -1) * (d <= 320 ? 0.44 : 0.14);
+        e.vx = (Math.cos(ang) * moveFactor + Math.cos(ang + Math.PI * 0.5) * strafeDir) * e.speed;
+        e.vy = (Math.sin(ang) * moveFactor + Math.sin(ang + Math.PI * 0.5) * strafeDir) * e.speed;
         e.shootCd -= dt;
-        if (e.shootCd <= 0 && d < 580) {
-          e.shootCd = rand(1.45, 2.15);
-          if (this.wave >= 4) {
-            // Dual/Triple crimson barrage in mid-late waves!
-            const spread = this.wave >= 7 ? [-0.22, 0, 0.22] : [-0.14, 0.14];
-            for (const s of spread) this.spawnEnemyBullet(e.x, e.y, ang + s, 285 * bSpdMult, e.dmg, 7.5);
+        if (e.shootCd <= 0 && d < 590) {
+          const cdBase = Math.max(1.62, 2.30 - this.wave * 0.05);
+          e.shootCd = rand(cdBase, cdBase + 0.65);
+          if (this.wave >= 7) {
+            for (const s of [-0.24, 0, 0.24]) this.spawnEnemyBullet(e.x, e.y, ang + s, 250 * bSpdMult, e.dmg, 7.5);
+          } else if (this.wave >= 4) {
+            for (const s of [-0.15, 0.15]) this.spawnEnemyBullet(e.x, e.y, ang + s, 240 * bSpdMult, e.dmg, 7.5);
           } else {
-            this.spawnEnemyBullet(e.x, e.y, ang, 275 * bSpdMult, e.dmg, 7.5);
+            this.spawnEnemyBullet(e.x, e.y, ang, 232 * bSpdMult, e.dmg, 7.5);
           }
         }
       } else if (e.kind === 'dasher') {
@@ -1276,47 +1329,56 @@ export class GameEngine {
           }
         }
       } else if (e.kind === 'elite' || e.kind === 'boss') {
-        if (e.kind === 'boss' && e.dashActive > 0) {
+        if (e.dashActive > 0) {
           e.dashActive -= dt;
           e.vx = e.dashVx;
           e.vy = e.dashVy;
-        } else if (e.kind === 'boss' && e.telegraph > 0) {
+        } else if (e.telegraph > 0) {
           e.telegraph -= dt;
           e.vx *= 0.8;
           e.vy *= 0.8;
-          if (e.telegraph <= 0) e.dashActive = 0.48;
+          if (e.telegraph <= 0) e.dashActive = e.kind === 'boss' ? 0.50 : 0.40;
         } else {
           e.vx = Math.cos(ang) * e.speed;
           e.vy = Math.sin(ang) * e.speed;
         }
 
-        if (e.kind === 'boss') {
+        // Bosses always lunge; Elites unlock their telegraphed heavy charge from Wave 5 onward!
+        if (e.kind === 'boss' || this.wave >= 5) {
           e.dashCd -= dt;
-          if (e.dashCd <= 0 && e.telegraph <= 0 && e.dashActive <= 0) {
-            e.dashCd = e.hp < e.maxHp * 0.5 ? 3.2 : 4.6;
-            e.telegraph = 0.55;
+          if (e.dashCd <= 0 && e.telegraph <= 0 && e.dashActive <= 0 && d < 540) {
+            const rage = e.hp < e.maxHp * 0.5;
+            e.dashCd = e.kind === 'boss' ? (rage ? 3.2 : 4.4) : (rage ? 4.6 : 5.8);
+            e.telegraph = e.kind === 'boss' ? 0.58 : 0.62;
             e.telegraphAngle = ang;
-            e.dashVx = Math.cos(ang) * 540;
-            e.dashVy = Math.sin(ang) * 540;
+            const dashSpd = e.kind === 'boss' ? 520 : 440;
+            e.dashVx = Math.cos(ang) * dashSpd;
+            e.dashVy = Math.sin(ang) * dashSpd;
           }
         }
 
         e.shootCd -= dt;
         if (e.shootCd <= 0) {
+          const rage = e.hp < e.maxHp * 0.5;
           if (e.kind === 'elite') {
-            e.shootCd = 1.3;
-            for (let k = -2; k <= 2; k++) {
-              this.spawnEnemyBullet(e.x, e.y, ang + k * 0.22, 290 * bSpdMult, e.dmg, 8);
+            e.shootCd = rage ? 1.50 : 1.85;
+            const span = (rage && this.wave >= 7) ? 3 : 2;
+            for (let k = -span; k <= span; k++) {
+              this.spawnEnemyBullet(e.x, e.y, ang + k * 0.25, (rage ? 265 : 248) * bSpdMult, e.dmg, 8.5);
             }
           } else {
-            // Boss multi-phase spiral + wolf reinforcement
-            const rage = e.hp < e.maxHp * 0.5;
-            e.shootCd = rage ? 0.72 : 1.0;
-            e.spiralAngle += 0.5;
-            const spokes = rage ? 12 : 8;
+            // Boss multi-phase spiral + aimed sniper triad in rage phase!
+            e.shootCd = rage ? 0.92 : 1.22;
+            e.spiralAngle += 0.48;
+            const spokes = rage ? 12 : 9;
             for (let k = 0; k < spokes; k++) {
               const a = e.spiralAngle + (k / spokes) * Math.PI * 2;
-              this.spawnEnemyBullet(e.x, e.y, a, (rage ? 285 : 255) * bSpdMult, e.dmg, 8.5);
+              this.spawnEnemyBullet(e.x, e.y, a, (rage ? 260 : 235) * bSpdMult, e.dmg, 8.5);
+            }
+            if (rage) {
+              for (const s of [-0.18, 0, 0.18]) {
+                this.spawnEnemyBullet(e.x, e.y, ang + s, 278 * bSpdMult, Math.round(e.dmg * 1.05), 9);
+              }
             }
           }
         }
@@ -1452,7 +1514,7 @@ export class GameEngine {
       if ((s.bindChance || 0) > 0 && Math.random() < s.bindChance) {
         e.bindTimer = 3.0;
       }
-      if (e.reactionCd <= 0) {
+      if (e.reactionCd <= 0 && (this.globalReactionCd || 0) <= 0) {
         this.tryTriggerStatusReaction(e, dmg, hitAngle);
       }
     }
@@ -1495,8 +1557,9 @@ export class GameEngine {
 
     if (isCrit) {
       this.cb.onDecal?.({ type: 'crit_x', x: e.x, y: e.y, r: e.radius * 0.95 });
-      if (!fromExplosion && this.mutations.has('crimson_blossom')) {
-        this.triggerExplosion(e.x, e.y, 74, dmg * 0.62, '#D63324');
+      if (!fromExplosion && this.mutations.has('crimson_blossom') && (this.blossomCd || 0) <= 0 && Math.random() < 0.26) {
+        this.blossomCd = 0.38;
+        this.triggerExplosion(e.x, e.y, 72, dmg * 0.58, '#D63324');
       }
     }
 
@@ -1575,12 +1638,23 @@ export class GameEngine {
       this.addCameraImpact(7.5, 1.024, 0.04, true);
       this.spawnKanjiBurst(e.x, e.y - 24, '诛', '#D6281A', 46);
       sound.taiko(true);
+      // Slaying a high-threat Elite or Boss rewards a guaranteed Jade Healing Gourd for sustain momentum!
+      if (this.player) {
+        this.pickups.push({
+          type: 'heal',
+          x: e.x + rand(-12, 12),
+          y: e.y + rand(-12, 12),
+          value: Math.round(14 + this.player.maxHp * (e.kind === 'boss' ? 0.24 : 0.14)),
+          magnet: false,
+        });
+      }
     } else if (e.kind === 'brute') {
       this.addCameraImpact(2.6, 1.008, 0, false);
     }
 
-    // Crimson Blossom mutation on kill
-    if (!fromExplosion && this.mutations.has('crimson_blossom')) {
+    // Crimson Blossom mutation on kill (40% proc + ICD so explosions feel punchy, not constant spam!)
+    if (!fromExplosion && this.mutations.has('crimson_blossom') && (this.blossomCd || 0) <= 0 && Math.random() < 0.40) {
+      this.blossomCd = 0.35;
       this.triggerExplosion(e.x, e.y, 64, 14 + this.wave * 4, '#D63324');
     }
 
@@ -1652,51 +1726,62 @@ export class GameEngine {
     }
   }
 
-  // Pairwise Sumi-Ink Elemental Chain Reactions (断墨+灼朱 / 灼朱+缚魂 / 断墨+缚魂)
+  // Pairwise Sumi-Ink Elemental Chain Reactions (restrained proc chance + ICD + Boss/Elite burst resistance!)
   tryTriggerStatusReaction(e, baseDmg, hitAngle) {
     const hasBleed = (e.bleedStacks || 0) > 0;
     const hasBurn = (e.burnStacks || 0) > 0;
     const hasBind = (e.bindTimer || 0) > 0;
-    const scale = 1 + (this.wave - 1) * 0.2;
+    if (!((hasBleed && hasBurn) || (hasBurn && hasBind) || (hasBleed && hasBind))) return;
+
+    // Probabilistic proc gate (35% base, 55% when stacked >= 3) so special reactions feel earned & crisp!
+    const totalStacks = (e.bleedStacks || 0) + (e.burnStacks || 0) + (hasBind ? 1 : 0);
+    const procChance = totalStacks >= 3 ? 0.55 : 0.35;
+    if (Math.random() >= procChance) return;
+
+    const scale = 1 + (this.wave - 1) * 0.16;
+    const bossResist = e.kind === 'boss' ? 0.62 : e.kind === 'elite' ? 0.78 : 1.0;
 
     if (hasBleed && hasBurn) {
-      // 【血墨爆燃】Detonates bleed + burn into massive AoE crimson ink explosion!
+      // 【血墨爆燃】Detonates bleed + burn into AoE crimson ink explosion
       const stacks = e.bleedStacks + e.burnStacks;
       e.bleedStacks = 0; e.bleedTimer = 0;
       e.burnStacks = 0; e.burnTimer = 0;
-      e.reactionCd = 0.55;
-      const burst = Math.round((32 + stacks * 16 + baseDmg * 2.1) * scale);
+      e.reactionCd = 1.55;
+      this.globalReactionCd = 0.42;
+      const burst = Math.round((26 + stacks * 12 + baseDmg * 1.65) * scale * bossResist);
       this.reactionDamageTotal += burst;
-      this.triggerExplosion(e.x, e.y, 108, burst, '#D63324');
-      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: `血墨爆燃 ${burst}!`, color: '#E02416', scale: 1.38, life: 0.78, vy: -115 });
+      this.triggerExplosion(e.x, e.y, 96, burst, '#D63324');
+      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: `血墨爆燃 ${burst}!`, color: '#E02416', scale: 1.34, life: 0.75, vy: -115 });
     } else if (hasBurn && hasBind) {
-      // 【炼魂朱雷】Crackling gold-vermilion chain lightning arcing across up to 4 nearby mobs!
+      // 【炼魂朱雷】Crackling gold-vermilion chain lightning arcing across up to 3 nearby mobs
       e.burnStacks = 0; e.burnTimer = 0;
       e.bindTimer = 0;
-      e.reactionCd = 0.55;
-      const arcDmg = Math.round((28 + baseDmg * 1.85) * scale);
+      e.reactionCd = 1.55;
+      this.globalReactionCd = 0.42;
+      const arcDmg = Math.round((24 + baseDmg * 1.45) * scale * bossResist);
       this.reactionDamageTotal += arcDmg;
       const nearby = this.enemies
-        .filter((o) => o && o.hp > 0 && o.uid !== e.uid && dist(e.x, e.y, o.x, o.y) < 270)
-        .slice(0, 4);
+        .filter((o) => o && o.hp > 0 && o.uid !== e.uid && dist(e.x, e.y, o.x, o.y) < 240)
+        .slice(0, 3);
       let prev = e;
       this.damageEnemy(e, arcDmg, true, 0, 0, true);
       for (const nxt of nearby) {
         this.slashes.push({ type: 'thunder_dash', x1: prev.x, y1: prev.y, x2: nxt.x, y2: nxt.y, alpha: 1, seed: Math.random() * 100 });
-        this.damageEnemy(nxt, Math.round(arcDmg * 0.85), false, 0, 0, true);
+        this.damageEnemy(nxt, Math.round(arcDmg * 0.78), false, 0, 0, true);
         prev = nxt;
       }
-      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: `朱雷连锁!`, color: '#C9963B', scale: 1.32, life: 0.72, vy: -110 });
+      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: `朱雷连锁!`, color: '#C9963B', scale: 1.28, life: 0.70, vy: -110 });
     } else if (hasBleed && hasBind) {
-      // 【碎墨凌迟】Armor-rending massive single-target burst + executes normal mobs < 22% HP!
+      // 【碎墨凌迟】Armor-rending single-target burst + executes normal mobs < 20% HP
       e.bleedStacks = 0; e.bleedTimer = 0;
       e.bindTimer = 0;
-      e.reactionCd = 0.55;
-      const isNormalExec = e.kind !== 'boss' && e.kind !== 'elite' && e.hp <= e.maxHp * 0.25;
-      const rendDmg = isNormalExec ? e.hp + 10 : Math.round((36 + baseDmg * 2.35) * scale);
+      e.reactionCd = 1.55;
+      this.globalReactionCd = 0.42;
+      const isNormalExec = e.kind !== 'boss' && e.kind !== 'elite' && e.hp <= e.maxHp * 0.20;
+      const rendDmg = isNormalExec ? e.hp + 10 : Math.round((30 + baseDmg * 1.85) * scale * bossResist);
       this.reactionDamageTotal += rendDmg;
       this.damageEnemy(e, rendDmg, true, Math.cos(hitAngle) * 160, Math.sin(hitAngle) * 160, true);
-      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: isNormalExec ? '碎墨处决!' : `碎墨 ${rendDmg}!`, color: '#6D3B8E', scale: 1.36, life: 0.75, vy: -115 });
+      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: isNormalExec ? '碎墨处决!' : `碎墨 ${rendDmg}!`, color: '#6D3B8E', scale: 1.32, life: 0.72, vy: -115 });
     }
   }
 

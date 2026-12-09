@@ -37,7 +37,7 @@ export const CHARACTERS = [
       goldBonusPct: 0,
       bloodAltarDiscount: 0,
       lowHpDmgBonus: 0,
-      bleedChance: 0.14,
+      bleedChance: 0.06,
       burnChance: 0,
       bindChance: 0,
     },
@@ -74,7 +74,7 @@ export const CHARACTERS = [
       lowHpDmgBonus: 0,
       bleedChance: 0,
       burnChance: 0,
-      bindChance: 0.16,
+      bindChance: 0.07,
     },
     traits: [
       { text: '初始佩器：追魂符笔 ×2 + 天生异变【穿心长虹】', type: 'gold' },
@@ -107,7 +107,7 @@ export const CHARACTERS = [
       goldBonusPct: 0,
       bloodAltarDiscount: 0.35,
       lowHpDmgBonus: 0.65,
-      bleedChance: 0.16,
+      bleedChance: 0.07,
       burnChance: 0,
       bindChance: 0,
     },
@@ -379,7 +379,7 @@ export const MUTATIONS = {
     short: '爆燃',
     shopCost: 40,
     hpCost: 18,
-    desc: '暴击与击杀触发朱砂莲华爆炸，对周围敌人造成范围伤害并溅满宣纸。',
+    desc: '暴击有 26% 几率、击杀有 40% 几率触发朱砂莲华爆炸，对周围敌人造成范围伤害。',
   },
   orbitals: {
     id: 'orbitals',
@@ -507,30 +507,30 @@ export const SHOP_ITEMS = [
     id: 'bleed_shard',
     name: '断墨残刃',
     cost: 18,
-    effects: { bleedChance: 0.28, damagePct: 12 },
+    effects: { bleedChance: 0.16, damagePct: 12 },
     lines: [
-      { text: '+28% 断墨流血几率，+12% 全局伤害', type: 'pos' },
-      { text: '断墨 + 灼朱/缚魂 可触发高额连锁反应', type: 'gold' },
+      { text: '+16% 断墨流血几率，+12% 全局伤害', type: 'pos' },
+      { text: '断墨 + 灼朱/缚魂 有几率触发高额连锁反应', type: 'gold' },
     ],
   },
   {
     id: 'burn_tinder',
     name: '赤莲火折',
     cost: 18,
-    effects: { burnChance: 0.28, critChance: 0.06 },
+    effects: { burnChance: 0.16, critChance: 0.06 },
     lines: [
-      { text: '+28% 灼朱焚烧几率，+6% 暴击率', type: 'pos' },
-      { text: '灼朱 + 断墨/缚魂 可触发血墨爆燃与朱雷', type: 'gold' },
+      { text: '+16% 灼朱焚烧几率，+6% 暴击率', type: 'pos' },
+      { text: '灼朱 + 断墨/缚魂 有几率触发血墨爆燃与朱雷', type: 'gold' },
     ],
   },
   {
     id: 'bind_jade',
     name: '镇魂古玉',
     cost: 18,
-    effects: { bindChance: 0.28, shield: 14 },
+    effects: { bindChance: 0.16, shield: 14 },
     lines: [
-      { text: '+28% 缚魂迟缓几率，+14 鎏金护盾', type: 'pos' },
-      { text: '缚魂 + 灼朱/断墨 可触发连锁朱雷与碎墨凌迟', type: 'gold' },
+      { text: '+16% 缚魂迟缓几率，+14 鎏金护盾', type: 'pos' },
+      { text: '缚魂 + 灼朱/断墨 有几率触发连锁朱雷与碎墨凌迟', type: 'gold' },
     ],
   },
 ];
@@ -542,7 +542,7 @@ export const MYTHIC_RELIC = {
   name: '太古朱砂印',
   cost: 28,
   mythic: true,
-  effects: { damagePct: 45, attackSpeedPct: 25, critChance: 0.2, shield: 30, bleedChance: 0.2, burnChance: 0.2 },
+  effects: { damagePct: 45, attackSpeedPct: 25, critChance: 0.2, shield: 30, bleedChance: 0.11, burnChance: 0.11 },
   lines: [
     { text: '【天命神话 · 极罕奇遇】+45% 伤害，+25% 攻速，+20% 暴击', type: 'gold' },
     { text: '附带断墨与灼朱双印记，+30 鎏金护盾（墨魂天命庇佑）', type: 'pos' },
@@ -563,9 +563,9 @@ export function applyDiminishingStats(raw) {
   s.critChance = Math.min(0.92, softCapStat(s.critChance || 0, 0.48, 0.55));
   s.armor = softCapStat(s.armor || 0, 16, 26);
   s.dodge = Math.min(0.6, softCapStat(s.dodge || 0, 0.35, 0.32));
-  s.bleedChance = Math.min(0.85, s.bleedChance || 0);
-  s.burnChance = Math.min(0.85, s.burnChance || 0);
-  s.bindChance = Math.min(0.85, s.bindChance || 0);
+  s.bleedChance = Math.min(0.48, softCapStat(s.bleedChance || 0, 0.25, 0.28));
+  s.burnChance = Math.min(0.48, softCapStat(s.burnChance || 0, 0.25, 0.28));
+  s.bindChance = Math.min(0.48, softCapStat(s.bindChance || 0, 0.25, 0.28));
   return s;
 }
 
@@ -579,9 +579,9 @@ export const LEVELUP_BLESSINGS = [
   { id: 'lu_armor', rarity: '玄铁·镇纸', name: '端砚护体', desc: '+4 护甲，+15 鎏金护盾', effects: { armor: 4, shield: 15 } },
   { id: 'lu_leech', rarity: '血墨·秘法', name: '饮朱回春', desc: '+8% 吸血，+1.0/秒 回血', effects: { lifesteal: 0.08, hpRegen: 1.0 } },
   { id: 'lu_gold', rarity: '鎏金·聚宝', name: '点墨成金', desc: '+24% 魂印获取，+50 吸取范围', effects: { goldBonusPct: 24, pickupRange: 50 } },
-  { id: 'lu_bleed', rarity: '血墨·异常', name: '墨刃裂伤', desc: '+26% 断墨流血几率（配灼朱/缚魂触发高爆连锁）', effects: { bleedChance: 0.26, damagePct: 6 } },
-  { id: 'lu_burn', rarity: '朱砂·异常', name: '朱火焚笺', desc: '+26% 灼朱焚烧几率（配断墨/缚魂触发血墨爆燃/朱雷）', effects: { burnChance: 0.26, critChance: 0.05 } },
-  { id: 'lu_bind', rarity: '紫冥·异常', name: '紫符缚魂', desc: '+26% 缚魂迟缓几率（配断墨/灼朱触发碎墨凌迟/朱雷）', effects: { bindChance: 0.26, attackSpeedPct: 6 } },
+  { id: 'lu_bleed', rarity: '血墨·异常', name: '墨刃裂伤', desc: '+15% 断墨流血几率，+8% 全局伤害', effects: { bleedChance: 0.15, damagePct: 8 } },
+  { id: 'lu_burn', rarity: '朱砂·异常', name: '朱火焚笺', desc: '+15% 灼朱焚烧几率，+6% 暴击率', effects: { burnChance: 0.15, critChance: 0.06 } },
+  { id: 'lu_bind', rarity: '紫冥·异常', name: '紫符缚魂', desc: '+15% 缚魂迟缓几率，+8% 攻击速度', effects: { bindChance: 0.15, attackSpeedPct: 8 } },
 ];
 
 // Recommended Build Guides (In-game Codex + Shop Highlighting)
@@ -646,45 +646,69 @@ export const DIFFICULTIES = {
     id: 'normal',
     name: '入墨·标准',
     desc: '土豆兄弟式高压曲线：须持续走位吃钱、避开咒印与弹幕',
-    hpMult: 1.0,
-    dmgMult: 1.0,
-    speedMult: 1.04,
-    spawnRateMult: 1.12,
-    bulletSpeedMult: 1.08,
+    hpMult: 0.96,
+    dmgMult: 0.92,
+    speedMult: 1.02,
+    spawnRateMult: 1.10,
+    bulletSpeedMult: 1.05,
     goldMult: 1.0,
   },
   asura: {
     id: 'asura',
     name: '血劫·修罗',
-    desc: '怪量 +25%、血量 +28%、弹幕狂暴加速，硬核刀尖起舞（魂印 +15%）',
-    hpMult: 1.28,
-    dmgMult: 1.14,
-    speedMult: 1.12,
-    spawnRateMult: 1.25,
-    bulletSpeedMult: 1.20,
+    desc: '怪量 +22%、血量 +22%、弹幕狂暴加速，硬核刀尖起舞（魂印 +15%）',
+    hpMult: 1.22,
+    dmgMult: 1.06,
+    speedMult: 1.10,
+    spawnRateMult: 1.22,
+    bulletSpeedMult: 1.16,
     goldMult: 1.15,
   },
 };
 
-// Wave Configurations (Steep Brotato-grade Waves 4-10 pressure so mid/late waves never turn into mindless farming!)
+// Wave Configurations (Ranged-heavy bullet pressure + escalating multi-Elite & multi-Boss encounters!)
 export function getWaveConfig(wave, diffId = 'normal') {
   const diff = DIFFICULTIES[diffId] || DIFFICULTIES.normal;
-  const isBoss = wave === 10 || (wave > 10 && wave % 5 === 0);
-  const isElite = wave === 3 || wave === 5 || wave === 7 || wave === 9 || (wave > 10 && wave % 3 === 0);
-  const duration = isBoss ? 56 : Math.min(48, 25 + wave * 2.2);
-  const baseInterval = Math.max(0.30, 0.86 - wave * 0.056);
-  const spawnInterval = baseInterval / diff.spawnRateMult;
-  // Fair opening (Wave 1-2), then genuine steep Brotato-style ramp from Wave 4 onward!
-  const hpMult = (1.02 + (wave - 1) * 0.48 + Math.pow(Math.max(0, wave - 2), 1.56) * 0.34) * diff.hpMult;
-  const dmgMult = (0.84 + (wave - 1) * 0.13 + Math.pow(Math.max(0, wave - 3), 1.15) * 0.035) * diff.dmgMult;
-  const waveSpeedBoost = 1 + Math.max(0, wave - 2) * 0.036;
-  const waveBulletBoost = 1 + Math.max(0, wave - 2) * 0.042;
+  // Mid-Bosses on Waves 5 & 8, Full Boss on Wave 10, Endless Bosses every 3 waves after 10!
+  const isBoss = wave === 5 || wave === 8 || wave === 10 || (wave > 10 && wave % 3 === 0);
+  const bossCount = wave >= 15 && isBoss ? 2 : isBoss ? 1 : 0;
+  const bossHpScale = wave === 5 ? 0.36 : wave === 8 ? 0.56 : 1.0;
 
-  const pool = ['imp', 'dasher'];
-  if (wave >= 2) pool.push('spitter', 'dasher', 'imp');
-  if (wave >= 3) pool.push('mitosis', 'spitter', 'dasher');
-  if (wave >= 4) pool.push('brute', 'mitosis', 'spitter', 'dasher');
-  if (wave >= 6) pool.push('brute', 'brute', 'dasher', 'spitter', 'mitosis');
+  // Escalating Elites starting Wave 3 -> 11 Elites + 3 Bosses across a full 10-wave run!
+  let startElites = 0;
+  let midElites = 0;
+  if (wave === 3) { startElites = 1; midElites = 0; }
+  else if (wave === 4) { startElites = 1; midElites = 1; }
+  else if (wave === 5) { startElites = 0; midElites = 1; }
+  else if (wave === 6 || wave === 7) { startElites = 1; midElites = 1; }
+  else if (wave === 8) { startElites = 1; midElites = 0; }
+  else if (wave === 9) { startElites = 2; midElites = 1; }
+  else if (wave === 10) { startElites = 1; midElites = 1; }
+  else if (wave > 10) { startElites = 2; midElites = Math.min(3, 1 + Math.floor((wave - 10) / 2)); }
+
+  const isElite = (startElites + midElites) > 0;
+  const duration = wave === 10 ? 58 : isBoss ? 48 : Math.min(46, 24 + wave * 2.1);
+  const baseInterval = Math.max(0.32, 0.88 - wave * 0.052);
+  const spawnInterval = baseInterval / diff.spawnRateMult;
+  // Balanced ramp: crisp regular mobs + heavy Boss/Elite base HP & 3x more major encounters!
+  const hpMult = (0.90 + (wave - 1) * 0.34 + Math.pow(Math.max(0, wave - 2), 1.36) * 0.20) * diff.hpMult;
+  const dmgMult = (0.70 + (wave - 1) * 0.102 + Math.pow(Math.max(0, wave - 3), 1.08) * 0.022) * diff.dmgMult;
+  const waveSpeedBoost = 1 + Math.max(0, wave - 2) * 0.025;
+  const waveBulletBoost = 1 + Math.max(0, wave - 2) * 0.028;
+
+  // High ranged ratio (33% Wave 1 -> 40-46% Waves 2-10) so dodging & positioning stay meaningful!
+  let pool;
+  if (wave === 1) {
+    pool = ['imp', 'dasher', 'spitter'];
+  } else if (wave === 2) {
+    pool = ['imp', 'dasher', 'spitter', 'spitter', 'imp'];
+  } else if (wave === 3) {
+    pool = ['imp', 'dasher', 'spitter', 'spitter', 'mitosis', 'spitter', 'dasher'];
+  } else if (wave <= 5) {
+    pool = ['imp', 'dasher', 'spitter', 'spitter', 'mitosis', 'brute', 'spitter', 'spitter', 'dasher'];
+  } else {
+    pool = ['dasher', 'spitter', 'spitter', 'mitosis', 'brute', 'brute', 'spitter', 'spitter', 'spitter', 'dasher'];
+  }
 
   return {
     wave,
@@ -699,5 +723,9 @@ export function getWaveConfig(wave, diffId = 'normal') {
     pool,
     isBoss,
     isElite,
+    bossCount,
+    bossHpScale,
+    startElites,
+    midElites,
   };
 }

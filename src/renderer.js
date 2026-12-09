@@ -626,10 +626,10 @@ export class InkRenderer {
 
   drawEnemies(ctx, engine) {
     for (const e of engine.enemies) {
-      if ((e.kind === 'dasher' || e.kind === 'boss') && e.telegraph > 0) {
+      if ((e.kind === 'dasher' || e.kind === 'elite' || e.kind === 'boss') && e.telegraph > 0) {
         ctx.save();
         ctx.strokeStyle = '#F33326';
-        ctx.lineWidth = e.kind === 'boss' ? 5 : 3;
+        ctx.lineWidth = e.kind === 'boss' ? 5 : e.kind === 'elite' ? 4 : 3;
         ctx.setLineDash([12, 7]);
         ctx.beginPath();
         ctx.moveTo(e.x, e.y);

@@ -2467,9 +2467,9 @@ export class HD2DRenderer {
       ctx.restore();
     }
 
-    // 3. Dasher / Boss Charge Telegraph Lines
+    // 3. Dasher / Elite / Boss Charge Telegraph Lines
     for (const e of engine.enemies || []) {
-      if ((e.kind === 'dasher' || e.kind === 'boss') && e.telegraph > 0) {
+      if ((e.kind === 'dasher' || e.kind === 'elite' || e.kind === 'boss') && e.telegraph > 0) {
         const p1 = this.projectToScreen(this.toWorldX(e.x), 0.2, this.toWorldZ(e.y));
         const p2 = this.projectToScreen(
           this.toWorldX(e.x + Math.cos(e.telegraphAngle) * 290),
@@ -2478,7 +2478,7 @@ export class HD2DRenderer {
         );
         ctx.save();
         ctx.strokeStyle = '#F33326';
-        ctx.lineWidth = e.kind === 'boss' ? 4.5 : 3;
+        ctx.lineWidth = e.kind === 'boss' ? 4.5 : e.kind === 'elite' ? 3.8 : 3;
         ctx.setLineDash([10, 7]);
         ctx.beginPath();
         ctx.moveTo(p1.x, p1.y);
