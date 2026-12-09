@@ -232,22 +232,20 @@ export class FlowDirector {
       engine.wave,
       engine.player?.shield || 0
     );
-    const waveFloorDps = 24 * (1 + (engine.wave - 1) * 0.52 + Math.pow(Math.max(0, engine.wave - 2), 1.35) * 0.25);
+    const waveFloorDps = 26 * (1 + (engine.wave - 1) * 0.62 + Math.pow(Math.max(0, engine.wave - 2), 1.52) * 0.34);
     const target = Math.max(waveFloorDps, metrics.effDps);
-    if (this.graceTimer <= 0) {
-      this.currentTargetDps = Math.max(this.currentTargetDps, target * 0.92);
-    }
+    // Always advance baseline pressure at wave start so buying in shop can never freeze difficulty at Wave 2!
+    this.currentTargetDps = Math.max(this.currentTargetDps, target * (this.graceTimer > 0 ? 0.84 : 0.96));
   }
 
   /**
    * Called whenever player upgrades/merges/buys a strong relic.
-   * Deliberately loosens the rubber-band so the player gets a true power-spike honeymoon!
-   * Bigger spike -> longer honeymoon (10s for small card -> 28~42s for tier merge / mutation!).
+   * Gives a crisp, tangible honeymoon window (4~12s) without ever freezing an entire wave!
    */
   onPowerSpike(magnitude = 1.0) {
-    const baseSec = magnitude >= 2.2 ? 26 : magnitude >= 1.5 ? 16 : 9;
-    const jitter = Math.random() * (magnitude >= 2.2 ? 14 : 6);
-    this.graceTimer = Math.min(44, Math.max(this.graceTimer, baseSec + jitter));
+    const baseSec = magnitude >= 2.2 ? 9 : magnitude >= 1.5 ? 6 : 4;
+    const jitter = Math.random() * (magnitude >= 2.2 ? 3.5 : 2);
+    this.graceTimer = Math.min(13, Math.max(this.graceTimer, baseSec + jitter));
   }
 
   recordDamage(dmg) {
@@ -283,53 +281,52 @@ export class FlowDirector {
     );
 
     // 2. Measured-DPS Safety Net:
-    // Only kicks in when actual combat DPS exceeds 1.75x theoretical (true broken-combo territory!),
-    // so normal AoE skill & elemental reactions feel REWARDING instead of immediately punished!
+    // Only triggers on true broken-combo overflow (rawRatio > 2.35) and stays moderate (cap 1.85x),
+    // so smart high-DPS builds & AoE reactions are REWARDED instead of punished with unfair bullet-floods!
     const rawRatio = this.waveElapsed > 4.0 ? measuredDps / Math.max(24, metrics.effDps) : 1.0;
-    const targetSafety = Math.max(0.85, Math.min(3.4, rawRatio > 1.75 ? 1 + (rawRatio - 1.75) * 0.65 : 1.0));
-    this.safetyMult += (targetSafety - this.safetyMult) * Math.min(1, dt * 0.45);
+    const targetSafety = Math.max(0.92, Math.min(1.85, rawRatio > 2.35 ? 1 + (rawRatio - 2.35) * 0.42 : 1.0));
+    this.safetyMult += (targetSafety - this.safetyMult) * Math.min(1, dt * 0.4);
 
-    // 3. Wave progression floor so ignoring upgrades still makes later waves threatening
-    const waveFloorDps = 22 * (1 + (engine.wave - 1) * 0.52 + Math.pow(Math.max(0, engine.wave - 2), 1.42) * 0.28);
+    // 3. Wave progression floor so Waves 4-10 steadily demand strong builds & active kiting
+    const waveFloorDps = 26 * (1 + (engine.wave - 1) * 0.68 + Math.pow(Math.max(0, engine.wave - 2), 1.62) * 0.44);
     const truePowerDps = Math.max(waveFloorDps, metrics.effDps * this.safetyMult);
 
-    // 4. Loose rubber-band catch-up delay
+    // 4. Short honeymoon grace with gentle catch-up (never freezes Waves 4-10 into mindless farming!)
     if (this.graceTimer > 0) {
       this.graceTimer = Math.max(0, this.graceTimer - dt);
-      // During honeymoon grace, keep monsters slightly gentler so every upgrade feels awesome!
-      this.currentTargetDps = Math.max(this.currentTargetDps, waveFloorDps * 0.72);
+      this.currentTargetDps = Math.max(this.currentTargetDps, waveFloorDps * 0.96);
+      this.currentTargetDps += (truePowerDps - this.currentTargetDps) * Math.min(1, dt * 0.06);
     } else {
-      // Smooth gradual catch-up (never jarring Oblivion-style snap)
-      this.currentTargetDps += (truePowerDps - this.currentTargetDps) * Math.min(1, dt * 0.11);
+      this.currentTargetDps += (truePowerDps - this.currentTargetDps) * Math.min(1, dt * 0.16);
     }
 
-    // 5. Breathing Rhythm (紧 -> 松 -> 紧) + Stress Relief (honoring player fatigue!)
+    // 5. Breathing Rhythm (紧 -> 松 -> 紧) with punchy push phases
     this.rhythmTimer -= dt;
-    if (this.rhythmTimer <= 0 || (this.rhythmPhase === 'push' && this.evasionStress > 0.95)) {
+    if (this.rhythmTimer <= 0 || (this.rhythmPhase === 'push' && this.evasionStress > 1.05)) {
       if (this.rhythmPhase === 'push') {
         this.rhythmPhase = 'breather';
-        this.rhythmTimer = 5.5 + Math.random() * 2.5;
+        this.rhythmTimer = 3.5 + Math.random() * 1.4;
         this.evasionStress *= 0.35;
       } else {
         this.rhythmPhase = 'push';
-        this.rhythmTimer = 10.5 + Math.random() * 3.5;
+        this.rhythmTimer = 12.5 + Math.random() * 3.5;
       }
     }
 
     const diff = DIFFICULTIES[engine.difficulty] || DIFFICULTIES.normal;
     // Hidden Mythic Relic secret pressure reduction (~1/50 runs godlike fantasy!)
     const mythicMult = engine.ownedItems?.includes('mythic_seal') ? 0.68 : 1.0;
-    const rhythmSpawnMult = this.rhythmPhase === 'breather' ? 0.70 : 1.08;
-    const rhythmSpeedMult = this.rhythmPhase === 'breather' ? 0.88 : 1.02;
+    const rhythmSpawnMult = this.rhythmPhase === 'breather' ? 0.80 : 1.18;
+    const rhythmSpeedMult = this.rhythmPhase === 'breather' ? 0.93 : 1.05;
 
-    // 6. Compute Flow Channel Output (~1.28x stand-still target ratio without double-taxing wave HP!)
-    const refDps = Math.max(26, waveFloorDps * 1.12);
-    const powerRatio = Math.max(0.72, Math.min(3.2, this.currentTargetDps / refDps));
+    // 6. Compute Flow Channel Output:
+    // Let base wave scaling carry the real challenge, while Director gently nudges HP & crowd without penalizing glass-cannon DPS!
+    const refDps = Math.max(28, waveFloorDps * 1.05);
+    const powerRatio = Math.max(0.85, Math.min(2.6, this.currentTargetDps / refDps));
 
-    // Gentle HP scaling (0.78x..1.72x) + juicy crowd density scaling -> feels crisp, never spongy!
-    const hpScale = Math.max(0.76, Math.min(1.72, Math.pow(powerRatio, 0.38))) * mythicMult;
-    const spawnRateMult = Math.max(0.70, Math.min(2.1, Math.pow(powerRatio, 0.40))) * rhythmSpawnMult * mythicMult * (diff.id === 'asura' ? 1.12 : 1.0);
-    const targetMaxEnemies = Math.min(68, Math.round((15 + engine.wave * 4.0) * Math.pow(powerRatio, 0.30)));
+    const hpScale = Math.max(0.92, Math.min(1.62, Math.pow(powerRatio, 0.36))) * mythicMult;
+    const spawnRateMult = Math.max(0.88, Math.min(1.48, Math.pow(powerRatio, 0.22))) * rhythmSpawnMult * mythicMult * (diff.id === 'asura' ? 1.12 : 1.0);
+    const targetMaxEnemies = Math.min(76, Math.round((17 + engine.wave * 5.0) * Math.pow(powerRatio, 0.20)));
 
     this.lastMetrics = {
       effDps: Math.round(metrics.effDps),

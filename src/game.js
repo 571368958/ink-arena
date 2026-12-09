@@ -285,6 +285,8 @@ export class GameEngine {
     this.dropDroughtTimer = 0;
     this.bulletTime = 0;
     this.desperatePendingDelay = 0;
+    this.waveKills = 0;
+    this.lifestealCd = 0;
 
     // Immediate opening encirclement wave (intense right from second 1!)
     const initCount = Math.min(11, 5 + waveNum);
@@ -387,6 +389,7 @@ export class GameEngine {
     this.dropDroughtTimer += simDt;
     this.shakeCd = Math.max(0, this.shakeCd - dt);
     this.hitstopCd = Math.max(0, this.hitstopCd - dt);
+    if (this.lifestealCd > 0) this.lifestealCd = Math.max(0, this.lifestealCd - simDt);
     this.waveTimeLeft = Math.max(0, this.waveTimeLeft - simDt);
 
     // Update AI Flow Director (dynamic effective-DPS & breathing rhythm)
@@ -1091,17 +1094,20 @@ export class GameEngine {
   // ==================== ENEMIES & AI-DIRECTOR WAVE SPAWNING ====================
   updateSpawning(dt) {
     const cfg = this.waveCfg;
-    const dm = this.director?.lastMetrics || { spawnRateMult: 1, targetMaxEnemies: 45, rhythm: 'push' };
+    const dm = this.director?.lastMetrics || { spawnRateMult: 1, targetMaxEnemies: 42, rhythm: 'push' };
     this.spawnTimer -= dt * Math.max(0.55, dm.spawnRateMult);
-    const maxCap = Math.min(72, Math.max(14, dm.targetMaxEnemies || 45));
-    if (this.spawnTimer <= 0 && this.waveTimeLeft > 1.5 && this.enemies.length < maxCap) {
-      this.spawnTimer = cfg.spawnInterval;
-      const batch = dm.rhythm === 'breather'
-        ? Math.max(1, Math.floor((1 + Math.floor((this.wave + 1) / 2)) * 0.6))
-        : Math.min(5, 1 + Math.floor((this.wave + 1) / 2));
+    const maxCap = Math.min(54, Math.max(14, dm.targetMaxEnemies || 42));
+    // Include pending spawnMarkers in cap so AoE screen-clears never cause runaway 500-mob queues & 9000-gold snowballs!
+    const totalActive = this.enemies.length + this.spawnMarkers.length;
+    if (this.spawnTimer <= 0 && this.waveTimeLeft > 1.5 && totalActive < maxCap) {
+      this.spawnTimer = Math.max(0.28, cfg.spawnInterval);
+      const rawBatch = dm.rhythm === 'breather'
+        ? Math.max(1, Math.floor((1 + Math.floor(this.wave / 3)) * 0.7))
+        : Math.min(3, 1 + Math.floor((this.wave + 1) / 3));
+      const batch = Math.min(rawBatch, Math.max(1, maxCap - totalActive));
       for (let i = 0; i < batch; i++) {
         // During breather windows, favor slower fodder mobs so player enjoys cathartic crowd-clearing!
-        const kind = dm.rhythm === 'breather' && Math.random() < 0.55 ? 'imp' : pick(cfg.pool);
+        const kind = dm.rhythm === 'breather' && Math.random() < 0.5 ? 'imp' : pick(cfg.pool);
         this.queueEnemySpawn(kind);
       }
     }
@@ -1458,9 +1464,10 @@ export class GameEngine {
       });
     }
 
-    // Lifesteal check
-    if (this.computedStats.lifesteal > 0 && Math.random() < this.computedStats.lifesteal) {
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 2);
+    // Lifesteal check (Brotato-style +1 HP with 0.15s internal cooldown so AoE hits can't make builds immortal!)
+    if (this.computedStats.lifesteal > 0 && this.lifestealCd <= 0 && Math.random() < this.computedStats.lifesteal) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
+      this.lifestealCd = 0.15;
     }
 
     // Elastic damage popups with aged gold and an exclamation mark for critical hits.
@@ -1577,19 +1584,23 @@ export class GameEngine {
       }
     }
 
-    // Calibrated Brotato-style economy: active pickup yields 100%, uncollected salvage is 45%
+    // Calibrated Brotato-style economy: active pickup yields 100%, soft diminishing drop past wave kill budget so Wave 5+ never snowballs to 9000 gold!
+    this.waveKills = (this.waveKills || 0) + 1;
+    const killBudget = 38 + this.wave * 11;
+    const ecoDamp = this.waveKills > killBudget * 1.5 ? 0.18 : this.waveKills > killBudget ? 0.42 : 1.0;
     const dropTable = {
-      mini:    { chance: 0.3,  count: 1, val: 1 },
-      imp:     { chance: 0.48, count: 1, val: 1 },
-      spitter: { chance: 0.65, count: 1, val: 1 },
-      dasher:  { chance: 0.68, count: 1, val: 1 },
-      mitosis: { chance: 0.9,  count: 1, val: 2 },
+      mini:    { chance: 0.28, count: 1, val: 1 },
+      imp:     { chance: 0.46, count: 1, val: 1 },
+      spitter: { chance: 0.62, count: 1, val: 1 },
+      dasher:  { chance: 0.65, count: 1, val: 1 },
+      mitosis: { chance: 0.85, count: 1, val: 2 },
       brute:   { chance: 1.0,  count: 2, val: 2 },
       elite:   { chance: 1.0,  count: 5, val: 2 },
       boss:    { chance: 1.0,  count: 10, val: 2 },
     };
     const drop = dropTable[e.kind] || dropTable.imp;
-    if (Math.random() < drop.chance) {
+    const effChance = (e.kind === 'elite' || e.kind === 'boss') ? drop.chance : drop.chance * ecoDamp;
+    if (Math.random() < effChance) {
       for (let g = 0; g < drop.count; g++) {
         this.pickups.push({
           type: 'gold',
@@ -1601,8 +1612,8 @@ export class GameEngine {
         });
       }
     } else {
-      // Still grant XP even when no gold seal dropped so leveling feels brisk
-      this.gainXp(e.xp);
+      // Still grant scaled XP even when no gold seal dropped
+      this.gainXp(Math.max(1, Math.round(e.xp * (0.45 + 0.55 * ecoDamp))));
     }
 
     // Skinner-Box Variable-Ratio Surprise Drop (6s ramp -> 14s guaranteed pity drop!)

@@ -598,32 +598,34 @@ export const DIFFICULTIES = {
     id: 'asura',
     name: '血劫·修罗',
     desc: '怪量 +35%、血量 +40%、弹幕狂暴加速，硬核刀尖起舞（魂印 +15%）',
-    hpMult: 1.4,
-    dmgMult: 1.3,
-    speedMult: 1.18,
-    spawnRateMult: 1.45,
-    bulletSpeedMult: 1.28,
+    hpMult: 1.38,
+    dmgMult: 1.18,
+    speedMult: 1.15,
+    spawnRateMult: 1.35,
+    bulletSpeedMult: 1.24,
     goldMult: 1.15,
   },
 };
 
-// Wave Configurations (Brotato-inspired steep scaling so standing still is NEVER viable!)
+// Wave Configurations (Steep Brotato-grade Waves 4-10 pressure so mid/late waves never turn into mindless farming!)
 export function getWaveConfig(wave, diffId = 'normal') {
   const diff = DIFFICULTIES[diffId] || DIFFICULTIES.normal;
   const isBoss = wave === 10 || (wave > 10 && wave % 5 === 0);
   const isElite = wave === 3 || wave === 5 || wave === 7 || wave === 9 || (wave > 10 && wave % 3 === 0);
-  const duration = isBoss ? 54 : Math.min(46, 25 + wave * 2);
-  const baseInterval = Math.max(0.22, 0.84 - wave * 0.064);
+  const duration = isBoss ? 56 : Math.min(48, 25 + wave * 2.2);
+  const baseInterval = Math.max(0.30, 0.86 - wave * 0.056);
   const spawnInterval = baseInterval / diff.spawnRateMult;
-  // Balanced baseline curve (AI Flow Director dynamically adapts pressure on top of this!)
-  const hpMult = (1.12 + (wave - 1) * 0.45 + Math.pow(Math.max(0, wave - 2), 1.48) * 0.26) * diff.hpMult;
-  const dmgMult = (1.02 + (wave - 1) * 0.16) * diff.dmgMult;
+  // Fair opening (Wave 1-2), then genuine steep Brotato-style ramp from Wave 4 onward!
+  const hpMult = (1.05 + (wave - 1) * 0.56 + Math.pow(Math.max(0, wave - 2), 1.62) * 0.40) * diff.hpMult;
+  const dmgMult = (0.86 + (wave - 1) * 0.14 + Math.pow(Math.max(0, wave - 3), 1.2) * 0.04) * diff.dmgMult;
+  const waveSpeedBoost = 1 + Math.max(0, wave - 2) * 0.036;
+  const waveBulletBoost = 1 + Math.max(0, wave - 2) * 0.042;
 
   const pool = ['imp', 'dasher'];
   if (wave >= 2) pool.push('spitter', 'dasher', 'imp');
-  if (wave >= 3) pool.push('mitosis', 'spitter');
-  if (wave >= 4) pool.push('brute', 'mitosis', 'spitter');
-  if (wave >= 6) pool.push('brute', 'dasher', 'spitter', 'mitosis');
+  if (wave >= 3) pool.push('mitosis', 'spitter', 'dasher');
+  if (wave >= 4) pool.push('brute', 'mitosis', 'spitter', 'dasher');
+  if (wave >= 6) pool.push('brute', 'brute', 'dasher', 'spitter', 'mitosis');
 
   return {
     wave,
@@ -631,10 +633,10 @@ export function getWaveConfig(wave, diffId = 'normal') {
     spawnInterval,
     hpMult,
     dmgMult,
-    speedMult: diff.speedMult,
-    bulletSpeedMult: diff.bulletSpeedMult,
+    speedMult: diff.speedMult * waveSpeedBoost,
+    bulletSpeedMult: diff.bulletSpeedMult * waveBulletBoost,
     goldMult: diff.goldMult,
-    hazardInterval: wave >= 2 ? Math.max(1.85, 4.4 - wave * 0.26) : 999,
+    hazardInterval: wave >= 2 ? Math.max(1.45, 4.1 - wave * 0.30) : 999,
     pool,
     isBoss,
     isElite,

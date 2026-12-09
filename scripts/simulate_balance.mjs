@@ -86,12 +86,12 @@ function doBotShopping(engine, botType) {
   if (botType === 'tryhard') {
     for (let i = 0; i < engine.altarSlots.length; i++) {
       const off = engine.altarSlots[i];
-      if (!off.claimed && engine.player.maxHp - off.hpCost >= 68 && engine.player.hp >= engine.player.maxHp * 0.65) {
+      if (!off.claimed && engine.player.maxHp - off.hpCost >= 78 && engine.player.hp >= engine.player.maxHp * 0.72) {
         engine.claimBloodAltar(i);
       }
     }
   } else if (botType === 'casual') {
-    if (engine.altarSlots[0] && !engine.altarSlots[0].claimed && engine.player.maxHp - engine.altarSlots[0].hpCost >= 80 && Math.random() < 0.45) {
+    if (engine.altarSlots[0] && !engine.altarSlots[0].claimed && engine.player.maxHp - engine.altarSlots[0].hpCost >= 86 && Math.random() < 0.35) {
       engine.claimBloodAltar(0);
     }
   }
@@ -132,7 +132,7 @@ function updateBotMovement(engine, botType) {
     const dx = p.x - e.x;
     const dy = p.y - e.y;
     const d = Math.hypot(dx, dy) || 1;
-    const dangerR = 230 * skill + 60;
+    const dangerR = 165 * skill + 60;
     if (d < dangerR) {
       const weight = Math.pow((dangerR - d) / dangerR, 1.8) * (e.kind === 'boss' || e.kind === 'elite' ? 2.4 : 1.0);
       fx += (dx / d) * weight * 4.5;
