@@ -482,10 +482,14 @@ export class HD2DRenderer {
       return mat;
     };
 
-    // 7 Real Poly Haven CC0 Photogrammetry PBR Material Sets
+    // 7 Real Poly Haven CC0 Photogrammetry PBR Material Sets (proportional UVs per surface -> zero stretching!)
     const matCobble = makePbrMat('mossy_cobblestone', 9.5, 7.0, { color: '#E8DFD2', roughness: 0.88, normalScale: 1.35, aoIntensity: 0.85 });
     const matForestFloor = makePbrMat('forest_leaves_02', 16, 12, { color: '#D2B598', roughness: 0.94, normalScale: 1.25 });
-    const matStoneWall = makePbrMat('japanese_stone_wall', 4.0, 1.15, { color: '#DCD4C6', roughness: 0.90, normalScale: 1.45 });
+    const matHillFloor = makePbrMat('forest_leaves_02', 3.4, 4.8, { color: '#CFAF90', roughness: 0.94, normalScale: 1.25 });
+    const matStoneWall = makePbrMat('japanese_stone_wall', 4.0, 0.72, { color: '#DCD4C6', roughness: 0.90, normalScale: 1.45 });
+    const matStoneWallZ = makePbrMat('japanese_stone_wall', 7.2, 0.58, { color: '#DCD4C6', roughness: 0.90, normalScale: 1.45 });
+    const matCopingX = makePbrMat('japanese_stone_wall', 4.2, 0.42, { color: '#CFC7B8', roughness: 0.90, normalScale: 1.30 });
+    const matCopingZ = makePbrMat('japanese_stone_wall', 0.42, 7.6, { color: '#CFC7B8', roughness: 0.90, normalScale: 1.30 });
     const matStoneUnit = makePbrMat('japanese_stone_wall', 1.2, 1.2, { color: '#D4CCC0', roughness: 0.90, normalScale: 1.35 });
     const matRoof = makePbrMat('clay_roof_tiles_02', 2.6, 1.8, { color: '#8A8D96', roughness: 0.78, normalScale: 1.35 });
     const matWood = makePbrMat('oak_wood_planks', 1.6, 1.6, { color: '#8F7158', roughness: 0.86, normalScale: 1.15 });
@@ -607,36 +611,77 @@ export class HD2DRenderer {
     leafBorder.receiveShadow = true;
     this.scene.add(leafBorder);
 
-    // --- 2. MULTI-TIERED MOSSY JAPANESE STONE RETAINING WALLS (TERRACE ELEVATION LIKE OCTOPATH!) ---
+    // --- 2. MULTI-TIERED MOSSY JAPANESE STONE RETAINING WALLS (SEAMLESS CORNERS & TERRACES!) ---
     const northZ = -HALF_H - 1.0;
     const southZ = HALF_H + 1.0;
+    const wallX = HALF_W + 1.1;       // Exact East/West retaining wall centerline (~17.19)
+    const southWallZ = southZ + 0.4;  // Exact South parapet centerline (~12.70)
+    const ewSpanZ = southWallZ - (northZ - 0.3);
+    const ewMidZ = (southWallZ + (northZ - 0.3)) * 0.5;
 
     // North tiered stone retaining wall flanking the central temple stairway + stone cap coping!
-    addBox(12.8, 1.55, 1.15, matStoneWall, -10.8, 0.78, northZ - 0.3);
-    addBox(13.2, 0.24, 1.38, matStoneUnit, -10.8, 1.62, northZ - 0.3);
-    addBox(12.8, 1.55, 1.15, matStoneWall, 10.8, 0.78, northZ - 0.3);
-    addBox(13.2, 0.24, 1.38, matStoneUnit, 10.8, 1.62, northZ - 0.3);
-    // Raised earthen woodland plateau behind the north retaining walls (true height tiering!)
-    addBox(16.0, 1.45, 12.0, matForestFloor, -14.5, 0.72, northZ - 6.6, false, true);
-    addBox(16.0, 1.45, 12.0, matForestFloor, 14.5, 0.72, northZ - 6.6, false, true);
+    addBox(13.6, 1.55, 1.15, matStoneWall, -11.0, 0.78, northZ - 0.3);
+    addBox(14.0, 0.24, 1.38, matCopingX, -11.0, 1.62, northZ - 0.3);
+    addBox(13.6, 1.55, 1.15, matStoneWall, 11.0, 0.78, northZ - 0.3);
+    addBox(14.0, 0.24, 1.38, matCopingX, 11.0, 1.62, northZ - 0.3);
+    // Raised earthen woodland plateau behind the north retaining walls (proportional UVs -> zero stretching!)
+    addBox(18.0, 1.45, 14.0, matHillFloor, -15.5, 0.72, northZ - 7.6, false, true);
+    addBox(18.0, 1.45, 14.0, matHillFloor, 15.5, 0.72, northZ - 7.6, false, true);
 
-    // East & West weathered low stone retaining walls framing the arena cleanly
-    addBox(1.15, 1.15, ARENA_H * WORLD_SCALE + 2.4, matStoneWall, -HALF_W - 1.1, 0.56, 0);
-    addBox(1.38, 0.22, ARENA_H * WORLD_SCALE + 2.6, matStoneUnit, -HALF_W - 1.1, 1.20, 0);
-    addBox(1.15, 1.15, ARENA_H * WORLD_SCALE + 2.4, matStoneWall, HALF_W + 1.1, 0.56, 0);
-    addBox(1.38, 0.22, ARENA_H * WORLD_SCALE + 2.6, matStoneUnit, HALF_W + 1.1, 1.20, 0);
-    // Raised flanking autumn hillocks outside East & West stone walls!
-    addBox(14.0, 0.95, ARENA_H * WORLD_SCALE + 14.0, matForestFloor, -HALF_W - 8.6, 0.45, -1.0, false, true);
-    addBox(14.0, 0.95, ARENA_H * WORLD_SCALE + 14.0, matForestFloor, HALF_W + 8.6, 0.45, -1.0, false, true);
+    // East & West weathered stone retaining walls joining cleanly from north wall to south bastion!
+    addBox(1.15, 1.15, ewSpanZ, matStoneWallZ, -wallX, 0.56, ewMidZ);
+    addBox(1.38, 0.22, ewSpanZ + 0.2, matCopingZ, -wallX, 1.20, ewMidZ);
+    addBox(1.15, 1.15, ewSpanZ, matStoneWallZ, wallX, 0.56, ewMidZ);
+    addBox(1.38, 0.22, ewSpanZ + 0.2, matCopingZ, wallX, 1.20, ewMidZ);
 
-    // Foreground south low mossy stone retaining parapet + corner stepped stone piers (blurred foreground diorama depth!)
-    addBox(11.8, 0.72, 0.82, matStoneWall, -9.8, 0.36, southZ + 0.4);
-    addBox(12.1, 0.18, 0.98, matStoneUnit, -9.8, 0.78, southZ + 0.4);
-    addBox(11.8, 0.72, 0.82, matStoneWall, 9.8, 0.36, southZ + 0.4);
-    addBox(12.1, 0.18, 0.98, matStoneUnit, 9.8, 0.78, southZ + 0.4);
-    for (const px of [-3.6, 3.6, -15.6, 15.6]) {
-      addBox(0.95, 1.12, 0.95, matStoneUnit, px, 0.56, southZ + 0.4);
-      addBox(1.12, 0.20, 1.12, matStoneUnit, px, 1.18, southZ + 0.4);
+    // Raised flanking autumn terraces outside East & West stone walls — flush with south retaining wing walls (ZERO cliff seam!)
+    addBox(16.0, 0.92, ewSpanZ, matHillFloor, -wallX - 8.5, 0.45, ewMidZ, false, true);
+    addBox(16.0, 0.92, ewSpanZ, matHillFloor, wallX + 8.5, 0.45, ewMidZ, false, true);
+    // Continuous stone retaining wing walls capping the south face of the outer E/W terraces!
+    addBox(16.5, 1.02, 1.05, matStoneWall, -wallX - 8.6, 0.50, southWallZ);
+    addBox(16.8, 0.22, 1.28, matCopingX, -wallX - 8.6, 1.08, southWallZ);
+    addBox(16.5, 1.02, 1.05, matStoneWall, wallX + 8.6, 0.50, southWallZ);
+    addBox(16.8, 0.22, 1.28, matCopingX, wallX + 8.6, 1.08, southWallZ);
+
+    // Foreground south low mossy stone retaining parapet + exact-junction corner bastions!
+    const southSegW = wallX - 3.6;
+    const southSegMidX = (wallX + 3.6) * 0.5;
+    addBox(southSegW, 0.72, 0.82, matStoneWall, -southSegMidX, 0.36, southWallZ);
+    addBox(southSegW + 0.2, 0.18, 0.98, matCopingX, -southSegMidX, 0.78, southWallZ);
+    addBox(southSegW, 0.72, 0.82, matStoneWall, southSegMidX, 0.36, southWallZ);
+    addBox(southSegW + 0.2, 0.18, 0.98, matCopingX, southSegMidX, 0.78, southWallZ);
+    for (const px of [-3.6, 3.6, -wallX, wallX]) {
+      const isCorner = Math.abs(px) > 10;
+      const pw = isCorner ? 1.48 : 0.95;
+      const ph = isCorner ? 1.28 : 1.12;
+      addBox(pw, ph, pw, matStoneUnit, px, ph * 0.5, southWallZ);
+      addBox(pw + 0.20, 0.22, pw + 0.20, matStoneUnit, px, ph + 0.08, southWallZ);
+    }
+
+    // Sculpted mossy temple garden boulders framing outer SW/SE woodland & wing walls (low-profile, zero occlusion!)
+    const boulderGeo = new THREE.DodecahedronGeometry(1.0, 1);
+    const boulderSpots = [
+      // Outer South-West woodland & wing wall
+      { x: -wallX - 3.2, y: 0.92, z: 9.2, sx: 1.55, sy: 0.82, sz: 1.25, ry: 0.4 },
+      { x: -wallX - 4.6, y: 0.92, z: 10.1, sx: 1.05, sy: 0.58, sz: 0.95, ry: 1.9 },
+      { x: -wallX - 2.4, y: 0.92, z: 4.6, sx: 1.35, sy: 0.74, sz: 1.18, ry: 2.3 },
+      { x: -wallX - 5.2, y: 0.12, z: southWallZ + 2.4, sx: 1.75, sy: 0.72, sz: 1.35, ry: 0.8 },
+      { x: -13.6, y: 0.08, z: southWallZ + 2.6, sx: 1.45, sy: 0.52, sz: 1.12, ry: 1.5 },
+      // Outer South-East woodland & wing wall
+      { x:  wallX + 3.2, y: 0.92, z: 9.0, sx: 1.55, sy: 0.80, sz: 1.28, ry: 2.7 },
+      { x:  wallX + 4.7, y: 0.92, z: 10.0, sx: 1.12, sy: 0.62, sz: 0.96, ry: 0.6 },
+      { x:  wallX + 2.5, y: 0.92, z: 4.8, sx: 1.40, sy: 0.75, sz: 1.15, ry: 1.4 },
+      { x:  wallX + 5.2, y: 0.12, z: southWallZ + 2.5, sx: 1.70, sy: 0.70, sz: 1.32, ry: 3.1 },
+      { x:  13.6, y: 0.08, z: southWallZ + 2.6, sx: 1.45, sy: 0.52, sz: 1.12, ry: 0.3 },
+    ];
+    for (const b of boulderSpots) {
+      const m = new THREE.Mesh(boulderGeo, matStoneUnit);
+      m.position.set(b.x, b.y, b.z);
+      m.scale.set(b.sx, b.sy, b.sz);
+      m.rotation.set(0.15, b.ry, 0.08);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      this.scene.add(m);
     }
 
     // --- 3. LOAD REAL 3D .GLB ARCHITECTURE, AUTUMN FOREST & PHOTOGRAMMETRY PROPS VIA GLTFLOADER! ---
@@ -714,8 +759,10 @@ export class HD2DRenderer {
       { x:  HALF_W + 0.15, y: 0.0, z: -4.6, s: 1.02 },
       { x: -HALF_W - 0.15, y: 0.0, z:  5.2, s: 1.02 },
       { x:  HALF_W + 0.15, y: 0.0, z:  5.2, s: 1.02 },
-      { x: -3.6, y: 1.25, z: southZ + 0.4, s: 0.88 },
-      { x:  3.6, y: 1.25, z: southZ + 0.4, s: 0.88 },
+      { x: -3.6, y: 1.25, z: southWallZ, s: 0.88 },
+      { x:  3.6, y: 1.25, z: southWallZ, s: 0.88 },
+      { x: -wallX - 4.2, y: 0.92, z: 7.4, s: 1.04 },
+      { x:  wallX + 4.2, y: 0.92, z: 7.4, s: 1.04 },
     ];
     loadGlbInstances('../assets/models/stone_lantern.glb', lanternSpots);
     for (const ls of lanternSpots) {
@@ -727,8 +774,10 @@ export class HD2DRenderer {
       { x: -3.65, y: 1.52, z: northZ + 0.25, s: 3.4 },
       { x:  3.65, y: 1.52, z: northZ + 0.25, s: 3.4 },
       { x:  0.0,  y: 1.62, z: northZ - 1.35, s: 4.0 },
-      { x: -HALF_W - 2.2, y: 0.92, z: -2.0, s: 3.2, ry: 0.4 },
-      { x:  HALF_W + 2.2, y: 0.92, z:  2.2, s: 3.2, ry: 1.1 },
+      { x: -wallX, y: 1.42, z: southWallZ, s: 3.1, ry: 0.4 },
+      { x:  wallX, y: 1.42, z: southWallZ, s: 3.1, ry: 1.1 },
+      { x: -wallX - 2.2, y: 0.92, z: -2.0, s: 3.2, ry: 0.4 },
+      { x:  wallX + 2.2, y: 0.92, z:  2.2, s: 3.2, ry: 1.1 },
     ]);
     loadGlbInstances('../assets/models/fern_02.glb', [
       { x: -HALF_W + 0.3, y: 0.0, z: -7.8, s: 1.75, ry: 0.4 },
@@ -739,38 +788,60 @@ export class HD2DRenderer {
       { x:  6.8, y: 0.0, z: northZ + 0.55, s: 1.95, ry: 2.6 },
       { x: -12.6, y: 0.0, z: northZ + 0.55, s: 1.85, ry: 1.5 },
       { x:  12.6, y: 0.0, z: northZ + 0.55, s: 1.85, ry: 4.1 },
-      { x: -HALF_W - 2.2, y: 0.92, z: 3.4, s: 2.2, ry: 0.3 },
-      { x:  HALF_W + 2.2, y: 0.92, z: -2.6, s: 2.3, ry: 2.8 },
-      { x: -11.8, y: 0.0, z: southZ + 1.45, s: 2.1, ry: 0.9 },
-      { x:  11.8, y: 0.0, z: southZ + 1.45, s: 2.1, ry: 2.7 },
+      // Lush outer SW & SE woodland terrace ferns
+      { x: -wallX - 2.2, y: 0.92, z: 3.4, s: 2.3, ry: 0.3 },
+      { x: -wallX - 3.6, y: 0.92, z: 6.2, s: 2.5, ry: 1.9 },
+      { x: -wallX - 2.4, y: 0.92, z: 10.6, s: 2.4, ry: 3.2 },
+      { x: -wallX - 5.8, y: 0.92, z: 8.6, s: 2.6, ry: 0.7 },
+      { x: -wallX - 4.4, y: 0.92, z: 1.8, s: 2.4, ry: 2.4 },
+      { x:  wallX + 2.2, y: 0.92, z: -2.6, s: 2.3, ry: 2.8 },
+      { x:  wallX + 3.6, y: 0.92, z: 6.0, s: 2.5, ry: 1.1 },
+      { x:  wallX + 2.5, y: 0.92, z: 10.4, s: 2.4, ry: 4.0 },
+      { x:  wallX + 5.8, y: 0.92, z: 8.4, s: 2.6, ry: 2.2 },
+      { x:  wallX + 4.4, y: 0.92, z: 2.2, s: 2.4, ry: 0.5 },
+      // South foreground outer leaf-floor ferns
+      { x: -11.8, y: 0.0, z: southWallZ + 1.45, s: 2.2, ry: 0.9 },
+      { x: -15.8, y: 0.0, z: southWallZ + 1.9,  s: 2.4, ry: 2.1 },
+      { x: -wallX - 3.2, y: 0.0, z: southWallZ + 1.8, s: 2.5, ry: 0.4 },
+      { x:  11.8, y: 0.0, z: southWallZ + 1.45, s: 2.2, ry: 2.7 },
+      { x:  15.8, y: 0.0, z: southWallZ + 1.9,  s: 2.4, ry: 1.3 },
+      { x:  wallX + 3.2, y: 0.0, z: southWallZ + 1.8, s: 2.5, ry: 3.6 },
     ]);
 
-    // D) Rustic Weathered Timber Temple Fences flanking the terraces
+    // D) Rustic Weathered Timber Temple Fences flanking the terraces & outer SW/SE wing walls
     loadGlbInstances('../assets/models/wooden_fence.glb', [
       { x: -7.6, y: 1.55, z: northZ - 0.65, s: 1.05 },
       { x:  7.6, y: 1.55, z: northZ - 0.65, s: 1.05 },
-      { x: -HALF_W - 2.2, y: 0.92, z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
-      { x:  HALF_W + 2.2, y: 0.92, z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
+      { x: -wallX - 2.2, y: 0.92, z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
+      { x:  wallX + 2.2, y: 0.92, z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
+      { x: -wallX - 5.2, y: 0.92, z: southWallZ - 0.9, s: 1.08, ry: 0.05 },
+      { x:  wallX + 5.2, y: 0.92, z: southWallZ - 0.9, s: 1.08, ry: -0.05 },
     ]);
 
-    // E) Lush Realistic Autumn Forest Framing (strictly north & outer flanks — ZERO foreground south camera occlusion!)
+    // E) Lush Realistic Autumn Forest Framing (north + far outer flanks -> lush SW/SE sides with ZERO camera occlusion!)
     loadGlbInstances('../assets/models/autumn_maple_red.glb', [
       { x: -7.4,  y: 1.42, z: northZ - 1.4, s: 1.42, ry: 2.4 },
       { x:  7.8,  y: 1.42, z: northZ - 1.3, s: 1.50, ry: 0.9 },
-      { x: -HALF_W - 2.8, y: 0.90, z: -6.8, s: 1.55, ry: 0.3 },
-      { x:  HALF_W + 4.4, y: 0.90, z: -0.6, s: 1.52, ry: 1.8 },
+      { x: -wallX - 2.8, y: 0.92, z: -6.8, s: 1.55, ry: 0.3 },
+      { x:  wallX + 4.8, y: 0.92, z: -0.6, s: 1.52, ry: 1.8 },
+      { x: -wallX - 7.6, y: 0.92, z:  5.4, s: 1.55, ry: 1.1 }, // Far outer SW crimson maple (zero arena occlusion!)
+      { x:  wallX + 7.6, y: 0.92, z:  5.8, s: 1.55, ry: 2.9 }, // Far outer SE crimson maple (zero arena occlusion!)
     ]);
     loadGlbInstances('../assets/models/autumn_maple_gold.glb', [
       { x:  11.4, y: 1.42, z: northZ - 1.8, s: 1.52, ry: 1.7 },
       { x: -14.8, y: 1.42, z: northZ - 2.4, s: 1.55, ry: 0.7 },
-      { x:  HALF_W + 2.8, y: 0.90, z: -6.2, s: 1.55, ry: 2.2 },
-      { x: -HALF_W - 4.4, y: 0.90, z: -0.8, s: 1.52, ry: 4.1 },
+      { x:  wallX + 2.8, y: 0.92, z: -6.2, s: 1.55, ry: 2.2 },
+      { x: -wallX - 4.8, y: 0.92, z: -0.8, s: 1.52, ry: 4.1 },
+      { x: -wallX - 8.4, y: 0.92, z: 10.2, s: 1.48, ry: 3.4 }, // Far outer SW golden maple
+      { x:  wallX + 8.4, y: 0.92, z: 10.0, s: 1.48, ry: 0.6 }, // Far outer SE golden maple
     ]);
     loadGlbInstances('../assets/models/ancient_pine.glb', [
       { x:  10.2, y: 1.42, z: northZ - 3.6, s: 1.45, ry: 0.5 },
       { x: -10.0, y: 1.42, z: northZ - 5.2, s: 1.50, ry: 2.1 },
-      { x:  HALF_W + 4.8, y: 0.90, z: -3.2, s: 1.50, ry: 1.7 },
-      { x: -HALF_W - 4.8, y: 0.90, z: -3.2, s: 1.48, ry: 2.9 },
+      { x:  wallX + 5.2, y: 0.92, z: -3.2, s: 1.50, ry: 1.7 },
+      { x: -wallX - 5.2, y: 0.92, z: -3.2, s: 1.48, ry: 2.9 },
+      { x: -wallX - 6.8, y: 0.92, z:  2.2, s: 1.42, ry: 0.9 },
+      { x:  wallX + 6.8, y: 0.92, z:  2.4, s: 1.42, ry: 2.6 },
       { x: -6.4,  y: 1.42, z: northZ - 7.6, s: 1.65, ry: 1.1 },
       { x:  7.2,  y: 1.42, z: northZ - 7.8, s: 1.68, ry: 3.8 },
     ]);
