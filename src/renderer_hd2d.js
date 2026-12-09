@@ -261,8 +261,9 @@ export class HD2DRenderer {
         if (l.halo) l.halo.material.opacity = 0.28;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.color.set('#FFE0A2');
-        sh.baseOpacity = 0.07;
+        sh.mat.uniforms.uColor.value.set('#FFE09A');
+        sh.baseOpacity = 0.24;
+        sh.m.rotation.z = -0.42; // Matches real sun coming from upper-right (+22, +19, +12) -> slants top-right to bottom-left!
       }
       for (const bk of this.bokehOrbs || []) {
         bk.baseOpacity = 0.08;
@@ -288,8 +289,9 @@ export class HD2DRenderer {
         if (l.halo) l.halo.material.opacity = 0.46;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.color.set('#FFBA78');
-        sh.baseOpacity = 0.09;
+        sh.mat.uniforms.uColor.value.set('#FFB66E');
+        sh.baseOpacity = 0.26;
+        sh.m.rotation.z = -0.46; // Low golden-hour dusk sun from upper-right -> slants top-right to bottom-left!
       }
       for (const bk of this.bokehOrbs || []) {
         bk.baseOpacity = 0.14;
@@ -317,8 +319,9 @@ export class HD2DRenderer {
         if (l.halo) l.halo.material.opacity = isCandle ? 0.32 : 0.44;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.color.set('#7BB4F5');
-        sh.baseOpacity = 0.11;
+        sh.mat.uniforms.uColor.value.set('#7EB8FF');
+        sh.baseOpacity = 0.24;
+        sh.m.rotation.z = 0.36; // Matches real moon coming from upper-left (-14, +22, +11) -> slants top-left to bottom-right!
       }
       for (const bk of this.bokehOrbs || []) {
         bk.baseOpacity = 0.22;
@@ -1055,56 +1058,77 @@ export class HD2DRenderer {
       });
     }
 
-    // 3. Soft World-Locked Atmospheric Sunbeams / Moonbeams (fades to 0 strictly ABOVE ground -> ZERO hard floor seam!)
-    const shaftCv = document.createElement('canvas');
-    shaftCv.width = 256;
-    shaftCv.height = 512;
-    const shctx = shaftCv.getContext('2d');
-    const shGradX = shctx.createLinearGradient(0, 0, 256, 0);
-    shGradX.addColorStop(0.0, 'rgba(255,255,255,0)');
-    shGradX.addColorStop(0.18, 'rgba(255,255,255,0.12)');
-    shGradX.addColorStop(0.36, 'rgba(255,255,255,0.48)');
-    shGradX.addColorStop(0.50, 'rgba(255,255,255,0.78)');
-    shGradX.addColorStop(0.64, 'rgba(255,255,255,0.48)');
-    shGradX.addColorStop(0.82, 'rgba(255,255,255,0.12)');
-    shGradX.addColorStop(1.0, 'rgba(255,255,255,0)');
-    shctx.fillStyle = shGradX;
-    shctx.fillRect(0, 0, 256, 512);
-    shctx.globalCompositeOperation = 'destination-in';
-    const shGradY = shctx.createLinearGradient(0, 0, 0, 512);
-    shGradY.addColorStop(0.0, 'rgba(255,255,255,0)');
-    shGradY.addColorStop(0.24, 'rgba(255,255,255,0.75)');
-    shGradY.addColorStop(0.55, 'rgba(255,255,255,0.42)');
-    shGradY.addColorStop(0.78, 'rgba(255,255,255,0.10)');
-    shGradY.addColorStop(0.92, 'rgba(255,255,255,0)');
-    shGradY.addColorStop(1.0, 'rgba(255,255,255,0)');
-    shctx.fillStyle = shGradY;
-    shctx.fillRect(0, 0, 256, 512);
-    const shaftTex = new THREE.CanvasTexture(shaftCv);
+    // 3. World-Locked Volumetric Tyndall God Rays (ShaderMaterial with smooth world-Y ground fade -> ZERO hard floor cut!)
     this.lightShafts = [];
     this.shaftGroup = new THREE.Group();
     this.scene.add(this.shaftGroup);
-    // Positioned cleanly in world space high enough that bottom edge NEVER intersects the floor (no z-buffer line!)
+    const tyndallVert = `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `;
+    const tyndallFrag = `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      uniform float uTime;
+      uniform float uSeed;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        // Soft Gaussian horizontal envelope across beam width (zero hard left/right rectangle edges!)
+        float dx = (vUv.x - 0.5) * 2.0;
+        float horiz = exp(-dx * dx * 3.6) * smoothstep(1.0, 0.72, abs(dx));
+
+        // Delicate crepuscular multi-ray streaks filtering through autumn maple canopy!
+        float ray1 = 0.55 + 0.45 * sin(vUv.x * 16.0 + uSeed + uTime * 0.22);
+        float ray2 = 0.65 + 0.35 * sin(vUv.x * 29.0 - uSeed * 1.7 + uTime * 0.14);
+        float streaks = mix(0.62, 1.0, ray1 * ray2);
+
+        // Soft vertical fade near top & bottom of quad
+        float vertQuad = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.70, vUv.y);
+
+        // CRITICAL: World-space Y height fade so beams dissolve seamlessly into misty air ABOVE the cobblestones (ZERO z-buffer seam!)
+        float groundSoft = smoothstep(0.35, 3.4, vWorldPos.y);
+
+        float alpha = horiz * streaks * vertQuad * groundSoft * uOpacity;
+        if (alpha < 0.002) discard;
+        gl_FragColor = vec4(uColor, alpha);
+      }
+    `;
+    // 6 world-locked Tyndall shafts draped naturally across north temple court & mid-courtyard (never follow player!)
     const shaftConfigs = [
-      { x: -6.2, y: 7.4, z: northZ + 1.5, w: 6.2, h: 12.2, rotZ: -0.34, phase: 0.2 },
-      { x:  0.4, y: 7.8, z: northZ + 2.0, w: 7.4, h: 12.8, rotZ: -0.32, phase: 1.7 },
-      { x:  6.8, y: 7.2, z: northZ + 1.6, w: 5.8, h: 11.8, rotZ: -0.35, phase: 3.1 },
+      { x: -10.5, y: 4.4, z: -7.5, w: 6.2, h: 11.5, phase: 0.4 },
+      { x: -4.2,  y: 4.8, z: -8.6, w: 7.4, h: 12.2, phase: 1.8 },
+      { x:  2.6,  y: 4.6, z: -7.2, w: 6.8, h: 11.8, phase: 3.1 },
+      { x:  9.4,  y: 4.5, z: -6.8, w: 6.4, h: 11.4, phase: 4.7 },
+      { x: -5.8,  y: 4.2, z:  0.8, w: 6.6, h: 10.8, phase: 2.3 },
+      { x:  5.4,  y: 4.3, z:  1.4, w: 6.8, h: 11.0, phase: 5.4 },
     ];
     for (const sc of shaftConfigs) {
-      const mat = new THREE.MeshBasicMaterial({
-        map: shaftTex,
-        color: '#FFE0A2',
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color('#FFE09A') },
+          uOpacity: { value: 0.24 },
+          uTime: { value: 0 },
+          uSeed: { value: sc.phase },
+        },
+        vertexShader: tyndallVert,
+        fragmentShader: tyndallFrag,
         transparent: true,
-        opacity: 0.07,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(sc.w, sc.h), mat);
       m.position.set(sc.x, sc.y, sc.z);
-      m.rotation.set(0.0, 0.0, sc.rotZ);
+      m.rotation.set(0.0, 0.0, -0.42);
       this.shaftGroup.add(m);
-      this.lightShafts.push({ m, mat, baseOpacity: 0.07, phase: sc.phase });
+      this.lightShafts.push({ m, mat, baseOpacity: 0.24, phase: sc.phase });
     }
 
     // 4. Floating Glowing Dust Motes (Day) / Shimmering Golden Fireflies (Dusk & Night)
@@ -1664,7 +1688,8 @@ export class HD2DRenderer {
       bk.sp.position.y = bk.baseY + Math.sin(t * 0.7 + bk.phase) * 0.10;
     }
     for (const sh of this.lightShafts || []) {
-      sh.mat.opacity = sh.baseOpacity * (0.82 + 0.18 * Math.sin(t * 0.85 + sh.phase));
+      sh.mat.uniforms.uOpacity.value = sh.baseOpacity * (0.84 + 0.16 * Math.sin(t * 0.72 + sh.phase));
+      sh.mat.uniforms.uTime.value = t;
     }
     if (this.heroLanternHalo && this.heroLight) {
       const flick = 0.92 + 0.08 * Math.sin(t * 7.5) + 0.04 * Math.cos(t * 13.2);
