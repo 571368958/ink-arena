@@ -722,17 +722,13 @@ export class HD2DRenderer {
       addGlowPoint(ls.x, (ls.y || 0) + 2.2 * ls.s, ls.z, '#FF9538', 1.9, 11.5);
     }
 
-    // C) Real Poly Haven Photogrammetry CC0 Props: Bronze Temple Urns, Forest Ferns & Weathered Barrels!
+    // C) Real Poly Haven Photogrammetry CC0 Props: Bronze Temple Urns & Forest Ferns!
     loadGlbInstances('../assets/models/brass_urn.glb', [
       { x: -3.65, y: 1.52, z: northZ + 0.25, s: 3.4 },
       { x:  3.65, y: 1.52, z: northZ + 0.25, s: 3.4 },
       { x:  0.0,  y: 1.62, z: northZ - 1.35, s: 4.0 },
-    ]);
-    loadGlbInstances('../assets/models/wood_barrel.glb', [
-      { x: -HALF_W - 2.1, y: 0.92, z: -2.2, s: 1.35, ry: 0.4 },
-      { x: -HALF_W - 2.6, y: 0.92, z: -1.3, s: 1.25, ry: 1.6 },
-      { x:  HALF_W + 2.2, y: 0.92, z:  2.4, s: 1.32, ry: 0.9 },
-      { x: -9.8, y: 1.45, z: northZ - 1.5, s: 1.35, ry: 2.1 },
+      { x: -HALF_W - 2.2, y: 0.92, z: -2.0, s: 3.2, ry: 0.4 },
+      { x:  HALF_W + 2.2, y: 0.92, z:  2.2, s: 3.2, ry: 1.1 },
     ]);
     loadGlbInstances('../assets/models/fern_02.glb', [
       { x: -HALF_W + 0.3, y: 0.0, z: -7.8, s: 1.75, ry: 0.4 },
@@ -745,6 +741,8 @@ export class HD2DRenderer {
       { x:  12.6, y: 0.0, z: northZ + 0.55, s: 1.85, ry: 4.1 },
       { x: -HALF_W - 2.2, y: 0.92, z: 3.4, s: 2.2, ry: 0.3 },
       { x:  HALF_W + 2.2, y: 0.92, z: -2.6, s: 2.3, ry: 2.8 },
+      { x: -11.8, y: 0.0, z: southZ + 1.45, s: 2.1, ry: 0.9 },
+      { x:  11.8, y: 0.0, z: southZ + 1.45, s: 2.1, ry: 2.7 },
     ]);
 
     // D) Rustic Weathered Timber Temple Fences flanking the terraces
@@ -755,26 +753,24 @@ export class HD2DRenderer {
       { x:  HALF_W + 2.2, y: 0.92, z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
     ]);
 
-    // E) Lush Realistic Autumn Forest Framing (Deep Crimson Maples + Burnt-Amber Maples + Towering Evergreen Pines!)
+    // E) Lush Realistic Autumn Forest Framing (strictly north & outer flanks — ZERO foreground south camera occlusion!)
     loadGlbInstances('../assets/models/autumn_maple_red.glb', [
       { x: -7.4,  y: 1.42, z: northZ - 1.4, s: 1.42, ry: 2.4 },
       { x:  7.8,  y: 1.42, z: northZ - 1.3, s: 1.50, ry: 0.9 },
-      { x: -HALF_W - 1.6, y: 0.90, z: -6.2, s: 1.55, ry: 0.3 },
-      { x:  HALF_W + 1.8, y: 0.90, z:  1.8, s: 1.60, ry: 1.8 },
-      { x: -12.8, y: 0.0, z: southZ + 2.8, s: 1.45, ry: 1.2 }, // Blurred foreground left autumn maple!
-      { x:  12.8, y: 0.0, z: southZ + 3.0, s: 1.42, ry: 3.4 }, // Blurred foreground right autumn maple!
+      { x: -HALF_W - 2.8, y: 0.90, z: -6.8, s: 1.55, ry: 0.3 },
+      { x:  HALF_W + 4.4, y: 0.90, z: -0.6, s: 1.52, ry: 1.8 },
     ]);
     loadGlbInstances('../assets/models/autumn_maple_gold.glb', [
       { x:  11.4, y: 1.42, z: northZ - 1.8, s: 1.52, ry: 1.7 },
       { x: -14.8, y: 1.42, z: northZ - 2.4, s: 1.55, ry: 0.7 },
-      { x:  HALF_W + 1.7, y: 0.90, z: -5.8, s: 1.55, ry: 2.2 },
-      { x: -HALF_W - 1.8, y: 0.90, z:  3.2, s: 1.58, ry: 4.1 },
+      { x:  HALF_W + 2.8, y: 0.90, z: -6.2, s: 1.55, ry: 2.2 },
+      { x: -HALF_W - 4.4, y: 0.90, z: -0.8, s: 1.52, ry: 4.1 },
     ]);
     loadGlbInstances('../assets/models/ancient_pine.glb', [
       { x:  10.2, y: 1.42, z: northZ - 3.6, s: 1.45, ry: 0.5 },
       { x: -10.0, y: 1.42, z: northZ - 5.2, s: 1.50, ry: 2.1 },
-      { x:  HALF_W + 3.2, y: 0.90, z: -2.0, s: 1.52, ry: 1.7 },
-      { x: -HALF_W - 3.2, y: 0.90, z: -2.2, s: 1.48, ry: 2.9 },
+      { x:  HALF_W + 4.8, y: 0.90, z: -3.2, s: 1.50, ry: 1.7 },
+      { x: -HALF_W - 4.8, y: 0.90, z: -3.2, s: 1.48, ry: 2.9 },
       { x: -6.4,  y: 1.42, z: northZ - 7.6, s: 1.65, ry: 1.1 },
       { x:  7.2,  y: 1.42, z: northZ - 7.8, s: 1.68, ry: 3.8 },
     ]);
