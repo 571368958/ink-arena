@@ -1850,60 +1850,75 @@ html, body {
   position: absolute;
   left: 0;
   bottom: 0;
-  width: 55%;
-  height: 62%;
+  width: 58%;
+  height: 76%;
   pointer-events: auto;
   touch-action: none;
 }
 
 .joy-base {
   position: absolute;
-  left: 78px;
-  bottom: 78px;
-  width: 112px;
-  height: 112px;
+  left: max(84px, calc(env(safe-area-inset-left) + 76px));
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 66px));
+  width: 124px;
+  height: 124px;
   transform: translate(-50%, 50%);
   border-radius: 50%;
-  background: rgba(248, 243, 230, 0.28);
-  border: 3px dashed rgba(22, 20, 18, 0.45);
-  box-shadow: inset 0 0 12px rgba(22, 20, 18, 0.12);
-  transition: opacity 0.15s ease, background 0.15s ease;
-  opacity: 0.65;
+  background: radial-gradient(circle, rgba(20, 17, 14, 0.24) 0%, rgba(20, 17, 14, 0.42) 100%);
+  border: 2px solid rgba(234, 184, 68, 0.36);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.35), 0 0 12px rgba(0, 0, 0, 0.25);
+  transition: opacity 0.14s ease, border-color 0.14s ease;
+  opacity: 0.52;
   pointer-events: none;
 }
 
 .joy-base.active {
   transform: translate(-50%, -50%);
   bottom: auto;
-  opacity: 0.95;
-  background: rgba(248, 243, 230, 0.42);
-  border-style: solid;
-  border-color: rgba(22, 20, 18, 0.72);
+  opacity: 0.92;
+  border-color: rgba(234, 184, 68, 0.72);
+  background: radial-gradient(circle, rgba(20, 17, 14, 0.32) 0%, rgba(20, 17, 14, 0.56) 100%);
+}
+
+.joy-dir-arc {
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 4px solid transparent;
+  border-right-color: rgba(234, 184, 68, 0.9);
+  opacity: 0;
+  transform: rotate(var(--joy-angle, 0deg));
+  transition: opacity 0.08s ease;
+  pointer-events: none;
+}
+
+.joy-base.moving .joy-dir-arc {
+  opacity: 1;
 }
 
 .joy-knob {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #3B352F, #161412);
-  border: 3px solid #FAF4E6;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  background: radial-gradient(circle at 36% 32%, #594D40, #1B1714 78%);
+  border: 2.5px solid rgba(250, 240, 214, 0.88);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5), inset 0 1px 4px rgba(255, 232, 180, 0.32);
 }
 
 .touch-dash-btn {
   position: absolute;
-  right: max(22px, env(safe-area-inset-right));
-  bottom: max(28px, env(safe-area-inset-bottom));
-  width: 82px;
-  height: 82px;
+  right: max(30px, calc(env(safe-area-inset-right) + 22px));
+  bottom: max(36px, calc(env(safe-area-inset-bottom) + 22px));
+  width: 92px;
+  height: 92px;
   border-radius: 50%;
   border: none;
-  background: rgba(248, 243, 230, 0.88);
-  box-shadow: 0 4px 14px rgba(22, 20, 18, 0.38);
+  background: radial-gradient(circle at 36% 32%, rgba(44, 24, 20, 0.86), rgba(18, 13, 12, 0.92));
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.52), 0 0 14px rgba(214, 51, 36, 0.28);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1911,11 +1926,20 @@ html, body {
   touch-action: none;
   cursor: pointer;
   padding: 0;
-  transition: transform 0.08s ease;
+  transition: transform 0.07s ease, box-shadow 0.12s ease;
 }
 
-.touch-dash-btn:active {
-  transform: scale(0.92);
+/* Generous invisible outer hit pad so frantic thumb dodges never miss! */
+.touch-dash-btn::after {
+  content: '';
+  position: absolute;
+  inset: -16px;
+  border-radius: 50%;
+}
+
+.touch-dash-btn:active,
+.touch-dash-btn.pressed {
+  transform: scale(0.90);
 }
 
 .touch-dash-svg {
@@ -1927,14 +1951,14 @@ html, body {
 }
 
 .touch-dash-bg {
-  fill: rgba(214, 51, 36, 0.14);
-  stroke: rgba(22, 20, 18, 0.25);
+  fill: rgba(214, 51, 36, 0.12);
+  stroke: rgba(234, 184, 68, 0.28);
   stroke-width: 6;
 }
 
 .touch-dash-ring {
   fill: none;
-  stroke: var(--vermilion);
+  stroke: #E8432E;
   stroke-width: 6.5;
   stroke-linecap: round;
   transition: stroke-dashoffset 0.06s linear;
@@ -1943,23 +1967,25 @@ html, body {
 .touch-dash-label {
   position: relative;
   font-family: var(--font-serif);
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 900;
-  color: var(--ink);
+  color: #FAF2DE;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
   z-index: 2;
 }
 
 .touch-dash-btn.cooling {
-  background: rgba(235, 226, 208, 0.78);
+  background: radial-gradient(circle, rgba(24, 21, 18, 0.72), rgba(14, 12, 10, 0.82));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
 }
 
 .touch-dash-btn.cooling .touch-dash-ring {
-  stroke: #756B60;
+  stroke: #9A8D7C;
 }
 
 .touch-dash-btn.cooling .touch-dash-label {
-  font-size: 18px;
-  color: #5C5349;
+  font-size: 20px;
+  color: #CFC4B4;
 }
 
 /* Hide desktop keyboard hints when on touch devices */
@@ -2192,5 +2218,93 @@ body.is-touch .hud-bottom-left {
   .ink-mini-btn {
     padding: 3px 5px;
     font-size: 10px;
+  }
+}
+
+/* ==================== MOBILE LANDSCAPE FULLSCREEN ERGONOMICS ==================== */
+@media (max-height: 520px) and (orientation: landscape) {
+  .hud-top-left {
+    top: max(6px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+  }
+
+  .hud-top-right {
+    top: max(6px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+  }
+
+  .ming-seal {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+  }
+
+  .hp-brush-row {
+    width: 148px;
+    height: 26px;
+  }
+
+  .enso-timer {
+    width: 52px;
+    height: 52px;
+  }
+
+  .wave-label {
+    font-size: 8px;
+  }
+
+  .wave-time {
+    font-size: 15px;
+  }
+
+  body.is-touch #dash-indicator {
+    display: none;
+  }
+
+  body.is-touch .hud-bottom-left {
+    top: 62px;
+    left: max(10px, env(safe-area-inset-left));
+    transform: scale(0.82);
+    transform-origin: top left;
+  }
+
+  .joy-base {
+    left: max(92px, calc(env(safe-area-inset-left) + 84px));
+    bottom: max(68px, calc(env(safe-area-inset-bottom) + 56px));
+    width: 112px;
+    height: 112px;
+  }
+
+  .joy-knob {
+    width: 48px;
+    height: 48px;
+  }
+
+  .touch-dash-btn {
+    right: max(34px, calc(env(safe-area-inset-right) + 26px));
+    bottom: max(28px, calc(env(safe-area-inset-bottom) + 18px));
+    width: 84px;
+    height: 84px;
+  }
+
+  .touch-dash-label {
+    font-size: 26px;
+  }
+
+  /* Compact title, levelup & shop panels on short landscape phones */
+  .scroll-panel {
+    max-height: 92dvh;
+    overflow-y: auto;
+    padding: 12px 16px;
+  }
+
+  .char-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .title-tagline-pills,
+  .controls-note {
+    display: none;
   }
 }

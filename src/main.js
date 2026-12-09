@@ -81,6 +81,86 @@ document.getElementById('btn-time-mood')?.addEventListener('click', () => {
   if (btnMood) btnMood.textContent = next === 'dusk' ? '昏' : next === 'night' ? '夜' : '昼';
 });
 
+// ==================== FULLSCREEN & LANDSCAPE ORIENTATION LOCK ====================
+const btnFullscreen = document.getElementById('btn-fullscreen');
+const btnTitleFullscreen = document.getElementById('btn-title-fullscreen');
+
+function isFullscreenActive() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function syncFullscreenButtons() {
+  const active = isFullscreenActive();
+  if (btnFullscreen) btnFullscreen.textContent = active ? '退全屏' : '全屏';
+  if (btnTitleFullscreen) btnTitleFullscreen.textContent = active ? '退出全屏' : '全屏横屏';
+}
+
+async function toggleFullscreenLandscape() {
+  sound.stamp();
+  const target = document.documentElement;
+  if (isFullscreenActive()) {
+    try {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+    } catch (_) {}
+    try {
+      screen.orientation?.unlock?.();
+    } catch (_) {}
+    syncFullscreenButtons();
+    setTimeout(() => {
+      renderer2d.resize();
+      rendererHd2d?.resize();
+    }, 120);
+    return;
+  }
+
+  let entered = false;
+  try {
+    if (target.requestFullscreen) {
+      await target.requestFullscreen({ navigationUI: 'hide' });
+      entered = true;
+    } else if (target.webkitRequestFullscreen) {
+      await target.webkitRequestFullscreen();
+      entered = true;
+    }
+  } catch (_) {}
+
+  try {
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock('landscape');
+    }
+  } catch (_) {}
+
+  if (!entered) {
+    // Graceful hint for iOS Safari where Fullscreen API is unavailable on iPhone
+    ui?.showBanner('请横握手机即可自动全视野横屏游玩');
+  }
+  syncFullscreenButtons();
+  setTimeout(() => {
+    renderer2d.resize();
+    rendererHd2d?.resize();
+  }, 150);
+}
+
+btnFullscreen?.addEventListener('click', toggleFullscreenLandscape);
+btnTitleFullscreen?.addEventListener('click', toggleFullscreenLandscape);
+document.addEventListener('fullscreenchange', () => {
+  syncFullscreenButtons();
+  renderer2d.resize();
+  rendererHd2d?.resize();
+});
+document.addEventListener('webkitfullscreenchange', () => {
+  syncFullscreenButtons();
+  renderer2d.resize();
+  rendererHd2d?.resize();
+});
+window.addEventListener('orientationchange', () => {
+  setTimeout(() => {
+    renderer2d.resize();
+    rendererHd2d?.resize();
+  }, 180);
+});
+
 // Expose for quick inspection/debugging
 window.__INK_GAME__ = engine;
 
@@ -164,32 +244,70 @@ if (joyZone && joyBase && joyKnob) {
   let activeTouchId = null;
   let originX = 0;
   let originY = 0;
-  const maxDist = 48;
+  const maxDist = 52;
+  const deadZone = 0.11;
+  const followRatio = 1.18;
+
+  const setBasePos = (cx, cy) => {
+    const rect = joyZone.getBoundingClientRect();
+    const pad = 58;
+    const lx = Math.max(pad, Math.min(rect.width - pad, cx - rect.left));
+    const ly = Math.max(pad, Math.min(rect.height - pad, cy - rect.top));
+    originX = rect.left + lx;
+    originY = rect.top + ly;
+    joyBase.style.left = `${lx}px`;
+    joyBase.style.top = `${ly}px`;
+  };
 
   const resetJoy = () => {
     activeTouchId = null;
     engine.touchMove.active = false;
     engine.touchMove.x = 0;
     engine.touchMove.y = 0;
-    joyBase.classList.remove('active');
+    joyBase.classList.remove('active', 'moving');
     joyBase.style.left = '';
     joyBase.style.top = '';
     joyKnob.style.transform = 'translate(-50%, -50%)';
   };
 
   const updateJoyFromPoint = (cx, cy) => {
-    const dx = cx - originX;
-    const dy = cy - originY;
-    const dist = Math.hypot(dx, dy);
+    let dx = cx - originX;
+    let dy = cy - originY;
+    let dist = Math.hypot(dx, dy);
+
+    // Smooth elastic follow-anchor: if thumb pulls past outer ring, anchor slides along so rapid reversal is instant!
+    if (dist > maxDist * followRatio) {
+      const pull = dist - maxDist * followRatio;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      setBasePos(originX + nx * pull, originY + ny * pull);
+      dx = cx - originX;
+      dy = cy - originY;
+      dist = Math.hypot(dx, dy);
+    }
+
     const clamped = Math.min(maxDist, dist);
     const nx = dist > 0.01 ? dx / dist : 0;
     const ny = dist > 0.01 ? dy / dist : 0;
     const kx = nx * clamped;
     const ky = ny * clamped;
     joyKnob.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
-    engine.touchMove.active = true;
-    engine.touchMove.x = kx / maxDist;
-    engine.touchMove.y = ky / maxDist;
+
+    const rawMag = clamped / maxDist;
+    if (rawMag <= deadZone) {
+      engine.touchMove.active = true;
+      engine.touchMove.x = 0;
+      engine.touchMove.y = 0;
+      joyBase.classList.remove('moving');
+    } else {
+      const effMag = (rawMag - deadZone) / (1 - deadZone);
+      engine.touchMove.active = true;
+      engine.touchMove.x = nx * effMag;
+      engine.touchMove.y = ny * effMag;
+      const deg = (Math.atan2(ny, nx) * 180) / Math.PI;
+      joyBase.style.setProperty('--joy-angle', `${deg.toFixed(1)}deg`);
+      joyBase.classList.add('moving');
+    }
   };
 
   joyZone.addEventListener('touchstart', (ev) => {
@@ -198,11 +316,7 @@ if (joyZone && joyBase && joyKnob) {
     if (activeTouchId !== null) return;
     const t = ev.changedTouches[0];
     activeTouchId = t.identifier;
-    const rect = joyZone.getBoundingClientRect();
-    originX = t.clientX;
-    originY = t.clientY;
-    joyBase.style.left = `${t.clientX - rect.left}px`;
-    joyBase.style.top = `${t.clientY - rect.top}px`;
+    setBasePos(t.clientX, t.clientY);
     joyBase.classList.add('active');
     updateJoyFromPoint(t.clientX, t.clientY);
   }, { passive: false });
@@ -233,14 +347,24 @@ if (joyZone && joyBase && joyKnob) {
 }
 
 if (btnTouchDash) {
+  const fireTouchDash = () => {
+    const prevCd = engine.player?.dashCd || 0;
+    engine.triggerDash();
+    if (prevCd <= 0 && (engine.player?.dashCd || 0) > 0) {
+      navigator.vibrate?.(16);
+    }
+  };
   btnTouchDash.addEventListener('touchstart', (ev) => {
     ev.preventDefault();
     ev.stopPropagation();
-    engine.triggerDash();
+    btnTouchDash.classList.add('pressed');
+    fireTouchDash();
   }, { passive: false });
+  btnTouchDash.addEventListener('touchend', () => btnTouchDash.classList.remove('pressed'), { passive: true });
+  btnTouchDash.addEventListener('touchcancel', () => btnTouchDash.classList.remove('pressed'), { passive: true });
   btnTouchDash.addEventListener('click', (ev) => {
     ev.stopPropagation();
-    engine.triggerDash();
+    fireTouchDash();
   });
 }
 

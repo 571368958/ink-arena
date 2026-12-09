@@ -142,6 +142,7 @@
           <button id="btn-aim-mode" class="ink-mini-btn" title="切换自动索敌 / 鼠标辅瞄">自动索敌</button>
           <button id="btn-bgm" class="ink-mini-btn" title="开关背景配乐">乐·开</button>
           <button id="btn-mute" class="ink-mini-btn" title="开关战斗音效">声·开</button>
+          <button id="btn-fullscreen" class="ink-mini-btn" title="全屏横屏游玩">全屏</button>
           <button id="btn-pause" class="ink-mini-btn" title="暂停 (ESC)">暂</button>
         </div>
       </div>
@@ -165,13 +166,14 @@
       <div id="touch-controls" class="touch-controls hidden">
         <div id="touch-joy-zone" class="touch-joy-zone" aria-label="虚拟摇杆">
           <div id="joy-base" class="joy-base">
+            <div class="joy-dir-arc"></div>
             <div id="joy-knob" class="joy-knob"></div>
           </div>
         </div>
         <button id="btn-touch-dash" type="button" class="touch-dash-btn" aria-label="墨影闪避">
-          <svg class="touch-dash-svg" viewBox="0 0 84 84">
-            <circle class="touch-dash-bg" cx="42" cy="42" r="36" />
-            <circle id="touch-dash-ring" class="touch-dash-ring" cx="42" cy="42" r="36" stroke-dasharray="226.2" stroke-dashoffset="0" />
+          <svg class="touch-dash-svg" viewBox="0 0 92 92">
+            <circle class="touch-dash-bg" cx="46" cy="46" r="39" />
+            <circle id="touch-dash-ring" class="touch-dash-ring" cx="46" cy="46" r="39" stroke-dasharray="245.0" stroke-dashoffset="0" />
           </svg>
           <span id="touch-dash-label" class="touch-dash-label">闪</span>
         </button>
@@ -208,6 +210,7 @@
           <div class="title-cta-row">
             <button id="btn-start-game" class="vermilion-cta">挥墨开战</button>
             <button id="btn-open-guides-title" class="ink-btn">流派秘籍</button>
+            <button id="btn-title-fullscreen" class="ink-btn">全屏横屏</button>
           </div>
           <div id="title-active-guide" class="active-guide-note hidden"></div>
           <p class="controls-note">操作：<code>WASD / 方向键</code> 走位 · <code>SPACE / SHIFT</code> 墨影无敌冲刺 · 武器自动索敌（按住鼠标左键可手动集火）</p>

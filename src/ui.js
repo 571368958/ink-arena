@@ -428,7 +428,7 @@ export class UIController {
     }
     if (this.el.touchDashBtn && this.el.touchDashRing && this.el.touchDashLabel) {
       this.el.touchDashBtn.classList.toggle('cooling', isCooling);
-      const circumDash = 226.2;
+      const circumDash = 245.0;
       this.el.touchDashRing.setAttribute('stroke-dashoffset', (circumDash * (1 - dashReadyRatio)).toFixed(1));
       this.el.touchDashLabel.textContent = isCooling ? `${p.dashCd.toFixed(1)}` : '闪';
     }

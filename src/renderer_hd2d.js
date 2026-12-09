@@ -28,10 +28,10 @@ const TiltShiftShader = {
   uniforms: {
     tDiffuse: { value: null },
     uDir: { value: new THREE.Vector2(1 / 1280, 0) },
-    uFocusY: { value: 0.52 },
-    uSharpBand: { value: 0.25 },
-    uStrength: { value: 1.85 },
-    uBokehBoost: { value: 0.55 },
+    uFocusY: { value: 0.48 },
+    uSharpBand: { value: 0.135 },
+    uStrength: { value: 5.4 },
+    uBokehBoost: { value: 0.95 },
     uVignette: { value: 0.0 },
   },
   vertexShader: `
@@ -1891,8 +1891,9 @@ export class HD2DRenderer {
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(this.viewW, this.viewH);
     this.composer.setSize(this.viewW, this.viewH);
-    this.hBlur.uniforms.uDir.value.set(1 / Math.max(1, this.viewW), 0);
-    this.vBlur.uniforms.uDir.value.set(0, 1 / Math.max(1, this.viewH));
+    const blurScale = Math.max(1.0, this.viewW / 960);
+    this.hBlur.uniforms.uDir.value.set(blurScale / Math.max(1, this.viewW), 0);
+    this.vBlur.uniforms.uDir.value.set(0, blurScale / Math.max(1, this.viewH));
 
     this.fxCanvas.width = Math.floor(this.viewW * this.dpr);
     this.fxCanvas.height = Math.floor(this.viewH * this.dpr);
