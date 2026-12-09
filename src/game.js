@@ -145,13 +145,21 @@ export class GameEngine {
       baseStats: { ...charDef.stats },
     };
 
-    if (typeof window !== 'undefined' && window.location?.search?.includes('preview=weapons')) {
+    const search = typeof window !== 'undefined' ? (window.location?.search || '') : '';
+    const isDemo = search.includes('demo=1') || search.includes('preview=weapons');
+    this.isDemoMode = isDemo;
+    if (isDemo) {
+      // Curated Full-Showcase Demo: all 6 redesigned Wuxia weapons (Tiers 1~4) + 2 flashy mutations + shop gold!
       this.addWeapon('katana', 1);
       this.addWeapon('flintlock', 2);
       this.addWeapon('talisman', 2);
       this.addWeapon('spear', 3);
       this.addWeapon('staff', 4);
       this.addWeapon('chakram', 4);
+      this.mutations.add('double_shot');
+      this.mutations.add('piercing');
+      this.player.baseStats.maxHp += 40;
+      this.gold = 160;
     } else {
       charDef.startWeapons.forEach((wId) => this.addWeapon(wId, 1));
     }

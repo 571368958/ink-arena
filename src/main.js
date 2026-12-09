@@ -64,6 +64,12 @@ const engine = new GameEngine({
 ui = new UIController(engine);
 ui.showPhase('title');
 
+// Show curated Demo banner when opened via /demo.html or ?demo=1 / ?preview=weapons
+if (window.location?.search?.includes('demo=1') || window.location?.search?.includes('preview=weapons')) {
+  document.getElementById('demo-mode-banner')?.classList.remove('hidden');
+  document.title = '墨刹 · 满配神兵演示版 | INK SANCTUM DEMO';
+}
+
 // HUD View-Mode & Courtyard Time-of-Day Controls
 document.getElementById('btn-view-mode')?.addEventListener('click', () => {
   if (!rendererHd2d) return;
