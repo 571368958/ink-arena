@@ -26,9 +26,11 @@ const TiltShiftShader = {
   uniforms: {
     tDiffuse: { value: null },
     uDir: { value: new THREE.Vector2(1 / 1280, 0) },
-    uFocusY: { value: 0.49 },
-    uSharpBand: { value: 0.19 },
-    uStrength: { value: 3.1 },
+    uFocusY: { value: 0.47 },
+    uSharpBand: { value: 0.16 },
+    uStrength: { value: 3.8 },
+    uBokehBoost: { value: 0.65 },
+    uVignette: { value: 0.0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -43,22 +45,42 @@ const TiltShiftShader = {
     uniform float uFocusY;
     uniform float uSharpBand;
     uniform float uStrength;
+    uniform float uBokehBoost;
+    uniform float uVignette;
     varying vec2 vUv;
+
+    float luma(vec3 c) {
+      return dot(c, vec3(0.299, 0.587, 0.114));
+    }
+
     void main() {
       float dist = max(0.0, abs(vUv.y - uFocusY) - uSharpBand);
-      float blur = clamp(dist * 3.0, 0.0, 1.0);
-      blur = blur * blur * uStrength;
-      vec4 sum = vec4(0.0);
-      sum += texture2D(tDiffuse, vUv - uDir * 4.0 * blur) * 0.055;
-      sum += texture2D(tDiffuse, vUv - uDir * 3.0 * blur) * 0.095;
-      sum += texture2D(tDiffuse, vUv - uDir * 2.0 * blur) * 0.125;
-      sum += texture2D(tDiffuse, vUv - uDir * 1.0 * blur) * 0.150;
-      sum += texture2D(tDiffuse, vUv)                      * 0.150;
-      sum += texture2D(tDiffuse, vUv + uDir * 1.0 * blur) * 0.150;
-      sum += texture2D(tDiffuse, vUv + uDir * 2.0 * blur) * 0.125;
-      sum += texture2D(tDiffuse, vUv + uDir * 3.0 * blur) * 0.095;
-      sum += texture2D(tDiffuse, vUv + uDir * 4.0 * blur) * 0.055;
-      gl_FragColor = sum;
+      float blurNorm = clamp(dist * 3.1, 0.0, 1.0);
+      float blur = blurNorm * blurNorm * uStrength;
+
+      // Highlight-weighted photographic bokeh blur: bright lanterns & background orbs bloom into creamy discs!
+      float weights[9];
+      weights[0] = 0.065; weights[1] = 0.095; weights[2] = 0.120; weights[3] = 0.145;
+      weights[4] = 0.150;
+      weights[5] = 0.145; weights[6] = 0.120; weights[7] = 0.095; weights[8] = 0.065;
+
+      vec3 accum = vec3(0.0);
+      float wSum = 0.0;
+      for (int i = -4; i <= 4; i++) {
+        vec4 s = texture2D(tDiffuse, vUv + uDir * float(i) * blur);
+        float hi = smoothstep(0.62, 1.15, luma(s.rgb));
+        float w = weights[i + 4] * (1.0 + hi * blurNorm * uBokehBoost);
+        accum += s.rgb * w;
+        wSum += w;
+      }
+      vec3 col = accum / max(0.0001, wSum);
+
+      if (uVignette > 0.001) {
+        vec2 dv = (vUv - vec2(0.5, 0.48)) * vec2(1.18, 1.05);
+        float vig = smoothstep(0.38, 0.96, length(dv));
+        col *= 1.0 - vig * uVignette;
+      }
+      gl_FragColor = vec4(col, 1.0);
     }
   `,
 };
@@ -197,15 +219,17 @@ export class HD2DRenderer {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(this.viewW, this.viewH),
-      0.13,
-      0.45,
-      0.86
+      0.18,
+      0.58,
+      0.76
     );
     this.composer.addPass(this.bloomPass);
 
     this.hBlur = new ShaderPass(TiltShiftShader);
+    this.hBlur.uniforms.uVignette.value = 0.0;
     this.vBlur = new ShaderPass(TiltShiftShader);
     this.vBlur.uniforms.uDir.value.set(0, 1 / Math.max(1, this.viewH));
+    this.vBlur.uniforms.uVignette.value = 0.24;
     this.composer.addPass(this.hBlur);
     this.composer.addPass(this.vBlur);
     this.composer.addPass(new OutputPass());
@@ -217,43 +241,84 @@ export class HD2DRenderer {
       this.scene.background.set('#B8D2EC');
       this.scene.fog.color.set('#C9D8E6');
       this.sunLight.color.set('#FFF2DF');
-      this.sunLight.intensity = 2.15;
+      this.sunLight.intensity = 2.12;
       this.sunOffset = new THREE.Vector3(15, 25, 12);
       this.hemiLight.color.set('#C0C9D7');
       this.hemiLight.groundColor.set('#968778');
-      this.hemiLight.intensity = 1.08;
-      if (this.matWindow) this.matWindow.emissiveIntensity = 0.25;
+      this.hemiLight.intensity = 1.05;
+      if (this.bloomPass) { this.bloomPass.strength = 0.15; this.bloomPass.threshold = 0.84; }
+      if (this.vBlur) this.vBlur.uniforms.uVignette.value = 0.22;
+      if (this.matWindow) this.matWindow.emissiveIntensity = 0.28;
+      if (this.heroLight) this.heroLight.intensity = 0.55;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.12;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#FFF4CE'); this.dustPoints.material.opacity = 0.52; this.dustPoints.material.size = 0.22; }
       for (const l of this.lanternLights || []) {
         l.pl.intensity = 1.0;
         l.bulbMat.emissiveIntensity = 1.4;
+        if (l.halo) l.halo.material.opacity = 0.16;
+      }
+      for (const sh of this.lightShafts || []) {
+        sh.mat.color.set('#FFE9B3');
+        sh.baseOpacity = 0.14;
+      }
+      for (const bk of this.bokehOrbs || []) {
+        bk.baseOpacity = bk.isForeground ? 0.12 : 0.16;
       }
     } else if (mode === 'dusk') {
-      this.scene.background.set('#D98A68');
-      this.scene.fog.color.set('#D89778');
+      this.scene.background.set('#C97B5E');
+      this.scene.fog.color.set('#CC8A6E');
       this.sunLight.color.set('#FFB06E');
-      this.sunLight.intensity = 2.65;
+      this.sunLight.intensity = 2.5;
       this.sunOffset = new THREE.Vector3(24, 14, 9);
-      this.hemiLight.color.set('#8878B8');
-      this.hemiLight.groundColor.set('#66473C');
-      this.hemiLight.intensity = 0.86;
-      if (this.matWindow) this.matWindow.emissiveIntensity = 1.15;
+      this.hemiLight.color.set('#8476B8');
+      this.hemiLight.groundColor.set('#624438');
+      this.hemiLight.intensity = 0.82;
+      if (this.bloomPass) { this.bloomPass.strength = 0.28; this.bloomPass.threshold = 0.74; }
+      if (this.vBlur) this.vBlur.uniforms.uVignette.value = 0.34;
+      if (this.matWindow) this.matWindow.emissiveIntensity = 1.35;
+      if (this.heroLight) this.heroLight.intensity = 2.9;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.42;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#FFD47A'); this.dustPoints.material.opacity = 0.78; this.dustPoints.material.size = 0.32; }
       for (const l of this.lanternLights || []) {
-        l.pl.intensity = 3.2;
-        l.bulbMat.emissiveIntensity = 2.4;
+        l.pl.intensity = 3.8;
+        l.bulbMat.emissiveIntensity = 2.6;
+        if (l.halo) l.halo.material.opacity = 0.46;
+      }
+      for (const sh of this.lightShafts || []) {
+        sh.mat.color.set('#FFB46B');
+        sh.baseOpacity = 0.20;
+      }
+      for (const bk of this.bokehOrbs || []) {
+        bk.baseOpacity = bk.isForeground ? 0.34 : 0.48;
       }
     } else {
-      this.scene.background.set('#182238');
-      this.scene.fog.color.set('#1C2842');
-      this.sunLight.color.set('#AFC2E2');
-      this.sunLight.intensity = 1.48;
+      // Signature Octopath Traveler II Moonlit Night: deep twilight indigo + crisp hero lantern + distinct upper bokeh orbs!
+      this.scene.background.set('#0A1326');
+      this.scene.fog.color.set('#0F1B33');
+      this.sunLight.color.set('#6E9BE8');
+      this.sunLight.intensity = 0.96;
       this.sunOffset = new THREE.Vector3(-14, 22, 11);
-      this.hemiLight.color.set('#8191AF');
-      this.hemiLight.groundColor.set('#514B56');
-      this.hemiLight.intensity = 1.02;
-      if (this.matWindow) this.matWindow.emissiveIntensity = 1.42;
+      this.hemiLight.color.set('#3E63A8');
+      this.hemiLight.groundColor.set('#1B1F36');
+      this.hemiLight.intensity = 0.62;
+      if (this.bloomPass) { this.bloomPass.strength = 0.24; this.bloomPass.threshold = 0.78; }
+      if (this.vBlur) this.vBlur.uniforms.uVignette.value = 0.52;
+      if (this.matWindow) this.matWindow.emissiveIntensity = 1.12;
+      if (this.heroLight) this.heroLight.intensity = 3.8;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.42;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#FFDF88'); this.dustPoints.material.opacity = 0.9; this.dustPoints.material.size = 0.34; }
       for (const l of this.lanternLights || []) {
-        l.pl.intensity = 4.8;
-        l.bulbMat.emissiveIntensity = 2.55;
+        const isCandle = l.isCandle;
+        l.pl.intensity = isCandle ? 2.1 : 3.6;
+        l.bulbMat.emissiveIntensity = isCandle ? 2.1 : 2.5;
+        if (l.halo) l.halo.material.opacity = isCandle ? 0.32 : 0.44;
+      }
+      for (const sh of this.lightShafts || []) {
+        sh.mat.color.set('#84C2FF');
+        sh.baseOpacity = 0.30;
+      }
+      for (const bk of this.bokehOrbs || []) {
+        bk.baseOpacity = bk.isForeground ? 0.36 : 0.88;
       }
     }
   }
@@ -774,10 +839,10 @@ export class HD2DRenderer {
       flame.scale.set(0.85, 1.45, 0.85);
       flame.position.set(x, 0.52, z);
       this.scene.add(flame);
-      const pl = new THREE.PointLight('#FF9638', 0.9, 8.5, 1.8);
+      const pl = new THREE.PointLight('#FF9638', 0.9, 6.2, 1.9);
       pl.position.set(x, 0.72, z + 0.18);
       this.scene.add(pl);
-      this.lanternLights.push({ pl, bulbMat: flameMat });
+      this.lanternLights.push({ pl, bulbMat: flameMat, isCandle: true });
     };
     addStepCandle(-3.45, northZ + 1.05);
     addStepCandle(3.45, northZ + 1.05);
@@ -1102,18 +1167,204 @@ export class HD2DRenderer {
       this.scene.add(fm);
     }
 
-    const dustCount = 80;
+    // --- OCTOPATH TRAVELER II OPTICAL ATMOSPHERE: BOKEH APERTURE ORBS, VOLUMETRIC LIGHT SHAFTS & FIREFLIES ---
+    // 1. Photographic f/1.4 Circular Aperture Bokeh Disc Texture (soft luminous disc + crisp optical rim)
+    const bokehCv = document.createElement('canvas');
+    bokehCv.width = 128;
+    bokehCv.height = 128;
+    const bkctx = bokehCv.getContext('2d');
+    const bkGrad = bkctx.createRadialGradient(64, 64, 4, 64, 64, 60);
+    bkGrad.addColorStop(0.0, 'rgba(255, 248, 224, 0.72)');
+    bkGrad.addColorStop(0.68, 'rgba(255, 228, 168, 0.64)');
+    bkGrad.addColorStop(0.84, 'rgba(255, 236, 188, 0.86)'); // Authentic lens bokeh outer ring!
+    bkGrad.addColorStop(0.93, 'rgba(255, 206, 130, 0.28)');
+    bkGrad.addColorStop(1.0, 'rgba(255, 190, 100, 0.0)');
+    bkctx.fillStyle = bkGrad;
+    bkctx.fillRect(0, 0, 128, 128);
+    this.bokehTex = new THREE.CanvasTexture(bokehCv);
+    this.bokehTex.colorSpace = THREE.SRGBColorSpace;
+
+    // Soft warm glow halo texture (for lanterns, hero personal lantern & fireflies)
+    const haloCv = document.createElement('canvas');
+    haloCv.width = 128;
+    haloCv.height = 128;
+    const hctx = haloCv.getContext('2d');
+    const hGrad = hctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    hGrad.addColorStop(0.0, 'rgba(255, 246, 206, 1.0)');
+    hGrad.addColorStop(0.28, 'rgba(255, 198, 104, 0.56)');
+    hGrad.addColorStop(0.62, 'rgba(255, 148, 56, 0.18)');
+    hGrad.addColorStop(1.0, 'rgba(255, 120, 40, 0.0)');
+    hctx.fillStyle = hGrad;
+    hctx.fillRect(0, 0, 128, 128);
+    this.warmHaloTex = new THREE.CanvasTexture(haloCv);
+    this.warmHaloTex.colorSpace = THREE.SRGBColorSpace;
+
+    // Attach soft additive lens halos to existing temple lanterns & veranda candles!
+    for (const l of this.lanternLights || []) {
+      const hm = new THREE.SpriteMaterial({
+        map: this.warmHaloTex,
+        color: '#FFB85C',
+        transparent: true,
+        opacity: 0.25,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sp = new THREE.Sprite(hm);
+      sp.position.copy(l.pl.position);
+      const hs = l.isCandle ? 1.05 : 1.75;
+      sp.scale.set(hs, hs, 1);
+      this.scene.add(sp);
+      l.halo = sp;
+    }
+
+    // 2. Background & Foreground 3D Circular Bokeh Orbs (crisp distinct f/1.4 lens circles visible above the north wall eaves!)
+    this.bokehGroup = new THREE.Group();
+    this.scene.add(this.bokehGroup);
+    this.bokehOrbs = [];
+    const bokehPalette = ['#FFD486', '#FFA94D', '#FFEBB8', '#FFC06E', '#FFE09E', '#A4CEFF'];
+    // Clustered distinct circular aperture bokeh discs sitting right behind the north eaves & distant temple hills!
+    const bgBokehSpecs = [
+      // Top-right distant temple town window pairs (iconic Octopath Traveler II bokeh silhouette!)
+      [5.4, 2.75, northZ - 1.4, 0.62, 0], [6.2, 2.78, northZ - 1.5, 0.58, 2],
+      [7.4, 3.35, northZ - 2.0, 0.92, 1], [8.5, 3.28, northZ - 2.1, 0.85, 0],
+      [9.6, 2.90, northZ - 1.7, 0.72, 3], [10.4, 2.86, northZ - 1.7, 0.66, 2],
+      [6.8, 3.85, northZ - 2.4, 0.88, 4], [11.5, 3.55, northZ - 2.2, 1.05, 1],
+      [12.7, 3.10, northZ - 1.9, 0.78, 0], [8.1, 2.48, northZ - 1.2, 0.52, 2],
+      [10.9, 2.52, northZ - 1.3, 0.55, 0], [4.5, 3.25, northZ - 1.9, 0.68, 4],
+      // Top-left distant village & moonlight bokeh orbs
+      [-5.3, 2.82, northZ - 1.5, 0.64, 0], [-6.1, 2.80, northZ - 1.5, 0.58, 2],
+      [-7.4, 3.40, northZ - 2.1, 0.94, 1], [-8.6, 3.22, northZ - 2.0, 0.82, 0],
+      [-9.8, 2.85, northZ - 1.6, 0.70, 5], [-10.8, 3.50, northZ - 2.2, 0.98, 3],
+      [-6.8, 3.80, northZ - 2.4, 0.84, 4], [-12.2, 3.05, northZ - 1.8, 0.74, 0],
+      [-4.4, 3.15, northZ - 1.8, 0.60, 2], [-8.0, 2.46, northZ - 1.2, 0.50, 1],
+    ];
+    for (let i = 0; i < bgBokehSpecs.length; i++) {
+      const [bx, by, bz, sc, ci] = bgBokehSpecs[i];
+      const mat = new THREE.SpriteMaterial({
+        map: this.bokehTex,
+        color: bokehPalette[ci % bokehPalette.length],
+        transparent: true,
+        opacity: 0.2,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(bx, by, bz);
+      sp.scale.set(sc, sc, 1);
+      this.bokehGroup.add(sp);
+      this.bokehOrbs.push({
+        sp,
+        mat,
+        baseX: bx,
+        baseY: by,
+        baseZ: bz,
+        baseScale: sc,
+        baseOpacity: 0.2,
+        phase: i * 1.17,
+        isForeground: false,
+      });
+    }
+    // 4 soft large foreground out-of-focus bokeh orbs framing bottom corners
+    const fgBokehSpecs = [
+      [-8.2, 0.9, 8.8, 2.6, 1], [-5.8, 0.65, 9.5, 1.9, 0],
+      [7.8, 0.85, 8.6, 2.8, 1], [5.4, 0.6, 9.4, 1.8, 2],
+    ];
+    for (let i = 0; i < fgBokehSpecs.length; i++) {
+      const [bx, by, bz, sc, ci] = fgBokehSpecs[i];
+      const mat = new THREE.SpriteMaterial({
+        map: this.bokehTex,
+        color: bokehPalette[ci % bokehPalette.length],
+        transparent: true,
+        opacity: 0.15,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.position.set(bx, by, bz);
+      sp.scale.set(sc, sc, 1);
+      this.bokehGroup.add(sp);
+      this.bokehOrbs.push({
+        sp,
+        mat,
+        baseX: bx,
+        baseY: by,
+        baseZ: bz,
+        baseScale: sc,
+        baseOpacity: 0.15,
+        phase: 20 + i * 1.9,
+        isForeground: true,
+      });
+    }
+
+    // 3. Diagonal Volumetric Light Shafts (Golden God Rays by Day, Ethereal Misty Blue Moonlight by Night!)
+    const shaftCv = document.createElement('canvas');
+    shaftCv.width = 256;
+    shaftCv.height = 512;
+    const shctx = shaftCv.getContext('2d');
+    const shGradX = shctx.createLinearGradient(0, 0, 256, 0);
+    shGradX.addColorStop(0.0, 'rgba(255,255,255,0)');
+    shGradX.addColorStop(0.28, 'rgba(255,255,255,0.45)');
+    shGradX.addColorStop(0.5, 'rgba(255,255,255,0.95)');
+    shGradX.addColorStop(0.72, 'rgba(255,255,255,0.45)');
+    shGradX.addColorStop(1.0, 'rgba(255,255,255,0)');
+    shctx.fillStyle = shGradX;
+    shctx.fillRect(0, 0, 256, 512);
+    shctx.globalCompositeOperation = 'destination-in';
+    const shGradY = shctx.createLinearGradient(0, 0, 0, 512);
+    shGradY.addColorStop(0.0, 'rgba(255,255,255,0)');
+    shGradY.addColorStop(0.22, 'rgba(255,255,255,0.85)');
+    shGradY.addColorStop(0.72, 'rgba(255,255,255,0.42)');
+    shGradY.addColorStop(1.0, 'rgba(255,255,255,0)');
+    shctx.fillStyle = shGradY;
+    shctx.fillRect(0, 0, 256, 512);
+    const shaftTex = new THREE.CanvasTexture(shaftCv);
+    this.lightShafts = [];
+    this.shaftGroup = new THREE.Group();
+    this.scene.add(this.shaftGroup);
+    const shaftConfigs = [
+      { x: -5.2, y: 4.8, z: -4.2, w: 5.4, h: 15.5, rotZ: -0.42, phase: 0.2 },
+      { x: -0.6, y: 5.2, z: -2.4, w: 6.8, h: 16.5, rotZ: -0.38, phase: 1.7 },
+      { x: 4.4, y: 4.6, z: -3.6, w: 5.0, h: 14.8, rotZ: -0.40, phase: 3.1 },
+      { x: -9.5, y: 4.5, z: -1.8, w: 4.6, h: 14.2, rotZ: -0.44, phase: 4.6 },
+    ];
+    for (const sc of shaftConfigs) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: shaftTex,
+        color: '#FFE9B3',
+        transparent: true,
+        opacity: 0.14,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(sc.w, sc.h), mat);
+      m.position.set(sc.x, sc.y, sc.z);
+      m.rotation.set(-0.18, 0.08, sc.rotZ);
+      this.shaftGroup.add(m);
+      this.lightShafts.push({ m, mat, baseOpacity: 0.14, phase: sc.phase });
+    }
+
+    // 4. Floating Glowing Dust Motes (Day) / Shimmering Golden Fireflies (Dusk & Night)
+    const dustCount = 96;
     const dustPos = new Float32Array(dustCount * 3);
     for (let i = 0; i < dustCount; i++) {
-      dustPos[i * 3] = (Math.random() - 0.5) * 40;
-      dustPos[i * 3 + 1] = 0.6 + Math.random() * 6.5;
-      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 30;
+      dustPos[i * 3] = (Math.random() - 0.5) * 38;
+      dustPos[i * 3 + 1] = 0.45 + Math.random() * 5.8;
+      dustPos[i * 3 + 2] = (Math.random() - 0.5) * 28;
     }
     const dustGeo = new THREE.BufferGeometry();
     dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
     this.dustPoints = new THREE.Points(
       dustGeo,
-      new THREE.PointsMaterial({ color: '#FFF4CE', size: 0.12, transparent: true, opacity: 0.58 })
+      new THREE.PointsMaterial({
+        map: this.warmHaloTex,
+        color: '#FFF4CE',
+        size: 0.26,
+        transparent: true,
+        opacity: 0.58,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
     );
     this.scene.add(this.dustPoints);
   }
@@ -1258,6 +1509,25 @@ export class HD2DRenderer {
     this.heroFlashMesh.position.z = 0.03;
     this.heroFlashMesh.visible = false;
     this.heroGroup.add(this.heroFlashMesh);
+
+    // Octopath Traveler II Personal Warm Hero Lantern Light + Subtle Waist Halo (keeps hero face crisp!)
+    this.heroLight = new THREE.PointLight('#FFB65C', 0.55, 9.5, 1.65);
+    this.heroLight.position.set(0.32, 0.92, 0.48);
+    this.heroGroup.add(this.heroLight);
+
+    this.heroLanternHalo = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: this.warmHaloTex,
+        color: '#FFC670',
+        transparent: true,
+        opacity: 0.12,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    this.heroLanternHalo.position.set(0.52, 0.48, -0.06);
+    this.heroLanternHalo.scale.set(0.88, 0.88, 1);
+    this.heroGroup.add(this.heroLanternHalo);
 
     // Golden shield ring on ground around hero
     this.heroShieldRing = new THREE.Mesh(
@@ -1499,6 +1769,14 @@ export class HD2DRenderer {
       );
       this.sunLight.target.position.set(camTargetX, 0, camTargetZ);
 
+      // Gentle X-only parallax for horizon bokeh orbs (keeping Z anchored cleanly behind north eaves!)
+      if (this.bokehGroup) {
+        this.bokehGroup.position.set(camTargetX * 0.45, 0, 0);
+      }
+      if (this.shaftGroup) {
+        this.shaftGroup.position.set(camTargetX * 0.65, 0, camTargetZ * 0.65);
+      }
+
       this.syncHero(engine, t);
       this.syncWeapons(engine, t);
       this.syncOrbitals(engine);
@@ -1506,7 +1784,21 @@ export class HD2DRenderer {
       this.syncPickupsAndProjectiles(engine, t);
     }
 
-    // Gentle floating sunlit dust + fluttering autumn crimson maple leaves!
+    // Animate Octopath bokeh orbs (gentle breathing & lens twinkle), volumetric light shafts, hero lantern & fireflies!
+    for (const bk of this.bokehOrbs || []) {
+      const pulse = 0.84 + 0.16 * Math.sin(t * 1.45 + bk.phase);
+      bk.mat.opacity = bk.baseOpacity * pulse;
+      bk.sp.position.y = bk.baseY + Math.sin(t * 0.7 + bk.phase) * 0.10;
+    }
+    for (const sh of this.lightShafts || []) {
+      sh.mat.opacity = sh.baseOpacity * (0.82 + 0.18 * Math.sin(t * 0.85 + sh.phase));
+    }
+    if (this.heroLanternHalo && this.heroLight) {
+      const flick = 0.92 + 0.08 * Math.sin(t * 7.5) + 0.04 * Math.cos(t * 13.2);
+      this.heroLanternHalo.scale.setScalar(0.88 * flick);
+    }
+
+    // Gentle floating sunlit dust / night fireflies + fluttering autumn crimson maple leaves!
     this.dustPoints.rotation.y = t * 0.022;
     this.dustPoints.position.y = Math.sin(t * 0.6) * 0.22;
     for (const lf of this.mapleLeaves || []) {
