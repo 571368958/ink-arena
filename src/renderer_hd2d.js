@@ -265,7 +265,7 @@ export class HD2DRenderer {
         sh.baseOpacity = 0.07;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = 0.18;
+        bk.baseOpacity = 0.08;
       }
     } else if (mode === 'dusk') {
       this.scene.background.set('#C97B5E');
@@ -292,7 +292,7 @@ export class HD2DRenderer {
         sh.baseOpacity = 0.09;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = 0.34;
+        bk.baseOpacity = 0.14;
       }
     } else {
       // Signature Octopath Traveler II Moonlit Night: deep twilight indigo + crisp hero lantern + distinct upper bokeh orbs!
@@ -321,7 +321,7 @@ export class HD2DRenderer {
         sh.baseOpacity = 0.11;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = 0.56;
+        bk.baseOpacity = 0.22;
       }
     }
   }
@@ -964,17 +964,17 @@ export class HD2DRenderer {
     }
 
     // --- OCTOPATH TRAVELER II OPTICAL ATMOSPHERE: BOKEH APERTURE ORBS, VOLUMETRIC LIGHT SHAFTS & FIREFLIES ---
-    // 1. Photographic f/1.4 Circular Aperture Bokeh Disc Texture (soft luminous disc + crisp optical rim)
+    // 1. Silky-Soft Feathered Bokeh & Lantern Glow Textures (zero hard outer ring!)
     const bokehCv = document.createElement('canvas');
     bokehCv.width = 128;
     bokehCv.height = 128;
     const bkctx = bokehCv.getContext('2d');
-    const bkGrad = bkctx.createRadialGradient(64, 64, 4, 64, 64, 60);
-    bkGrad.addColorStop(0.0, 'rgba(255, 248, 224, 0.72)');
-    bkGrad.addColorStop(0.68, 'rgba(255, 228, 168, 0.64)');
-    bkGrad.addColorStop(0.84, 'rgba(255, 236, 188, 0.86)'); // Authentic lens bokeh outer ring!
-    bkGrad.addColorStop(0.93, 'rgba(255, 206, 130, 0.28)');
-    bkGrad.addColorStop(1.0, 'rgba(255, 190, 100, 0.0)');
+    const bkGrad = bkctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+    bkGrad.addColorStop(0.0, 'rgba(255, 246, 218, 0.52)');
+    bkGrad.addColorStop(0.32, 'rgba(255, 224, 162, 0.30)');
+    bkGrad.addColorStop(0.64, 'rgba(255, 204, 130, 0.10)');
+    bkGrad.addColorStop(0.86, 'rgba(255, 190, 108, 0.02)');
+    bkGrad.addColorStop(1.0, 'rgba(255, 180, 96, 0.0)');
     bkctx.fillStyle = bkGrad;
     bkctx.fillRect(0, 0, 128, 128);
     this.bokehTex = new THREE.CanvasTexture(bokehCv);
@@ -986,10 +986,11 @@ export class HD2DRenderer {
     haloCv.height = 128;
     const hctx = haloCv.getContext('2d');
     const hGrad = hctx.createRadialGradient(64, 64, 2, 64, 64, 62);
-    hGrad.addColorStop(0.0, 'rgba(255, 246, 206, 1.0)');
-    hGrad.addColorStop(0.28, 'rgba(255, 198, 104, 0.56)');
-    hGrad.addColorStop(0.62, 'rgba(255, 148, 56, 0.18)');
-    hGrad.addColorStop(1.0, 'rgba(255, 120, 40, 0.0)');
+    hGrad.addColorStop(0.0, 'rgba(255, 242, 198, 0.72)');
+    hGrad.addColorStop(0.24, 'rgba(255, 194, 102, 0.34)');
+    hGrad.addColorStop(0.56, 'rgba(255, 148, 56, 0.09)');
+    hGrad.addColorStop(0.82, 'rgba(255, 124, 42, 0.02)');
+    hGrad.addColorStop(1.0, 'rgba(255, 116, 36, 0.0)');
     hctx.fillStyle = hGrad;
     hctx.fillRect(0, 0, 128, 128);
     this.warmHaloTex = new THREE.CanvasTexture(haloCv);
