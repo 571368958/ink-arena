@@ -15,6 +15,7 @@ import {
   Q_ENEMY_SVGS,
   Q_WEAPON_SVGS,
   Q_PROJ_SVGS,
+  PIXEL_SPRITE_URLS,
   createCalligraphyEnsoCanvas,
 } from './q_sprites.js';
 
@@ -1369,72 +1370,102 @@ export class HD2DRenderer {
     this.scene.add(this.dustPoints);
   }
 
-  // ==================== 2D PAPER-CUTOUT MATERIALS (HEROES, MONSTERS, WEAPONS) ====================
+  // ==================== 2D PIXEL PAPER-CUTOUT MATERIALS (16-BIT OCTOPATH Q-CHIBI CAST) ====================
   buildCutoutMaterials() {
     this.cutoutMats = {};
     this.flashMats = {};
     this.weaponMats = {};
 
-    const makeSvgCutout = (key, rawSvg, w, h, needFlash, targetMap) => {
-      const baseCv = document.createElement('canvas');
-      baseCv.width = w;
-      baseCv.height = h;
-      const bctx = baseCv.getContext('2d');
-      const baseTex = new THREE.CanvasTexture(baseCv);
-      baseTex.colorSpace = THREE.SRGBColorSpace;
-      baseTex.minFilter = THREE.LinearFilter;
-      baseTex.magFilter = THREE.LinearFilter;
+    const makePixelCutout = (key, imgUrl, needFlash, targetMap, basicUnlit = false) => {
+      const dummyCv = document.createElement('canvas');
+      dummyCv.width = 2;
+      dummyCv.height = 2;
+      const dummyTex = new THREE.CanvasTexture(dummyCv);
+      dummyTex.colorSpace = THREE.SRGBColorSpace;
+      dummyTex.magFilter = THREE.NearestFilter;
+      dummyTex.minFilter = THREE.NearestFilter;
 
-      targetMap[key] = new THREE.MeshStandardMaterial({
-        map: baseTex,
-        alphaTest: 0.42,
-        side: THREE.DoubleSide,
-        roughness: 0.78,
-        metalness: 0.04,
-      });
+      const mat = basicUnlit
+        ? new THREE.MeshBasicMaterial({
+            map: dummyTex,
+            alphaTest: 0.38,
+            transparent: true,
+            side: THREE.DoubleSide,
+          })
+        : new THREE.MeshStandardMaterial({
+            map: dummyTex,
+            emissive: new THREE.Color('#FFFFFF'),
+            emissiveMap: dummyTex,
+            emissiveIntensity: 0.24,
+            alphaTest: 0.42,
+            side: THREE.DoubleSide,
+            roughness: 0.82,
+            metalness: 0.04,
+          });
+      targetMap[key] = mat;
 
-      let flashCv = null;
-      let flashTex = null;
+      let flashMat = null;
       if (needFlash) {
-        flashCv = document.createElement('canvas');
-        flashCv.width = w;
-        flashCv.height = h;
-        flashTex = new THREE.CanvasTexture(flashCv);
-        flashTex.colorSpace = THREE.SRGBColorSpace;
-        this.flashMats[key] = new THREE.MeshBasicMaterial({
-          map: flashTex,
+        flashMat = new THREE.MeshBasicMaterial({
+          map: dummyTex,
           transparent: true,
           opacity: 0.85,
           depthWrite: false,
           side: THREE.DoubleSide,
         });
+        this.flashMats[key] = flashMat;
       }
 
-      const sized = rawSvg.replace('<svg ', `<svg width="${w}" height="${h}" `);
       const img = new Image();
       img.onload = () => {
-        bctx.clearRect(0, 0, w, h);
+        const w = img.naturalWidth || 128;
+        const h = img.naturalHeight || 128;
+        const baseCv = document.createElement('canvas');
+        baseCv.width = w;
+        baseCv.height = h;
+        const bctx = baseCv.getContext('2d');
+        bctx.imageSmoothingEnabled = false;
         bctx.drawImage(img, 0, 0, w, h);
-        baseTex.needsUpdate = true;
 
-        if (needFlash && flashCv && flashTex) {
+        // Fresh CanvasTexture avoids WebGL2 texStorage2D immutable-size rejection when loaded after Frame 1!
+        const freshTex = new THREE.CanvasTexture(baseCv);
+        freshTex.colorSpace = THREE.SRGBColorSpace;
+        freshTex.magFilter = THREE.NearestFilter;
+        freshTex.minFilter = THREE.NearestFilter;
+        freshTex.needsUpdate = true;
+
+        mat.map = freshTex;
+        if (!basicUnlit) mat.emissiveMap = freshTex;
+        mat.needsUpdate = true;
+
+        if (needFlash && flashMat) {
+          const flashCv = document.createElement('canvas');
+          flashCv.width = w;
+          flashCv.height = h;
           const fctx = flashCv.getContext('2d');
-          fctx.clearRect(0, 0, w, h);
+          fctx.imageSmoothingEnabled = false;
           fctx.drawImage(img, 0, 0, w, h);
           fctx.globalCompositeOperation = 'source-in';
           fctx.fillStyle = key.startsWith('hero_') ? '#D65B45' : '#E6D4B4';
           fctx.fillRect(0, 0, w, h);
-          flashTex.needsUpdate = true;
+          const freshFlashTex = new THREE.CanvasTexture(flashCv);
+          freshFlashTex.colorSpace = THREE.SRGBColorSpace;
+          freshFlashTex.magFilter = THREE.NearestFilter;
+          freshFlashTex.minFilter = THREE.NearestFilter;
+          freshFlashTex.needsUpdate = true;
+          flashMat.map = freshFlashTex;
+          flashMat.needsUpdate = true;
         }
+        dummyTex.dispose();
       };
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sized);
+      img.src = imgUrl;
     };
 
-    for (const [id, svg] of Object.entries(Q_HERO_SVGS)) {
-      makeSvgCutout(`hero_${id}`, svg, 256, 256, true, this.cutoutMats);
+    for (const id of Object.keys(Q_HERO_SVGS)) {
+      makePixelCutout(`hero_${id}`, PIXEL_SPRITE_URLS[`hero_${id}`], true, this.cutoutMats);
     }
-    for (const [id, svg] of Object.entries(Q_ENEMY_SVGS)) {
-      makeSvgCutout(id, svg, 256, 256, true, this.cutoutMats);
+    for (const id of Object.keys(Q_ENEMY_SVGS)) {
+      makePixelCutout(id, PIXEL_SPRITE_URLS[id], true, this.cutoutMats);
     }
     // Reuse imp & brute materials cleanly for mini & elite
     this.cutoutMats.mini = this.cutoutMats.imp;
@@ -1442,11 +1473,15 @@ export class HD2DRenderer {
     this.cutoutMats.elite = this.cutoutMats.brute;
     this.flashMats.elite = this.flashMats.brute;
 
-    for (const [id, svg] of Object.entries(Q_WEAPON_SVGS)) {
-      makeSvgCutout(id, svg, 240, 168, false, this.weaponMats);
+    for (const id of Object.keys(Q_WEAPON_SVGS)) {
+      makePixelCutout(id, PIXEL_SPRITE_URLS[`wp_${id}`], false, this.weaponMats);
     }
 
     this.projCutoutMats = {};
+    // 16-bit pixel pickups (gold coin & jade healing gourd)
+    makePixelCutout('pickup_gold', PIXEL_SPRITE_URLS.pk_gold, false, this.projCutoutMats, true);
+    makePixelCutout('pickup_heal', PIXEL_SPRITE_URLS.pk_heal, false, this.projCutoutMats, true);
+
     const projSpec = [
       ['slug', Q_PROJ_SVGS.slug, 180, 88],
       ['needle', Q_PROJ_SVGS.needle, 180, 78],
@@ -1457,8 +1492,6 @@ export class HD2DRenderer {
       ['droplet_ink', Q_PROJ_SVGS.droplet_ink, 96, 68],
       ['droplet_purple', Q_PROJ_SVGS.droplet_purple, 96, 68],
       ['enemy_bullet', Q_PROJ_SVGS.enemy_bullet, 140, 82],
-      ['pickup_gold', Q_PROJ_SVGS.pickup_gold, 96, 96],
-      ['pickup_heal', Q_PROJ_SVGS.pickup_heal, 96, 108],
       ['orbital_bead', Q_PROJ_SVGS.orbital_bead, 96, 96],
     ];
     for (const [key, svg, w, h] of projSpec) {
@@ -1560,11 +1593,11 @@ export class HD2DRenderer {
     // Title Screen decorative showcase allies (visible only while state === 'title')
     this.titleShowcase = new THREE.Group();
     const s1 = new THREE.Mesh(this.unitPlaneGeo, this.cutoutMats.hero_wanderer);
-    s1.scale.set(1.75, 1.75, 1); s1.position.set(0, 0.86, 0.4); s1.rotation.x = -0.22; s1.castShadow = true;
+    s1.scale.set(1.96, 1.96, 1); s1.position.set(0, 0.96, 0.4); s1.rotation.x = -0.22; s1.castShadow = true;
     const s2 = new THREE.Mesh(this.unitPlaneGeo, this.cutoutMats.hero_mystic);
-    s2.scale.set(1.68, 1.68, 1); s2.position.set(-2.5, 0.96, -0.6); s2.rotation.x = -0.22; s2.castShadow = true;
+    s2.scale.set(1.92, 1.92, 1); s2.position.set(-2.5, 1.04, -0.6); s2.rotation.x = -0.22; s2.castShadow = true;
     const s3 = new THREE.Mesh(this.unitPlaneGeo, this.cutoutMats.hero_zealot);
-    s3.scale.set(1.68, 1.68, 1); s3.position.set(2.5, 0.86, -0.6); s3.rotation.x = -0.22; s3.castShadow = true;
+    s3.scale.set(1.90, 1.90, 1); s3.position.set(2.5, 0.94, -0.6); s3.rotation.x = -0.22; s3.castShadow = true;
     this.titleShowcase.add(s1, s2, s3);
     this.scene.add(this.titleShowcase);
 
@@ -1856,12 +1889,12 @@ export class HD2DRenderer {
       : (moving ? Math.abs(Math.sin(p.walkPhase)) * 0.18 : Math.sin(t * 3.5) * 0.035);
     const tilt = moving ? Math.sin(p.walkPhase) * (isFloat ? 0.05 : 0.085) : 0;
     const faceDir = Math.cos(p.facing) < -0.1 ? -1 : 1;
-    const sqX = faceDir * p.squash * 1.72;
-    const sqY = Math.max(0.62, 2 - p.squash) * 1.72;
+    const sqX = faceDir * p.squash * 1.94;
+    const sqY = Math.max(0.62, 2 - p.squash) * 1.94;
 
     const invulnPulse = p.invuln > 0 && Math.floor(t * 20) % 2 === 0 && p.dashTime <= 0;
     this.heroMesh.visible = true;
-    this.heroMesh.position.y = 0.85 + hop;
+    this.heroMesh.position.y = 0.94 + hop;
     this.heroMesh.rotation.z = tilt;
     this.heroMesh.scale.set(sqX, sqY, 1);
 
@@ -1909,12 +1942,12 @@ export class HD2DRenderer {
 
   syncWeapons(engine, t) {
     const sizeTable = {
-      katana: [1.35, 0.95],
-      flintlock: [1.26, 0.88],
-      talisman: [1.18, 0.84],
-      chakram: [1.1, 0.78],
-      spear: [1.55, 1.08],
-      staff: [1.42, 1.0],
+      katana: [1.18, 1.18],
+      flintlock: [1.14, 1.14],
+      talisman: [1.10, 1.10],
+      chakram: [1.02, 1.02],
+      spear: [1.34, 1.34],
+      staff: [1.26, 1.26],
     };
     const wList = engine.weapons || [];
     for (let i = 0; i < this.weaponPool.length; i++) {
@@ -1930,9 +1963,9 @@ export class HD2DRenderer {
         const wx = this.toWorldX(w.wx + kickX);
         const wz = this.toWorldZ(w.wy + kickY);
         const bob = Math.sin(t * 4.2 + i * 1.4) * 0.08;
-        m.position.set(wx, 0.86 + bob, wz);
+        m.position.set(wx, 0.9 + bob, wz);
 
-        const [sw, sh] = sizeTable[w.id] || [1.3, 0.92];
+        const [sw, sh] = sizeTable[w.id] || [1.18, 1.18];
         if (w.id === 'chakram') {
           m.rotation.z = -t * 7.5;
           m.scale.set(sw, sh, 1);
@@ -1940,9 +1973,9 @@ export class HD2DRenderer {
           m.rotation.z = Math.sin(t * 5 + w.uid) * 0.14;
           m.scale.set(sw, sh, 1);
         } else {
-          // Aim angle mapped into screen-plane rotation (-w.angle because +Y game is +Z world / -Y screen)
-          m.rotation.z = -w.angle;
+          // 16-bit pixel weapons are drawn natively at +45 deg (top-right); offset by -/+45 deg to align with aim!
           const flipY = Math.cos(w.angle) < 0 ? -1 : 1;
+          m.rotation.z = -w.angle + (flipY < 0 ? Math.PI * 0.25 : -Math.PI * 0.25);
           m.scale.set(sw, sh * flipY, 1);
         }
       } else {
@@ -1970,14 +2003,14 @@ export class HD2DRenderer {
 
   syncEnemiesAndCorpses(engine, t) {
     const sizeTable = {
-      mini: 0.95,
-      imp: 1.32,
-      spitter: 1.42,
-      dasher: 1.52,
-      mitosis: 1.54,
-      brute: 1.95,
-      elite: 2.38,
-      boss: 3.05,
+      mini: 1.06,
+      imp: 1.42,
+      spitter: 1.58,
+      dasher: 1.74,
+      mitosis: 1.58,
+      brute: 2.28,
+      elite: 2.62,
+      boss: 3.45,
     };
 
     const eList = engine.enemies || [];

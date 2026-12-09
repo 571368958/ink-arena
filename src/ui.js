@@ -14,7 +14,7 @@ import {
   getWeaponTierCost,
 } from './data.js';
 import { sound } from './audio.js';
-import { Q_HERO_SVGS } from './q_sprites.js';
+import { Q_HERO_SVGS, PIXEL_SPRITE_URLS } from './q_sprites.js';
 
 export class UIController {
   constructor(engine) {
@@ -327,10 +327,13 @@ export class UIController {
     for (const c of CHARACTERS) {
       const card = document.createElement('div');
       card.className = `char-card ${this.engine.selectedCharId === c.id ? 'selected' : ''}`;
-      const avatarSvg = Q_HERO_SVGS[c.id] || c.emblem;
+      const pixelUrl = PIXEL_SPRITE_URLS[`hero_${c.id}`];
+      const avatarHtml = pixelUrl
+        ? `<img src="${pixelUrl}" alt="${c.name}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;" />`
+        : (Q_HERO_SVGS[c.id] || c.emblem);
       card.innerHTML = `
         <div class="char-top">
-          <div class="char-avatar">${avatarSvg}</div>
+          <div class="char-avatar">${avatarHtml}</div>
           <div>
             <div class="char-name">${c.name}</div>
             <div class="char-role">${c.role}</div>

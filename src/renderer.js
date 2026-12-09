@@ -504,25 +504,27 @@ export class InkRenderer {
       const wsp = this.sprites[`wp_${w.id}`];
       if (wsp) {
         ctx.save();
+        ctx.imageSmoothingEnabled = false;
         if (w.id === 'chakram') {
           ctx.rotate(engine.elapsed * 7.5);
         } else if (w.id === 'talisman') {
           ctx.rotate(-w.angle + Math.sin(engine.elapsed * 5 + w.uid) * 0.14);
-        } else if (Math.cos(w.angle) < 0) {
-          // Keep curved Dao blades, crossbows, spears & monk staffs upright when aiming left
-          ctx.scale(1, -1);
+        } else {
+          if (Math.cos(w.angle) < 0) ctx.scale(1, -1);
+          // 16-bit pixel weapons are drawn natively at -45 deg (top-right); rotate +45 deg to align with aim!
+          ctx.rotate(Math.PI * 0.25);
         }
 
         const sizeTable = {
-          katana: [60, 42],
-          flintlock: [56, 40],
-          talisman: [54, 38],
-          chakram: [50, 36],
-          spear: [68, 48],
-          staff: [64, 44],
+          katana: [52, 52],
+          flintlock: [50, 50],
+          talisman: [48, 48],
+          chakram: [44, 44],
+          spear: [58, 58],
+          staff: [56, 56],
         };
-        const [dw, dh] = sizeTable[w.id] || [58, 40];
-        ctx.drawImage(wsp, -dw * 0.48, -dh * 0.5, dw, dh);
+        const [dw, dh] = sizeTable[w.id] || [52, 52];
+        ctx.drawImage(wsp, -dw * 0.5, -dh * 0.5, dw, dh);
         ctx.restore();
       } else {
         // Fallback minimal silhouette while SVG rasterizes on first frame

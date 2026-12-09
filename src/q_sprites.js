@@ -519,80 +519,71 @@ export function createCalligraphyEnsoCanvas(size = 520, R = 186) {
   return cv;
 }
 
+export const PIXEL_SPRITE_URLS = {
+  hero_wanderer: new URL('../assets/pixel/hero_wanderer.webp', import.meta.url).href,
+  hero_mystic: new URL('../assets/pixel/hero_mystic.webp', import.meta.url).href,
+  hero_zealot: new URL('../assets/pixel/hero_zealot.webp', import.meta.url).href,
+  imp: new URL('../assets/pixel/imp.webp', import.meta.url).href,
+  mini: new URL('../assets/pixel/imp.webp', import.meta.url).href,
+  dasher: new URL('../assets/pixel/dasher.webp', import.meta.url).href,
+  spitter: new URL('../assets/pixel/spitter.webp', import.meta.url).href,
+  mitosis: new URL('../assets/pixel/mitosis.webp', import.meta.url).href,
+  brute: new URL('../assets/pixel/brute.webp', import.meta.url).href,
+  elite: new URL('../assets/pixel/brute.webp', import.meta.url).href,
+  boss: new URL('../assets/pixel/boss.webp', import.meta.url).href,
+  wp_katana: new URL('../assets/pixel/wp_katana.webp', import.meta.url).href,
+  wp_flintlock: new URL('../assets/pixel/wp_flintlock.webp', import.meta.url).href,
+  wp_talisman: new URL('../assets/pixel/wp_talisman.webp', import.meta.url).href,
+  wp_chakram: new URL('../assets/pixel/wp_chakram.webp', import.meta.url).href,
+  wp_spear: new URL('../assets/pixel/wp_spear.webp', import.meta.url).href,
+  wp_staff: new URL('../assets/pixel/wp_staff.webp', import.meta.url).href,
+  pk_gold: new URL('../assets/pixel/pk_gold.webp', import.meta.url).href,
+  pk_heal: new URL('../assets/pixel/pk_heal.webp', import.meta.url).href,
+};
+
 /**
- * Rasterizes every Q-version SVG (heroes, enemies & 6 Wuxia weapons) into crisp
- * offscreen canvases with tinted hero and enemy hit-flash variants.
+ * Loads crisp 16-bit Q-chibi pixel WebP sprites (heroes, enemies, weapons & pickups)
+ * plus SVG projectile sprites, and pre-bakes tinted hero/enemy hit-flash canvases.
  */
 export function loadQSpritePack(onEntryLoaded) {
   const sprites = {};
   const flashSprites = {};
-  const RASTER_SIZE = 240;
 
-  const manifest = [
-    ['hero_wanderer', Q_HERO_SVGS.wanderer, RASTER_SIZE, RASTER_SIZE, true],
-    ['hero_mystic', Q_HERO_SVGS.mystic, RASTER_SIZE, RASTER_SIZE, true],
-    ['hero_zealot', Q_HERO_SVGS.zealot, RASTER_SIZE, RASTER_SIZE, true],
-    ['imp', Q_ENEMY_SVGS.imp, RASTER_SIZE, RASTER_SIZE, true],
-    ['mini', Q_ENEMY_SVGS.imp, RASTER_SIZE, RASTER_SIZE, true],
-    ['dasher', Q_ENEMY_SVGS.dasher, RASTER_SIZE, RASTER_SIZE, true],
-    ['spitter', Q_ENEMY_SVGS.spitter, RASTER_SIZE, RASTER_SIZE, true],
-    ['mitosis', Q_ENEMY_SVGS.mitosis, RASTER_SIZE, RASTER_SIZE, true],
-    ['brute', Q_ENEMY_SVGS.brute, RASTER_SIZE, RASTER_SIZE, true],
-    ['elite', Q_ENEMY_SVGS.brute, RASTER_SIZE, RASTER_SIZE, true],
-    ['boss', Q_ENEMY_SVGS.boss, RASTER_SIZE, RASTER_SIZE, true],
-    ['wp_katana', Q_WEAPON_SVGS.katana, 240, 168, false],
-    ['wp_flintlock', Q_WEAPON_SVGS.flintlock, 240, 168, false],
-    ['wp_talisman', Q_WEAPON_SVGS.talisman, 240, 168, false],
-    ['wp_chakram', Q_WEAPON_SVGS.chakram, 240, 168, false],
-    ['wp_spear', Q_WEAPON_SVGS.spear, 240, 168, false],
-    ['wp_staff', Q_WEAPON_SVGS.staff, 240, 168, false],
-    ['pr_slug', Q_PROJ_SVGS.slug, 180, 88, false],
-    ['pr_needle', Q_PROJ_SVGS.needle, 180, 78, false],
-    ['pr_talisman', Q_PROJ_SVGS.talisman, 164, 88, false],
-    ['pr_chakram', Q_PROJ_SVGS.chakram, 128, 128, false],
-    ['pr_orb', Q_PROJ_SVGS.orb, 160, 98, false],
-    ['pr_crescent', Q_PROJ_SVGS.crescent, 116, 116, false],
-    ['pr_droplet_ink', Q_PROJ_SVGS.droplet_ink, 96, 68, false],
-    ['pr_droplet_purple', Q_PROJ_SVGS.droplet_purple, 96, 68, false],
-    ['pr_enemy_bullet', Q_PROJ_SVGS.enemy_bullet, 140, 82, false],
-    ['pk_gold', Q_PROJ_SVGS.pickup_gold, 96, 96, false],
-    ['pk_heal', Q_PROJ_SVGS.pickup_heal, 96, 108, false],
-    ['orb_bead', Q_PROJ_SVGS.orbital_bead, 96, 96, false],
-  ];
-
-  // Deduplicate identical SVG sources (e.g. imp/mini, brute/elite)
-  const bySvg = new Map();
-  for (const [key, rawSvg, w, h, needFlash] of manifest) {
-    if (bySvg.has(rawSvg)) {
-      bySvg.get(rawSvg).keys.push(key);
+  const pixelNeedFlash = new Set([
+    'hero_wanderer', 'hero_mystic', 'hero_zealot',
+    'imp', 'mini', 'dasher', 'spitter', 'mitosis', 'brute', 'elite', 'boss',
+  ]);
+  const byPixelUrl = new Map();
+  for (const [key, url] of Object.entries(PIXEL_SPRITE_URLS)) {
+    if (byPixelUrl.has(url)) {
+      byPixelUrl.get(url).keys.push(key);
     } else {
-      bySvg.set(rawSvg, { keys: [key], w, h, needFlash });
+      byPixelUrl.set(url, { keys: [key], needFlash: pixelNeedFlash.has(key) });
     }
   }
-
-  for (const [rawSvg, info] of bySvg.entries()) {
-    const sizedSvg = rawSvg.replace(
-      '<svg ',
-      `<svg width="${info.w}" height="${info.h}" `
-    );
+  for (const [url, info] of byPixelUrl.entries()) {
     const img = new Image();
     img.onload = () => {
+      const w = img.naturalWidth || 128;
+      const h = img.naturalHeight || 128;
       const baseCanvas = document.createElement('canvas');
-      baseCanvas.width = info.w;
-      baseCanvas.height = info.h;
+      baseCanvas.width = w;
+      baseCanvas.height = h;
       const bctx = baseCanvas.getContext('2d');
-      bctx.drawImage(img, 0, 0, info.w, info.h);
+      bctx.imageSmoothingEnabled = false;
+      bctx.drawImage(img, 0, 0, w, h);
 
       let flashCanvas = null;
       if (info.needFlash) {
         flashCanvas = document.createElement('canvas');
-        flashCanvas.width = info.w;
-        flashCanvas.height = info.h;
+        flashCanvas.width = w;
+        flashCanvas.height = h;
         const fctx = flashCanvas.getContext('2d');
-        fctx.drawImage(img, 0, 0, info.w, info.h);
+        fctx.imageSmoothingEnabled = false;
+        fctx.drawImage(img, 0, 0, w, h);
         fctx.globalCompositeOperation = 'source-in';
         fctx.fillStyle = info.keys[0].startsWith('hero_') ? '#D65B45' : '#E6D4B4';
-        fctx.fillRect(0, 0, info.w, info.h);
+        fctx.fillRect(0, 0, w, h);
       }
 
       for (const k of info.keys) {
@@ -600,6 +591,33 @@ export function loadQSpritePack(onEntryLoaded) {
         if (flashCanvas) flashSprites[k] = flashCanvas;
         if (onEntryLoaded) onEntryLoaded(k, baseCanvas, flashCanvas);
       }
+    };
+    img.src = url;
+  }
+
+  const svgManifest = [
+    ['pr_slug', Q_PROJ_SVGS.slug, 180, 88],
+    ['pr_needle', Q_PROJ_SVGS.needle, 180, 78],
+    ['pr_talisman', Q_PROJ_SVGS.talisman, 164, 88],
+    ['pr_chakram', Q_PROJ_SVGS.chakram, 128, 128],
+    ['pr_orb', Q_PROJ_SVGS.orb, 160, 98],
+    ['pr_crescent', Q_PROJ_SVGS.crescent, 116, 116],
+    ['pr_droplet_ink', Q_PROJ_SVGS.droplet_ink, 96, 68],
+    ['pr_droplet_purple', Q_PROJ_SVGS.droplet_purple, 96, 68],
+    ['pr_enemy_bullet', Q_PROJ_SVGS.enemy_bullet, 140, 82],
+    ['orb_bead', Q_PROJ_SVGS.orbital_bead, 96, 96],
+  ];
+  for (const [key, rawSvg, w, h] of svgManifest) {
+    const sizedSvg = rawSvg.replace('<svg ', `<svg width="${w}" height="${h}" `);
+    const img = new Image();
+    img.onload = () => {
+      const baseCanvas = document.createElement('canvas');
+      baseCanvas.width = w;
+      baseCanvas.height = h;
+      const bctx = baseCanvas.getContext('2d');
+      bctx.drawImage(img, 0, 0, w, h);
+      sprites[key] = baseCanvas;
+      if (onEntryLoaded) onEntryLoaded(key, baseCanvas, null);
     };
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sizedSvg);
   }
