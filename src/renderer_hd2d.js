@@ -28,10 +28,10 @@ const TiltShiftShader = {
   uniforms: {
     tDiffuse: { value: null },
     uDir: { value: new THREE.Vector2(1 / 1280, 0) },
-    uFocusY: { value: 0.48 },
-    uSharpBand: { value: 0.135 },
-    uStrength: { value: 5.4 },
-    uBokehBoost: { value: 0.95 },
+    uFocusY: { value: 0.49 },
+    uSharpBand: { value: 0.20 },
+    uStrength: { value: 3.4 },
+    uBokehBoost: { value: 0.72 },
     uVignette: { value: 0.0 },
   },
   vertexShader: `
