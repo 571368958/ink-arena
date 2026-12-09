@@ -1281,17 +1281,201 @@ export class HD2DRenderer {
     makePixelCutout('pickup_gold', PIXEL_SPRITE_URLS.pk_gold, false, this.projCutoutMats, true);
     makePixelCutout('pickup_heal', PIXEL_SPRITE_URLS.pk_heal, false, this.projCutoutMats, true);
 
+    // Crisp 16-bit Pixel-Art Wuxia Projectiles (matches Octopath pixel sprites + PBR cobblestones seamlessly!)
+    const makePixelGridMat = (grid, pal, extraOpts = {}) => {
+      const rows = grid.length;
+      const cols = grid[0].length;
+      const cv = document.createElement('canvas');
+      cv.width = cols + 2;
+      cv.height = rows + 2;
+      const c = cv.getContext('2d');
+      c.imageSmoothingEnabled = false;
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const ch = grid[y][x];
+          if (ch !== '.' && pal[ch]) {
+            c.fillStyle = pal[ch];
+            c.fillRect(x + 1, y + 1, 1, 1);
+          }
+        }
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.needsUpdate = true;
+      return new THREE.MeshBasicMaterial({
+        map: tex,
+        alphaTest: 0.35,
+        transparent: true,
+        side: THREE.DoubleSide,
+        ...extraOpts,
+      });
+    };
+
+    // 1. Enemy Cinnabar Ghost-Flame Orb (赤鬼火 / 妖炎弹 — 16-bit flickering spirit fireball!)
+    this.projCutoutMats.enemy_bullet = makePixelGridMat([
+      '.............OOOO.....',
+      '..........OOORRRROO...',
+      '.......OORRRROOORROO..',
+      '....OORRRROOYYYYOORRO.',
+      '..OORRRROOYYWWWWYYRRO.',
+      '.ORRRROOYYWWWWWYYYRRO.',
+      'ORRRROOYYWWWWWWYYYRRO.',
+      'ORRRROOYYWWWWWWYYYRRO.',
+      '.ORRRROOYYWWWWWYYYRRO.',
+      '..OORRRROOYYWWWWYYRRO.',
+      '....OORRRROOYYYYOORRO.',
+      '.......OORRRROOORROO..',
+      '..........OOORRRROO...',
+      '.............OOOO.....',
+    ], {
+      O: '#2B080A', // deep charred crimson outline
+      R: '#D82E1F', // vivid vermilion demon flame
+      Y: '#FF9D2E', // incandescent amber ring
+      W: '#FFF5CC', // blazing white-gold core
+    });
+
+    // 2. Player Crossbow Bolt (赤炎弩箭 — steel broadhead + oak shaft + crimson fletching)
+    this.projCutoutMats.slug = makePixelGridMat([
+      '..OO..............OO....',
+      '.ORRO............OSSO...',
+      '..ORROOOOOOOOOOOOSWSSO..',
+      '.ORRRRRBBBBBBBBBBSSWWSSO',
+      '..ORROOOOOOOOOOOOSWSSO..',
+      '.ORRO............OSSO...',
+      '..OO..............OO....',
+    ], {
+      O: '#1A1310',
+      R: '#D93824',
+      B: '#8C5B36',
+      S: '#9EAAB8',
+      W: '#F0F5FA',
+    });
+
+    // 3. Throwing Steel Needle (透骨金针)
+    this.projCutoutMats.needle = makePixelGridMat([
+      '................OO......',
+      '..GGGGGOOOOOOOOSSWWO....',
+      '.GGYYYGGGGGGGGSSWWWWWO..',
+      '..GGGGGOOOOOOOOSSWWO....',
+      '................OO......',
+    ], {
+      O: '#1C1A1E',
+      G: '#D69F34',
+      Y: '#FFE794',
+      S: '#A8B6C8',
+      W: '#F6FAFF',
+    });
+
+    // 4. Daoist Paper Talisman (镇妖朱砂符)
+    this.projCutoutMats.talisman = makePixelGridMat([
+      '....OOOOOOOOOOOOOOOOO...',
+      '..OOPPPPPPPPPPPPPPPPPO..',
+      '.OPPPRRPPPRPPPRRRPPPPO..',
+      'OYPPPRPPPRRRPPRPRPPPPO..',
+      '.OPPPRRPPPRPPPRRRPPPPO..',
+      '..OOPPPPPPPPPPPPPPPPPO..',
+      '....OOOOOOOOOOOOOOOOO...',
+    ], {
+      O: '#261C14',
+      P: '#F4E4BC',
+      R: '#D42B1E',
+      Y: '#FFBE42',
+    });
+
+    // 5. Blazing Spirit Orb (赤莲真火球)
+    this.projCutoutMats.orb = makePixelGridMat([
+      '..........OOOOO.........',
+      '.......OORRRRRROO.......',
+      '....OORRRYYYYYYRROO.....',
+      '..OORRYYWWWWWWWWYRRO....',
+      '.ORRYYWWWWWWWWWWWYRRO...',
+      'ORRYYWWWWWWWWWWWWYYRRO..',
+      '.ORRYYWWWWWWWWWWWYRRO...',
+      '..OORRYYWWWWWWWWYRRO....',
+      '....OORRRYYYYYYRROO.....',
+      '.......OORRRRRROO.......',
+      '..........OOOOO.........',
+    ], {
+      O: '#36100C',
+      R: '#E04224',
+      Y: '#FFB43B',
+      W: '#FFF7D6',
+    });
+
+    // 6. Split Ink & Mystic Violet Homing Droplets
+    this.projCutoutMats.droplet_ink = makePixelGridMat([
+      '.......OOOO....',
+      '....OOOBBBBOO..',
+      '..OOBBBBGGGBBO.',
+      '.OBBBBBGGGGGBBO',
+      '..OOBBBBGGGBBO.',
+      '....OOOBBBBOO..',
+      '.......OOOO....',
+    ], {
+      O: '#100E0D',
+      B: '#2A2524',
+      G: '#8A8078',
+    });
+    this.projCutoutMats.droplet_purple = makePixelGridMat([
+      '.......OOOO....',
+      '....OOOPPPPOO..',
+      '..OOPPPPLLLPPO.',
+      '.OPPPPPLWWLPPO.',
+      '..OOPPPPLLLPPO.',
+      '....OOOPPPPOO..',
+      '.......OOOO....',
+    ], {
+      O: '#220E36',
+      P: '#8446BD',
+      L: '#CE8CFF',
+      W: '#F8ECFF',
+    });
+
+    // 7. Spinning Golden Taiji Chakram & Orbital Prayer Bead
+    this.projCutoutMats.chakram = makePixelGridMat([
+      '....OOOOOO....',
+      '..OOGGGGGGOO..',
+      '.OGGYYYYYYGGO.',
+      '.OGYOOYYOOYGO.',
+      'OGYOOY..YOOYGO',
+      'OGYOY....YOYGO',
+      'OGYY......YYGO',
+      'OGYY......YYGO',
+      'OGYOY....YOYGO',
+      'OGYOOY..YOOYGO',
+      '.OGYOOYYOOYGO.',
+      '.OGGYYYYYYGGO.',
+      '..OOGGGGGGOO..',
+      '....OOOOOO....',
+    ], {
+      O: '#2A1D0C',
+      G: '#C88D2A',
+      Y: '#FFE278',
+    });
+    this.projCutoutMats.orbital_bead = makePixelGridMat([
+      '...OOOOOO...',
+      '..OGGGGGGO..',
+      '.OGYYWWYYGO.',
+      'OGYWWYYRRYGO',
+      'OGYWWYYRRYGO',
+      'OGYYYYRRRYGO',
+      'OGGYYRRRGGGO',
+      '.OGGGRRRGGO.',
+      '..OOGGGGOO..',
+      '...OOOOOO...',
+    ], {
+      O: '#24140B',
+      G: '#C78A28',
+      Y: '#FFE27A',
+      W: '#FFF8DE',
+      R: '#D63222',
+    });
+
+    // Keep wild calligraphy crescent slash as high-res ink brushwork
     const projSpec = [
-      ['slug', Q_PROJ_SVGS.slug, 180, 88],
-      ['needle', Q_PROJ_SVGS.needle, 180, 78],
-      ['talisman', Q_PROJ_SVGS.talisman, 164, 88],
-      ['chakram', Q_PROJ_SVGS.chakram, 128, 128],
-      ['orb', Q_PROJ_SVGS.orb, 160, 98],
       ['crescent', Q_PROJ_SVGS.crescent, 116, 116],
-      ['droplet_ink', Q_PROJ_SVGS.droplet_ink, 96, 68],
-      ['droplet_purple', Q_PROJ_SVGS.droplet_purple, 96, 68],
-      ['enemy_bullet', Q_PROJ_SVGS.enemy_bullet, 140, 82],
-      ['orbital_bead', Q_PROJ_SVGS.orbital_bead, 96, 96],
     ];
     for (const [key, svg, w, h] of projSpec) {
       const cv = document.createElement('canvas');
@@ -1595,6 +1779,101 @@ export class HD2DRenderer {
       this.scene.add(m);
       this.shardPool.push(m);
     }
+
+    // 11. True 3D Ground Curse Sealing Circles ('咒') — lies flat on PBR cobblestones UNDERNEATH all characters & bullets!
+    const hzBaseCv = document.createElement('canvas');
+    hzBaseCv.width = 256;
+    hzBaseCv.height = 256;
+    const hbc = hzBaseCv.getContext('2d');
+    const hbg = hbc.createRadialGradient(128, 128, 12, 128, 128, 122);
+    hbg.addColorStop(0.0, 'rgba(178, 28, 20, 0.22)');
+    hbg.addColorStop(0.74, 'rgba(154, 22, 16, 0.14)');
+    hbg.addColorStop(0.95, 'rgba(218, 46, 32, 0.36)');
+    hbg.addColorStop(1.0, 'rgba(218, 46, 32, 0.0)');
+    hbc.fillStyle = hbg;
+    hbc.beginPath();
+    hbc.arc(128, 128, 122, 0, Math.PI * 2);
+    hbc.fill();
+    // Outer ancient dashed cinnabar + sumi-ink sealing circle
+    hbc.strokeStyle = 'rgba(26, 12, 10, 0.72)';
+    hbc.lineWidth = 6.5;
+    hbc.setLineDash([16, 10]);
+    hbc.beginPath();
+    hbc.arc(128, 128, 116, 0, Math.PI * 2);
+    hbc.stroke();
+    hbc.strokeStyle = 'rgba(226, 56, 38, 0.88)';
+    hbc.lineWidth = 3.2;
+    hbc.setLineDash([14, 12]);
+    hbc.beginPath();
+    hbc.arc(128, 128, 111, 0, Math.PI * 2);
+    hbc.stroke();
+    hbc.setLineDash([]);
+    // 8 subtle Bagua ticks etched onto the ground seal
+    hbc.strokeStyle = 'rgba(235, 86, 52, 0.74)';
+    hbc.lineWidth = 2.6;
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      hbc.beginPath();
+      hbc.moveTo(128 + Math.cos(a) * 95, 128 + Math.sin(a) * 95);
+      hbc.lineTo(128 + Math.cos(a) * 107, 128 + Math.sin(a) * 107);
+      hbc.stroke();
+    }
+    // Carved cinnabar '咒' rune lying flat in true 3D ground perspective
+    hbc.fillStyle = 'rgba(232, 62, 42, 0.80)';
+    hbc.font = '900 64px "STKaiti", "KaiTi", "Noto Serif SC", serif';
+    hbc.textAlign = 'center';
+    hbc.textBaseline = 'middle';
+    hbc.fillText('咒', 128, 130);
+    const hzBaseTex = new THREE.CanvasTexture(hzBaseCv);
+    hzBaseTex.colorSpace = THREE.SRGBColorSpace;
+
+    // Inner expanding detonation-warning ring texture
+    const hzRingCv = document.createElement('canvas');
+    hzRingCv.width = 256;
+    hzRingCv.height = 256;
+    const hrc = hzRingCv.getContext('2d');
+    const hrg = hrc.createRadialGradient(128, 128, 72, 128, 128, 122);
+    hrg.addColorStop(0.0, 'rgba(228, 46, 32, 0.04)');
+    hrg.addColorStop(0.76, 'rgba(228, 46, 32, 0.24)');
+    hrg.addColorStop(0.94, 'rgba(255, 112, 58, 0.86)');
+    hrg.addColorStop(1.0, 'rgba(255, 112, 58, 0.0)');
+    hrc.fillStyle = hrg;
+    hrc.beginPath();
+    hrc.arc(128, 128, 122, 0, Math.PI * 2);
+    hrc.fill();
+    const hzRingTex = new THREE.CanvasTexture(hzRingCv);
+    hzRingTex.colorSpace = THREE.SRGBColorSpace;
+
+    const hzGeo = new THREE.PlaneGeometry(2, 2);
+    hzGeo.rotateX(-Math.PI / 2);
+    this.hazardPool = [];
+    for (let i = 0; i < 12; i++) {
+      const g = new THREE.Group();
+      const baseMat = new THREE.MeshBasicMaterial({
+        map: hzBaseTex,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+      });
+      const baseMesh = new THREE.Mesh(hzGeo, baseMat);
+      baseMesh.position.y = 0.042;
+      g.add(baseMesh);
+
+      const ringMat = new THREE.MeshBasicMaterial({
+        map: hzRingTex,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const ringMesh = new THREE.Mesh(hzGeo, ringMat);
+      ringMesh.position.y = 0.048;
+      g.add(ringMesh);
+
+      g.visible = false;
+      this.scene.add(g);
+      this.hazardPool.push({ g, baseMesh, baseMat, ringMesh, ringMat });
+    }
   }
 
   resize() {
@@ -1730,6 +2009,7 @@ export class HD2DRenderer {
     for (const pk of this.pickupPool) pk.visible = false;
     for (const pr of this.projPool) pr.visible = false;
     for (const eb of this.enemyBulletPool) eb.visible = false;
+    for (const hz of this.hazardPool || []) hz.g.visible = false;
     for (const om of this.orbitalMeshes) om.visible = false;
     for (const sh of this.shardPool) sh.visible = false;
   }
@@ -2063,7 +2343,7 @@ export class HD2DRenderer {
       }
     }
 
-    // Enemy Demon-Eye Fire Bullets (high-visibility ink-outlined crimson orbs!)
+    // Enemy 16-bit Cinnabar Ghost-Flame Orbs (flickering spirit fireballs!)
     const ebList = engine.enemyBullets || [];
     for (let i = 0; i < this.enemyBulletPool.length; i++) {
       const m = this.enemyBulletPool[i];
@@ -2072,11 +2352,32 @@ export class HD2DRenderer {
         m.visible = true;
         const ang = Math.atan2(b.vy || 0, b.vx || 1);
         const sc = Math.max(0.78, (b.radius || 7.5) / 7.2);
-        m.position.set(this.toWorldX(b.x), 0.72, this.toWorldZ(b.y));
-        m.rotation.set(-Math.PI * 0.44, 0, -ang);
-        m.scale.set(1.12 * sc, 0.66 * sc, 1);
+        const pulse = 0.92 + 0.12 * Math.sin(t * 18 + i * 1.9);
+        m.position.set(this.toWorldX(b.x), 0.68, this.toWorldZ(b.y));
+        m.rotation.set(-Math.PI * 0.36, 0, -ang);
+        m.scale.set(0.98 * sc * pulse, 0.62 * sc * pulse, 1);
       } else {
         m.visible = false;
+      }
+    }
+
+    // True 3D Ground Curse Sealing Circles ('咒') resting flat on cobblestones UNDERNEATH all characters!
+    const hzList = engine.hazards || [];
+    for (let i = 0; i < (this.hazardPool || []).length; i++) {
+      const slot = this.hazardPool[i];
+      if (i < hzList.length) {
+        const h = hzList[i];
+        const progress = Math.max(0, Math.min(1, 1 - h.timer / Math.max(0.01, h.maxTimer)));
+        const wr = Math.max(0.4, h.r * WORLD_SCALE);
+        slot.g.visible = true;
+        slot.g.position.set(this.toWorldX(h.x), 0, this.toWorldZ(h.y));
+        slot.baseMesh.scale.set(wr, 1, wr);
+        slot.baseMat.opacity = 0.72 + progress * 0.28;
+        const innerR = wr * Math.max(0.14, progress);
+        slot.ringMesh.scale.set(innerR, 1, innerR);
+        slot.ringMat.opacity = 0.45 + progress * 0.55;
+      } else {
+        slot.g.visible = false;
       }
     }
 
@@ -2202,34 +2503,7 @@ export class HD2DRenderer {
       ctx.restore();
     }
 
-    // 2. Anti-AFK Crimson Hazard Circles ('咒')
-    for (const h of engine.hazards || []) {
-      const pt = this.projectToScreen(this.toWorldX(h.x), 0.1, this.toWorldZ(h.y));
-      const edge = this.projectToScreen(this.toWorldX(h.x + h.r), 0.1, this.toWorldZ(h.y));
-      const sr = Math.max(16, Math.abs(edge.x - pt.x));
-      const progress = 1 - h.timer / h.maxTimer;
-      ctx.save();
-      ctx.translate(pt.x, pt.y);
-      ctx.save();
-      ctx.scale(1, 0.66);
-      ctx.fillStyle = `rgba(214, 51, 36, ${0.12 + progress * 0.24})`;
-      ctx.beginPath(); ctx.arc(0, 0, sr, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#D63324';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.arc(0, 0, sr * progress, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = '#141210';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 6]);
-      ctx.beginPath(); ctx.arc(0, 0, sr, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-      ctx.fillStyle = '#E23728';
-      ctx.font = '900 18px "Noto Serif SC", serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('咒', 0, 0);
-      ctx.restore();
-    }
+    // 2. Anti-AFK Crimson Hazard Circles ('咒') are now rendered as true 3D ground seals in WebGL (underneath characters!)
 
     // 3. Dasher / Elite / Boss Charge Telegraph Lines
     for (const e of engine.enemies || []) {
