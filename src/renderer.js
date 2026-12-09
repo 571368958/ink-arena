@@ -985,69 +985,62 @@ export class InkRenderer {
         const dir = s.swingDir || 1;
         const fromA = dir > 0 ? s.startAngle : s.endAngle;
         const toA = dir > 0 ? s.endAngle : s.startAngle;
-        // Fast calligraphy whip-out in first 24% of lifetime, then tail chases & evaporates cleanly
-        const rawHead = Math.min(1, progress / 0.24);
-        const headT = 1 - Math.pow(1 - rawHead, 3);
-        const rawTail = Math.max(0, (progress - 0.18) / 0.82);
-        const tailT = rawTail * rawTail;
+        const rawHead = Math.min(1, progress / 0.19);
+        const headT = 1 - Math.pow(1 - rawHead, 3.4);
+        const rawTail = Math.max(0, (progress - 0.14) / 0.86);
+        const tailT = Math.pow(rawTail, 1.85);
 
         const a0 = fromA + (toA - fromA) * tailT;
         const a1 = fromA + (toA - fromA) * headT;
         const span = Math.abs(a1 - a0);
         if (span > 0.03) {
-          const rMain = s.radius * 0.84;
+          const rMain = s.radius * (1.0 + progress * 0.10);
           const seed = s.seed || 1.7;
-          const fade = Math.min(1, s.alpha * 1.45);
-          const accent = s.tier >= 3 ? '#C79549' : '#E9DDC4';
+          const fade = Math.min(1, s.alpha * 1.55);
+          const tierBoost = 1 + Math.max(0, (s.tier || 1) - 1) * 0.15;
+          const accent = s.isFlame ? '#E24528' : (s.tier >= 3 ? '#D6A146' : '#F3E8D0');
 
-          // 1. Soft diluted sumi-ink wash halo behind the brush sweep
-          ctx.globalAlpha = fade * 0.22;
-          ctx.fillStyle = '#181513';
-          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain - 3, a0, a1, 32 * (0.65 + s.alpha * 0.35), seed + 1.2, 0.13, 0.1, 22);
-
-          // 2. Bold wolf-hair sumi-ink main brushstroke (asymmetric sharp taper!)
-          ctx.globalAlpha = fade * 0.94;
+          ctx.globalAlpha = fade * 0.24;
           ctx.fillStyle = '#141210';
-          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain, a0, a1, 22 * (0.55 + s.alpha * 0.45), seed, 0.12, 0.16, 28);
+          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain - 4, a0, a1, 56 * tierBoost * (0.55 + s.alpha * 0.45), seed + 1.2, 0.17, 0.15, 22);
 
-          // 3. Dry-brush '飞白' (Feibai) paper streaks slicing through the trailing ink body
-          ctx.globalAlpha = fade * 0.86;
-          ctx.fillStyle = '#F5EFE1';
-          const feibaiEnd = a0 + (a1 - a0) * 0.86;
-          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain - 2.8, a0 + (a1 - a0) * 0.08, feibaiEnd, 3.6 * s.alpha, seed + 4.1, 0.11, 0.22, 20);
-          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain + 3.2, a0 + (a1 - a0) * 0.16, a0 + (a1 - a0) * 0.72, 2.4 * s.alpha, seed + 7.3, 0.12, 0.25, 16);
+          ctx.globalAlpha = fade * 0.96;
+          ctx.fillStyle = '#110F0E';
+          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain, a0, a1, 36 * tierBoost * (0.52 + s.alpha * 0.48), seed, 0.16, 0.26, 28);
 
-          // 4. Stray flying ink bristles ('散毫飞丝') framing the outer & inner sweep
-          ctx.globalAlpha = fade * 0.78;
+          ctx.globalAlpha = fade * 0.88;
+          ctx.fillStyle = '#FBF5E8';
+          const feibaiEnd = a0 + (a1 - a0) * 0.88;
+          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain - 4, a0 + (a1 - a0) * 0.06, feibaiEnd, 5.6 * tierBoost * s.alpha, seed + 4.1, 0.14, 0.28, 20);
+          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain + 5, a0 + (a1 - a0) * 0.14, a0 + (a1 - a0) * 0.78, 3.4 * tierBoost * s.alpha, seed + 7.3, 0.15, 0.30, 16);
+
+          ctx.globalAlpha = fade * 0.84;
           ctx.fillStyle = '#181513';
-          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain + 11.5, a0 + (a1 - a0) * 0.18, a1, 3.4 * s.alpha, seed + 9.2, 0.14, 0.2, 18);
-          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain - 12.5, a0, a0 + (a1 - a0) * 0.78, 2.6 * s.alpha, seed + 12.5, 0.09, 0.2, 16);
+          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain + 16, a0 + (a1 - a0) * 0.10, a1, 8.0 * tierBoost * s.alpha, seed + 9.2, 0.18, 0.28, 18);
+          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain - 18, a0, a0 + (a1 - a0) * 0.80, 6.4 * tierBoost * s.alpha, seed + 12.5, 0.12, 0.26, 16);
 
-          // 5. Paper-white blade edge with aged gold at high tiers
-          ctx.globalAlpha = fade * 0.92;
+          ctx.globalAlpha = fade * 0.96;
           ctx.fillStyle = accent;
-          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain + 5.5, a0 + (a1 - a0) * 0.28, a1, (s.isFlame ? 7.2 : 5.2) * s.alpha, seed + 2.8, 0.13, 0.08, 22);
+          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain + 8.5, a0 + (a1 - a0) * 0.20, a1, (s.isFlame ? 13.5 : 10.5) * tierBoost * s.alpha, seed + 2.8, 0.16, 0.12, 22);
 
-          // 6. Crisp ivory steel-glint hairline at the very leading edge tip
-          ctx.globalAlpha = fade * 0.82;
-          ctx.fillStyle = '#FFFDF6';
-          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain + 6.8, a0 + (a1 - a0) * 0.56, a1, 2.2 * s.alpha, seed + 5.5, 0.13, 0.04, 14);
+          ctx.globalAlpha = fade * 0.96;
+          ctx.fillStyle = '#FFFFFF';
+          this.fillBrushArcRibbon(ctx, s.x, s.y, rMain + 11, a0 + (a1 - a0) * 0.44, a1, 4.4 * tierBoost * s.alpha, seed + 5.5, 0.16, 0.06, 14);
 
-          // 7. Flung calligraphic ink droplets ('飞墨点') whipping off the outer arc
           for (const dr of s.drops || []) {
-            if (dr.u > headT || dr.u < tailT * 0.7) continue;
+            if (dr.u > headT + 0.06 || dr.u < tailT * 0.7) continue;
             const dAng = fromA + (toA - fromA) * dr.u;
-            const fling = progress * 16;
+            const fling = progress * 24;
             const dR = rMain + dr.rOff + fling;
             const dx = s.x + Math.cos(dAng) * dR;
             const dy = s.y + Math.sin(dAng) * dR;
             ctx.save();
             ctx.translate(dx, dy);
             ctx.rotate(dAng + (dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5));
-            ctx.globalAlpha = fade * 0.85;
-            ctx.fillStyle = dr.vermilion ? accent : '#141210';
+            ctx.globalAlpha = fade * 0.88;
+            ctx.fillStyle = dr.gold ? '#F2C864' : dr.vermilion ? '#E23728' : '#141210';
             ctx.beginPath();
-            ctx.ellipse(0, 0, dr.rx * (0.7 + s.alpha * 0.5), dr.ry * (0.7 + s.alpha * 0.4), 0, 0, Math.PI * 2);
+            ctx.ellipse(0, 0, dr.rx * (0.9 + progress * 0.6), dr.ry * (0.7 + s.alpha * 0.4), 0, 0, Math.PI * 2);
             ctx.fill();
             ctx.restore();
           }
@@ -1059,11 +1052,11 @@ export class InkRenderer {
         const len = Math.hypot(dx, dy) || 1;
         const nx = -dy / len;
         const ny = dx / len;
-        const accent = s.type === 'thunder_dash' ? '#C79549' : '#F5EFE1';
+        const accent = s.type === 'thunder_dash' ? '#E8B84B' : '#FFFDF6';
 
-        // Bold tapered calligraphy ink spear-flick
+        // Grand roaring ink lance
         ctx.fillStyle = '#141210';
-        this.fillBrushLineRibbon(ctx, s.x1, s.y1, s.x2, s.y2, 16 * s.alpha, seed, 16);
+        this.fillBrushLineRibbon(ctx, s.x1, s.y1, s.x2, s.y2, 28 * s.alpha, seed, 16);
         // Dry-brush paper feibai streak inside
         ctx.fillStyle = '#F5EFE1';
         this.fillBrushLineRibbon(

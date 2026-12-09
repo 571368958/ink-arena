@@ -309,11 +309,17 @@ export const Q_PROJ_SVGS = {
     <circle cx="-48" cy="17" r="3.6" fill="#181513"/>
   </svg>`,
 
-  // 枯笔月牙剑气 (+X 朝右)
-  crescent: `<svg viewBox="-32 -42 84 84" xmlns="http://www.w3.org/2000/svg">
-    <path d="M -14,-34 Q 36,-22 36,0 Q 36,22 -14,34 Q 16,15 16,0 Q 16,-15 -14,-34 Z" fill="#181513" stroke="#181513" stroke-width="3.4" stroke-linejoin="round"/>
-    <path d="M 0,-26 Q 31,-15 31,0 Q 31,15 0,26 Q 20,11 20,0 Q 20,-11 0,-26 Z" fill="#E23728"/>
-    <path d="M 10,-17 Q 25,-8 25,0 Q 25,8 10,17" fill="none" stroke="#FFFDF5" stroke-width="2.8" stroke-linecap="round"/>
+  // 狂草破空月牙剑气 (+X 朝右 — 宽大炸毛笔锋 + 飞墨残滴)
+  crescent: `<svg viewBox="-52 -56 108 112" xmlns="http://www.w3.org/2000/svg">
+    <path d="M -38,-48 Q 42,-36 48,0 Q 42,36 -38,48 Q 4,24 10,0 Q 4,-24 -38,-48 Z" fill="#141210"/>
+    <path d="M -46,-34 Q -14,-24 4,-16 L -12,-14 Q -30,-22 -46,-34 Z" fill="#141210" opacity="0.88"/>
+    <path d="M -46,34 Q -14,24 4,16 L -12,14 Q -30,22 -46,34 Z" fill="#141210" opacity="0.88"/>
+    <path d="M -16,-39 Q 38,-25 42,0 Q 38,25 -16,39 Q 18,17 20,0 Q 18,-17 -16,-39 Z" fill="#E23728"/>
+    <path d="M -4,-30 Q 34,-16 37,0 Q 34,16 -4,30 Q 22,12 24,0 Q 22,-12 -4,-30 Z" fill="#F2C864"/>
+    <path d="M 8,-22 Q 32,-10 34,0 Q 32,10 8,22" fill="none" stroke="#FFFDF5" stroke-width="4.2" stroke-linecap="round"/>
+    <ellipse cx="-32" cy="-16" rx="7" ry="2.2" transform="rotate(-14 -32 -16)" fill="#141210"/>
+    <ellipse cx="-26" cy="22" rx="6" ry="2" transform="rotate(18 -26 22)" fill="#E23728"/>
+    <ellipse cx="-42" cy="4" rx="5.5" ry="1.8" fill="#141210"/>
   </svg>`,
 
   // 分裂墨玉滴 (+X 朝右)

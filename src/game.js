@@ -707,18 +707,21 @@ export class GameEngine {
   }
 
   performMeleeArc(w, def, effRange) {
-    const startAngle = w.angle - def.arc / 2;
-    const endAngle = w.angle + def.arc / 2;
+    // Slightly grander visual follow-through arc (+16%) for wild martial-arts sweep!
+    const visHalf = def.arc * 0.58;
+    const startAngle = w.angle - visHalf;
+    const endAngle = w.angle + visHalf;
     const isFlame = w.tier >= 3 || this.mutations.has('crimson_blossom');
     const swingDir = w.swingDir || 1;
     const drops = [];
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < 12; k++) {
       drops.push({
-        u: 0.22 + (k / 6) * 0.75 + rand(-0.04, 0.04),
-        rOff: rand(4, 22),
-        rx: rand(2.5, 6.2),
-        ry: rand(1.1, 2.5),
-        vermilion: k === 4 || (isFlame && k % 2 === 0),
+        u: 0.14 + (k / 12) * 0.84 + rand(-0.04, 0.04),
+        rOff: rand(6, 36),
+        rx: rand(4.5, 11.5),
+        ry: rand(1.6, 3.6),
+        vermilion: k % 4 === 2 || (isFlame && k % 2 === 0),
+        gold: w.tier >= 3 && k % 3 === 0,
       });
     }
     this.slashes.push({
@@ -739,17 +742,18 @@ export class GameEngine {
     // Paint lingering sumi-ink dry-brush mark on Xuan paper
     this.cb.onDecal?.({
       type: 'slash',
-      x: this.player.x + Math.cos(w.angle) * (effRange * 0.56),
-      y: this.player.y + Math.sin(w.angle) * (effRange * 0.56),
+      x: this.player.x + Math.cos(w.angle) * (effRange * 0.62),
+      y: this.player.y + Math.sin(w.angle) * (effRange * 0.62),
       angle: w.angle + Math.PI / 2,
-      len: effRange * 0.85,
-      color: isFlame ? 'rgba(214, 51, 36, 0.16)' : 'rgba(20, 18, 16, 0.15)',
+      len: effRange * 1.05,
+      width: 6.4,
+      color: isFlame ? 'rgba(214, 51, 36, 0.18)' : 'rgba(20, 18, 16, 0.17)',
     });
-    // Spray pure Sumi-Ink & Vermilion droplets along the brush sweep
-    const tipX = this.player.x + Math.cos(w.angle) * (effRange * 0.82);
-    const tipY = this.player.y + Math.sin(w.angle) * (effRange * 0.82);
-    this.spawnParticles(tipX, tipY, 5, '#141210', 175, w.angle + swingDir * 0.45, true);
-    this.spawnParticles(tipX, tipY, 3, isFlame ? '#EAB844' : '#D63324', 185, w.angle + swingDir * 0.3, true);
+    // Spray wild Sumi-Ink & Vermilion/Gold droplets along the brush sweep
+    const tipX = this.player.x + Math.cos(w.angle) * (effRange * 0.90);
+    const tipY = this.player.y + Math.sin(w.angle) * (effRange * 0.90);
+    this.spawnParticles(tipX, tipY, 8, '#141210', 220, w.angle + swingDir * 0.45, true);
+    this.spawnParticles(tipX, tipY, 5, isFlame ? '#EAB844' : '#D63324', 235, w.angle + swingDir * 0.3, true);
 
     for (const e of [...this.enemies]) {
       if (e.hp <= 0) continue;

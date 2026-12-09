@@ -2271,7 +2271,7 @@ export class HD2DRenderer {
       talisman: [1.18, 0.64],
       chakram: [1.05, 1.05],
       orb: [1.28, 0.78],
-      crescent: [1.12, 1.12],
+      crescent: [1.62, 1.72],
       droplet_ink: [0.68, 0.48],
       droplet_purple: [0.74, 0.52],
     };
@@ -2497,7 +2497,8 @@ export class HD2DRenderer {
       }
     }
 
-    // 4. Calligraphic Dry-Brush Ink Slashes, Thrusts, Impact Cuts & Explosions
+    // 4. Grand Wild Calligraphic Sword-Qi (狂草剑气 · 破空斩), Piercing Gale Thrusts & Cleaves!
+    const isNightish = this.activeMood === 'night' || this.activeMood === 'dusk';
     for (const s of engine.slashes || []) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, s.alpha);
@@ -2506,55 +2507,140 @@ export class HD2DRenderer {
         const dir = s.swingDir || 1;
         const fromA = dir > 0 ? s.startAngle : s.endAngle;
         const toA = dir > 0 ? s.endAngle : s.startAngle;
-        const rawHead = Math.min(1, progress / 0.24);
-        const headT = 1 - Math.pow(1 - rawHead, 3);
-        const rawTail = Math.max(0, (progress - 0.18) / 0.82);
-        const tailT = rawTail * rawTail;
+        // Explosive whip-out in first 19% of lifetime so the sword-qi explodes across the courtyard!
+        const rawHead = Math.min(1, progress / 0.19);
+        const headT = 1 - Math.pow(1 - rawHead, 3.4);
+        const rawTail = Math.max(0, (progress - 0.14) / 0.86);
+        const tailT = Math.pow(rawTail, 1.85);
         const a0 = fromA + (toA - fromA) * tailT;
         const a1 = fromA + (toA - fromA) * headT;
 
         if (Math.abs(a1 - a0) > 0.03) {
           const cx = this.toWorldX(s.x);
           const cz = this.toWorldZ(s.y);
-          const rW = s.radius * 0.84 * WORLD_SCALE;
+          // Expand outward slightly over lifetime like real rushing sword-qi shockwave!
+          const surgeExpand = 1.0 + progress * 0.12;
+          const rW = s.radius * 1.02 * surgeExpand * WORLD_SCALE;
           const seed = s.seed || 1.7;
-          const fade = Math.min(1, s.alpha * 1.45);
-          const accent = s.tier >= 3 ? '#C79549' : '#E9DDC4';
+          const fade = Math.min(1, s.alpha * 1.55);
+          const tierBoost = 1 + Math.max(0, (s.tier || 1) - 1) * 0.16;
+          const bladeGlow = s.isFlame ? '#FF9C46' : (s.tier >= 3 ? '#F4C968' : (isNightish ? '#D8ECFF' : '#FFF4DC'));
+          const bladeAccent = s.isFlame ? '#E24528' : (s.tier >= 3 ? '#D6A146' : '#F3E8D0');
 
-          // Soft wash halo
-          ctx.globalAlpha = fade * 0.25;
-          ctx.fillStyle = '#141210';
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.97, a0, a1, 30 * (0.6 + s.alpha * 0.4), seed + 1.2, 0.12, 0.1, 20);
-          // Main wolf-hair sumi-ink sweep
-          ctx.globalAlpha = fade * 0.94;
-          ctx.fillStyle = '#141210';
-          this.fillProjectedBrushArc(ctx, cx, cz, rW, a0, a1, 21 * (0.55 + s.alpha * 0.45), seed, 0.12, 0.16, 24);
-          // Dry-brush feibai paper streaks
-          ctx.globalAlpha = fade * 0.82;
-          ctx.fillStyle = '#F5EFE1';
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.97, a0 + (a1 - a0) * 0.08, a0 + (a1 - a0) * 0.86, 3.2 * s.alpha, seed + 4.1, 0.11, 0.22, 18);
-          // Stray ink bristles
-          ctx.globalAlpha = fade * 0.78;
+          // 1. Massive sweeping sumi-ink storm wash halo (64px grand aura!)
+          ctx.globalAlpha = fade * (isNightish ? 0.34 : 0.24);
+          ctx.fillStyle = isNightish ? '#090D18' : '#141210';
+          this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.96, a0, a1, 62 * tierBoost * (0.55 + s.alpha * 0.45), seed + 1.2, 0.18, 0.16, 22);
+
+          // 2. Leading kinetic pressure-wave outer crescent (races ahead of the ink blade!)
+          ctx.globalAlpha = fade * (isNightish ? 0.58 : 0.40);
+          ctx.fillStyle = bladeGlow;
+          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.18, a0 + (a1 - a0) * 0.24, a1, 9.5 * tierBoost * s.alpha, seed + 6.4, 0.16, 0.12, 20);
+
+          // 3. Bold wild-grass (狂草) heavy wolf-hair sumi-ink body (ferocious jagged wobble!)
+          ctx.globalAlpha = fade * 0.96;
+          ctx.fillStyle = '#110F0E';
+          this.fillProjectedBrushArc(ctx, cx, cz, rW, a0, a1, 40 * tierBoost * (0.52 + s.alpha * 0.48), seed, 0.16, 0.26, 28);
+
+          // 4. Secondary wild split-bristle whips tearing off outer & inner flanks (炸毛狂草飞白!)
+          ctx.globalAlpha = fade * 0.85;
           ctx.fillStyle = '#181513';
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.1, a0 + (a1 - a0) * 0.2, a1, 3.0 * s.alpha, seed + 9.2, 0.13, 0.2, 16);
-          // Paper-white blade edge with aged gold at high tiers
-          ctx.globalAlpha = fade * 0.92;
-          ctx.fillStyle = accent;
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.05, a0 + (a1 - a0) * 0.28, a1, (s.isFlame ? 6.8 : 5.0) * s.alpha, seed + 2.8, 0.13, 0.08, 18);
-          // Ivory tip gleam
-          ctx.globalAlpha = fade * 0.82;
-          ctx.fillStyle = '#FFFDF6';
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.07, a0 + (a1 - a0) * 0.56, a1, 2.1 * s.alpha, seed + 5.5, 0.13, 0.04, 12);
+          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.13, a0 + (a1 - a0) * 0.10, a1, 9.0 * tierBoost * s.alpha, seed + 9.2, 0.20, 0.30, 20);
+          this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.80, a0 + (a1 - a0) * 0.04, a0 + (a1 - a0) * 0.82, 7.2 * tierBoost * s.alpha, seed + 13.7, 0.14, 0.28, 18);
+
+          // 5. Stark dry-brush '飞白' (Feibai) ivory streaks ripping through the heavy black ink!
+          ctx.globalAlpha = fade * 0.88;
+          ctx.fillStyle = '#FBF5E8';
+          this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.94, a0 + (a1 - a0) * 0.06, a0 + (a1 - a0) * 0.88, 6.2 * tierBoost * s.alpha, seed + 4.1, 0.15, 0.28, 20);
+          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.03, a0 + (a1 - a0) * 0.14, a0 + (a1 - a0) * 0.78, 3.6 * tierBoost * s.alpha, seed + 7.9, 0.15, 0.30, 16);
+
+          // 6. Blazing luminous sword-qi razor edge (pops fiercely in BOTH Day & Moonlit Night!)
+          ctx.save();
+          if (isNightish || s.isFlame || s.tier >= 3) {
+            ctx.shadowColor = bladeGlow;
+            ctx.shadowBlur = isNightish ? 18 : 11;
+          }
+          ctx.globalAlpha = fade * 0.96;
+          ctx.fillStyle = bladeAccent;
+          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.07, a0 + (a1 - a0) * 0.20, a1, (s.isFlame ? 15.5 : 12.0) * tierBoost * s.alpha, seed + 2.8, 0.17, 0.12, 22);
+
+          // 7. Pure white razor-hot leading edge gleam slicing through the air!
+          ctx.globalAlpha = fade * 0.98;
+          ctx.fillStyle = '#FFFFFF';
+          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.10, a0 + (a1 - a0) * 0.42, a1, 5.4 * tierBoost * s.alpha, seed + 5.5, 0.16, 0.06, 16);
+          ctx.restore();
+
+          // 8. Wild tangential flying ink & vermilion/gold splatter streaks bursting off the arc!
+          for (const dr of s.drops || []) {
+            if (dr.u < tailT || dr.u > headT + 0.06) continue;
+            const dAng = fromA + (toA - fromA) * dr.u;
+            const dR = rW * (1.03 + (dr.rOff * WORLD_SCALE) * (0.45 + progress * 0.95));
+            const p0 = this.projectToScreen(cx + Math.cos(dAng) * dR, 0.76, cz + Math.sin(dAng) * dR);
+            const tAng = dAng + dir * 0.18;
+            const p1 = this.projectToScreen(cx + Math.cos(tAng) * (dR + 0.45), 0.76, cz + Math.sin(tAng) * (dR + 0.45));
+            const rot = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+            ctx.save();
+            ctx.translate(p0.x, p0.y);
+            ctx.rotate(rot);
+            ctx.globalAlpha = fade * 0.88;
+            ctx.fillStyle = dr.gold ? '#F2C864' : dr.vermilion ? '#E23728' : '#141210';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, dr.rx * (1.0 + progress * 0.65), dr.ry * s.alpha, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
         }
       } else if (s.type === 'thrust' || s.type === 'thunder_dash') {
-        const p1 = this.projectToScreen(this.toWorldX(s.x1), 0.72, this.toWorldZ(s.y1));
-        const p2 = this.projectToScreen(this.toWorldX(s.x2), 0.72, this.toWorldZ(s.y2));
+        const p1 = this.projectToScreen(this.toWorldX(s.x1), 0.74, this.toWorldZ(s.y1));
+        const p2 = this.projectToScreen(this.toWorldX(s.x2), 0.74, this.toWorldZ(s.y2));
         const seed = s.seed || 2.5;
-        const accent = s.type === 'thunder_dash' ? '#C79549' : '#F5EFE1';
+        const isThunder = s.type === 'thunder_dash';
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const ang = Math.atan2(dy, dx);
+        const fade = Math.min(1, s.alpha * 1.45);
+
+        // Grand dark-ink roaring spear-lance body + wild wind cone!
+        ctx.globalAlpha = fade * 0.30;
         ctx.fillStyle = '#141210';
-        this.fillScreenBrushLine(ctx, p1.x, p1.y, p2.x, p2.y, 15 * s.alpha, seed);
-        ctx.fillStyle = accent;
-        this.fillScreenBrushLine(ctx, p1.x + (p2.x - p1.x) * 0.25, p1.y + (p2.y - p1.y) * 0.25, p2.x, p2.y, 5.2 * s.alpha, seed + 4);
+        this.fillScreenBrushLine(ctx, p1.x, p1.y, p2.x, p2.y, 44 * s.alpha, seed + 1.1);
+        ctx.globalAlpha = fade * 0.96;
+        ctx.fillStyle = '#12100E';
+        this.fillScreenBrushLine(ctx, p1.x, p1.y, p2.x, p2.y, (isThunder ? 22 : 28) * s.alpha, seed);
+
+        // Blazing sword-qi core + luminous tip
+        ctx.save();
+        if (isNightish || isThunder) {
+          ctx.shadowColor = isThunder ? '#F4C968' : '#FFF4DC';
+          ctx.shadowBlur = 14;
+        }
+        ctx.globalAlpha = fade * 0.95;
+        ctx.fillStyle = isThunder ? '#E8B84B' : (s.tier >= 3 ? '#F2C14E' : '#F8EFE0');
+        this.fillScreenBrushLine(ctx, p1.x + dx * 0.16, p1.y + dy * 0.16, p2.x, p2.y, 10.5 * s.alpha, seed + 4);
+        ctx.fillStyle = '#FFFFFF';
+        this.fillScreenBrushLine(ctx, p1.x + dx * 0.42, p1.y + dy * 0.42, p2.x, p2.y, 4.4 * s.alpha, seed + 7);
+        ctx.restore();
+
+        // Piercing sonic shockwave rings slicing around the thrust shaft!
+        if (!isThunder) {
+          for (const frac of [0.38, 0.72]) {
+            const rx = p1.x + dx * frac;
+            const ry = p1.y + dy * frac;
+            const rad = (frac === 0.38 ? 22 : 14) * (1.35 - s.alpha * 0.45);
+            ctx.save();
+            ctx.translate(rx, ry);
+            ctx.rotate(ang);
+            ctx.scale(0.36, 1.0);
+            ctx.globalAlpha = fade * 0.78;
+            ctx.strokeStyle = '#141210';
+            ctx.lineWidth = 4.5 * s.alpha;
+            ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
+            ctx.strokeStyle = '#FFFDF6';
+            ctx.lineWidth = 2.0 * s.alpha;
+            ctx.beginPath(); ctx.arc(0, 0, rad * 0.88, 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          }
+        }
       } else if (s.type === 'ring') {
         const pt = this.projectToScreen(this.toWorldX(s.x), 0.35, this.toWorldZ(s.y));
         const edge = this.projectToScreen(this.toWorldX(s.x + s.maxRadius), 0.35, this.toWorldZ(s.y));
@@ -2570,20 +2656,20 @@ export class HD2DRenderer {
       } else if (s.type === 'impact_cut') {
         const pt = this.projectToScreen(this.toWorldX(s.x), 0.78, this.toWorldZ(s.y));
         ctx.translate(pt.x, pt.y);
-        const expand = 1.2 - s.alpha * 0.5;
-        ctx.strokeStyle = s.isCrit ? '#A57535' : '#141210';
-        ctx.lineWidth = (s.isCrit ? 4.8 : 3.0) * s.alpha;
-        ctx.beginPath(); ctx.arc(0, 0, (s.ringR || 24) * 0.85 * expand, 0, Math.PI * 2); ctx.stroke();
+        const expand = 1.25 - s.alpha * 0.5;
+        ctx.strokeStyle = s.isCrit ? '#D6A146' : '#141210';
+        ctx.lineWidth = (s.isCrit ? 5.6 : 3.4) * s.alpha;
+        ctx.beginPath(); ctx.arc(0, 0, (s.ringR || 26) * 0.92 * expand, 0, Math.PI * 2); ctx.stroke();
 
         ctx.rotate(s.angle || 0);
-        const halfL = (s.len || 50) * 0.44 * (0.8 + (1 - s.alpha) * 0.42);
-        const halfW = (s.isCrit ? 6.8 : 4.2) * s.alpha;
+        const halfL = (s.len || 56) * 0.58 * (0.85 + (1 - s.alpha) * 0.52);
+        const halfW = (s.isCrit ? 8.8 : 5.4) * s.alpha;
         ctx.fillStyle = '#141210';
         ctx.beginPath();
-        ctx.moveTo(halfL + 4, 0); ctx.lineTo(0, -(halfW + 2));
-        ctx.lineTo(-(halfL + 4), 0); ctx.lineTo(0, halfW + 2);
+        ctx.moveTo(halfL + 6, 0); ctx.lineTo(0, -(halfW + 2.6));
+        ctx.lineTo(-(halfL + 6), 0); ctx.lineTo(0, halfW + 2.6);
         ctx.closePath(); ctx.fill();
-        ctx.fillStyle = s.isCrit ? '#C79549' : '#F5EFE1';
+        ctx.fillStyle = s.isCrit ? '#F4C968' : '#FFFDF6';
         ctx.beginPath();
         ctx.moveTo(halfL, 0); ctx.lineTo(0, -halfW);
         ctx.lineTo(-halfL, 0); ctx.lineTo(0, halfW);
