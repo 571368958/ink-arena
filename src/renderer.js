@@ -431,12 +431,15 @@ export class InkRenderer {
     }
 
     const moving = Math.hypot(p.vx, p.vy) > 18;
-    const frameIdx = moving ? (Math.floor(p.walkPhase / 1.12) & 7) : 0;
     const faceDir = p.faceDir ?? (Math.cos(p.facing) < -0.1 ? -1 : 1);
 
     const hKey = this.getHeroSpriteKey(engine);
-    const animSp = this.sprites[`${hKey}_anim`];
-    const animFsp = this.flashSprites[`${hKey}_anim`];
+    const animSp = moving
+      ? this.sprites[`${hKey}_anim`]
+      : (this.sprites[`${hKey}_idle`] || this.sprites[`${hKey}_anim`]);
+    const animFsp = moving
+      ? this.flashSprites[`${hKey}_anim`]
+      : (this.flashSprites[`${hKey}_idle`] || this.flashSprites[`${hKey}_anim`]);
     const sp = animSp || this.sprites[hKey];
     const fsp = animSp ? animFsp : this.flashSprites[hKey];
     if (sp) {
@@ -447,7 +450,9 @@ export class InkRenderer {
         const frames = Math.max(1, Math.round(animSp.width / animSp.height));
         const fw = animSp.width / frames;
         const fh = animSp.height;
-        const fi = frameIdx % frames;
+        const fi = moving
+          ? (Math.floor(p.walkPhase / 1.12) % frames)
+          : (this.sprites[`${hKey}_idle`] ? (Math.floor(engine.elapsed * 6.8) % frames) : 0);
         ctx.drawImage(animSp, fi * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
         if (p.hitFlash > 0 && fsp) {
           ctx.globalAlpha = Math.min(0.85, p.hitFlash * 3.2);
@@ -649,10 +654,9 @@ export class InkRenderer {
       const faceLeft = (engine.player.x < e.x) ? -1 : 1;
       const sq = e.squash || 1;
       const isFloating = e.kind === 'spitter' || e.kind === 'mitosis' || e.kind === 'boss';
-      const animSpeed = (e.kind === 'dasher' && e.dashTime > 0) ? 4.2 : isFloating ? 2.1 : 2.6;
-      const eFrame = Math.floor(Math.abs(e.spin) * animSpeed) & 3;
-      const runBob = isFloating ? Math.sin(e.spin * 2.2) * 3.8 : -Math.abs(Math.sin(e.spin * 3.8)) * 1.6;
-      const wobble = isFloating ? Math.sin(e.spin * 1.6) * 0.04 : Math.sin(e.spin * 3.8) * 0.026;
+      const animSpeed = (e.kind === 'dasher' && e.dashTime > 0) ? 6.4 : isFloating ? 3.8 : 4.6;
+      const runBob = isFloating ? Math.sin(e.spin * 2.0) * 2.6 : 0;
+      const wobble = 0;
 
       const animSp = this.sprites[`${e.kind}_anim`];
       const animFsp = this.flashSprites[`${e.kind}_anim`];
@@ -673,23 +677,25 @@ export class InkRenderer {
         }
 
         const heightTable = {
-          mini: 38,
-          imp: 54,
-          spitter: 58,
-          dasher: 64,
-          mitosis: 64,
-          brute: 82,
-          elite: 102,
-          boss: 132,
+          mini: 42,
+          imp: 58,
+          spitter: 64,
+          dasher: 76,
+          mitosis: 68,
+          brute: 92,
+          elite: 112,
+          boss: 142,
         };
-        const th = heightTable[e.kind] || 58;
+        const th = heightTable[e.kind] || 62;
 
         ctx.translate(0, runBob - th * 0.14);
         ctx.rotate(wobble);
         ctx.scale(faceLeft * sq, Math.max(0.54, 2 - sq));
         if (animSp) {
-          const fw = animSp.width / 4;
+          const frames = Math.max(1, Math.round(animSp.width / animSp.height));
+          const fw = animSp.width / frames;
           const fh = animSp.height;
+          const eFrame = Math.floor(Math.abs(e.spin) * animSpeed) % frames;
           ctx.drawImage(animSp, eFrame * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
           if (e.hitFlash > 0 && fsp) {
             ctx.globalAlpha = e.hitFlash > 0.08 ? 0.52 : 0.24;

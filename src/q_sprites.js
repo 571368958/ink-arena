@@ -519,7 +519,7 @@ export function createCalligraphyEnsoCanvas(size = 520, R = 186) {
   return cv;
 }
 
-const pxUrl = (name) => new URL(`../assets/pixel/${name}.webp?v=5`, import.meta.url).href;
+const pxUrl = (name) => new URL(`../assets/pixel/${name}.webp?v=6`, import.meta.url).href;
 
 export const PIXEL_SPRITE_URLS = {
   hero_wanderer: pxUrl('hero_wanderer'),
@@ -528,6 +528,9 @@ export const PIXEL_SPRITE_URLS = {
   hero_wanderer_anim: pxUrl('hero_wanderer_anim'),
   hero_mystic_anim: pxUrl('hero_mystic_anim'),
   hero_zealot_anim: pxUrl('hero_zealot_anim'),
+  hero_wanderer_idle: pxUrl('hero_wanderer_idle'),
+  hero_mystic_idle: pxUrl('hero_mystic_idle'),
+  hero_zealot_idle: pxUrl('hero_zealot_idle'),
   imp: pxUrl('imp'),
   mini: pxUrl('imp'),
   dasher: pxUrl('dasher'),
@@ -565,6 +568,7 @@ export function loadQSpritePack(onEntryLoaded) {
   const pixelNeedFlash = new Set([
     'hero_wanderer', 'hero_mystic', 'hero_zealot',
     'hero_wanderer_anim', 'hero_mystic_anim', 'hero_zealot_anim',
+    'hero_wanderer_idle', 'hero_mystic_idle', 'hero_zealot_idle',
     'imp', 'mini', 'dasher', 'spitter', 'mitosis', 'brute', 'elite', 'boss',
     'imp_anim', 'mini_anim', 'dasher_anim', 'spitter_anim', 'mitosis_anim', 'brute_anim', 'elite_anim', 'boss_anim',
   ]);

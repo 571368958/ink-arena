@@ -1491,10 +1491,13 @@ export class HD2DRenderer {
       const animUrl = PIXEL_SPRITE_URLS[`hero_${id}_anim`] || PIXEL_SPRITE_URLS[`hero_${id}`];
       const frames = PIXEL_SPRITE_URLS[`hero_${id}_anim`] ? 8 : 1;
       makePixelCutout(`hero_${id}`, animUrl, true, this.cutoutMats, false, frames);
+      if (PIXEL_SPRITE_URLS[`hero_${id}_idle`]) {
+        makePixelCutout(`hero_${id}_idle`, PIXEL_SPRITE_URLS[`hero_${id}_idle`], true, this.cutoutMats, false, 8);
+      }
     }
     for (const id of Object.keys(Q_ENEMY_SVGS)) {
       const animUrl = PIXEL_SPRITE_URLS[`${id}_anim`] || PIXEL_SPRITE_URLS[id];
-      const frames = PIXEL_SPRITE_URLS[`${id}_anim`] ? 4 : 1;
+      const frames = PIXEL_SPRITE_URLS[`${id}_anim`] ? 8 : 1;
       makePixelCutout(id, animUrl, true, this.cutoutMats, false, frames);
     }
     // Reuse imp & brute materials cleanly for mini & elite
@@ -1685,13 +1688,13 @@ export class HD2DRenderer {
     this.ensoMesh.renderOrder = 2;
     this.heroGroup.add(this.ensoMesh);
 
-    // Title Screen decorative showcase allies (visible only while state === 'title')
+    // Title Screen decorative showcase allies (visible only while state === 'title' — animated 8-frame idle breeze!)
     this.titleShowcase = new THREE.Group();
-    const s1 = new THREE.Mesh(this.unitAnim8GeoR[0], this.cutoutMats.hero_wanderer);
+    const s1 = new THREE.Mesh(this.unitAnim8GeoR[0], this.cutoutMats.hero_wanderer_idle || this.cutoutMats.hero_wanderer);
     s1.scale.set(2.60, 2.60, 1); s1.position.set(0, 1.24, 0.4); s1.rotation.x = -0.14; s1.castShadow = true; s1.receiveShadow = true;
-    const s2 = new THREE.Mesh(this.unitAnim8GeoR[0], this.cutoutMats.hero_mystic);
+    const s2 = new THREE.Mesh(this.unitAnim8GeoR[0], this.cutoutMats.hero_mystic_idle || this.cutoutMats.hero_mystic);
     s2.scale.set(2.56, 2.56, 1); s2.position.set(-2.5, 1.22, -0.6); s2.rotation.x = -0.14; s2.castShadow = true; s2.receiveShadow = true;
-    const s3 = new THREE.Mesh(this.unitAnim8GeoL[0], this.cutoutMats.hero_zealot);
+    const s3 = new THREE.Mesh(this.unitAnim8GeoL[0], this.cutoutMats.hero_zealot_idle || this.cutoutMats.hero_zealot);
     s3.scale.set(2.56, 2.56, 1); s3.position.set(2.5, 1.22, -0.6); s3.rotation.x = -0.14; s3.castShadow = true; s3.receiveShadow = true;
     const sh1 = makeContactShadow(1.36, 0.76); sh1.position.set(0, 0.024, 0.4);
     const sh2 = makeContactShadow(1.26, 0.70); sh2.position.set(-2.5, 0.024, -0.6);
@@ -1865,10 +1868,11 @@ export class HD2DRenderer {
     if (isTitle) {
       this.titleShowcase.visible = true;
       this.heroGroup.visible = false;
-      // Show crisp PixelLab 8-frame hero stance on Title Screen diorama
+      // Smooth 8-frame PixelLab idle breeze on Title Screen diorama heroes (staggered phase!)
       for (let i = 0; i < 3; i++) {
         const mesh = this.titleShowcase.children[i];
-        const targetGeo = i === 2 ? this.unitAnim8GeoL[0] : this.unitAnim8GeoR[0];
+        const fi = Math.floor(t * 6.5 + i * 2.7) & 7;
+        const targetGeo = i === 2 ? this.unitAnim8GeoL[fi] : this.unitAnim8GeoR[fi];
         if (mesh.geometry !== targetGeo) mesh.geometry = targetGeo;
       }
       const swayX = Math.sin(t * 0.25) * 2.2;
@@ -1978,7 +1982,9 @@ export class HD2DRenderer {
   // ==================== SYNC 3D POOLS WITH ENGINE STATE ====================
   syncHero(engine, t) {
     const p = engine.player;
-    const hKey = `hero_${engine.charDef?.id || engine.selectedCharId || 'wanderer'}`;
+    const moving = Math.hypot(p.vx, p.vy) > 18;
+    const baseKey = `hero_${engine.charDef?.id || engine.selectedCharId || 'wanderer'}`;
+    const hKey = (!moving && this.cutoutMats[`${baseKey}_idle`]) ? `${baseKey}_idle` : baseKey;
     const mat = this.cutoutMats[hKey] || this.cutoutMats.hero_wanderer;
     const fmat = this.flashMats[hKey] || this.flashMats.hero_wanderer;
     if (this.heroMesh.material !== mat) this.heroMesh.material = mat;
@@ -1988,12 +1994,11 @@ export class HD2DRenderer {
     const hz = this.toWorldZ(p.y);
     this.heroGroup.position.set(hx, 0, hz);
 
-    const moving = Math.hypot(p.vx, p.vy) > 18;
     const fc = mat.userData.frameCount || 1;
-    // Silky-smooth 8-frame PixelLab v3 walk cycle (~11.6 fps) while moving, crisp grounded F0 stance when idle!
+    // Silky-smooth 8-frame PixelLab v3 walk (~11.6 fps) when moving & 8-frame breeze idle (~6.8 fps) when standing!
     const frameIdx = moving
       ? (Math.floor(p.walkPhase / 1.12) & (fc - 1))
-      : 0;
+      : (hKey.endsWith('_idle') ? (Math.floor(t * 6.8) & (fc - 1)) : 0);
 
     // PixelLab frames already bake natural vertical walk bob & cloth flow -> keep mesh rock-steady on Contact AO shadow!
     const hop = 0;
@@ -2129,14 +2134,14 @@ export class HD2DRenderer {
 
   syncEnemiesAndCorpses(engine, t) {
     const sizeTable = {
-      mini: 1.06,
-      imp: 1.42,
-      spitter: 1.58,
-      dasher: 1.74,
-      mitosis: 1.58,
-      brute: 2.28,
-      elite: 2.62,
-      boss: 3.45,
+      mini: 1.15,
+      imp: 1.54,
+      spitter: 1.72,
+      dasher: 2.08,
+      mitosis: 1.72,
+      brute: 2.52,
+      elite: 2.90,
+      boss: 3.72,
     };
 
     const eList = engine.enemies || [];
@@ -2160,21 +2165,22 @@ export class HD2DRenderer {
         const faceLeft = engine.player.x < e.x ? -1 : 1;
         const sq = e.squash || 1;
         const isFloat = e.kind === 'spitter' || e.kind === 'mitosis' || e.kind === 'boss';
-        // Independent per-enemy 4-frame pixel animation driven by e.spin (organic staggered swarm motion!)
-        const animSpeed = (e.kind === 'dasher' && e.dashTime > 0) ? 4.2 : isFloat ? 2.1 : 2.6;
-        const eFrame = Math.floor(Math.abs(e.spin) * animSpeed) & 3;
         const efc = mat.userData.frameCount || 1;
+        // Independent per-enemy 8-frame PixelLab v3 animation driven by e.spin (organic staggered swarm motion!)
+        const animSpeed = (e.kind === 'dasher' && e.dashTime > 0) ? 6.4 : isFloat ? 3.8 : 4.6;
+        const eFrame = Math.floor(Math.abs(e.spin) * animSpeed) & (efc - 1);
 
-        const bob = isFloat
-          ? 0.16 + Math.sin(e.spin * 2.2) * 0.10
-          : Math.abs(Math.sin(e.spin * 3.8)) * 0.045;
-        const wob = isFloat ? Math.sin(e.spin * 1.6) * 0.04 : Math.sin(e.spin * 3.8) * 0.026;
+        // PixelLab v3 frames already bake natural stride bob/hover -> keep grounded monsters planted cleanly on AO shadow!
+        const bob = isFloat ? (0.14 + Math.sin(e.spin * 2.0) * 0.07) : 0;
+        const wob = 0;
 
         const sx = sq * h;
         const sy = Math.max(0.54, 2 - sq) * h;
-        const enemyGeo = efc > 1
-          ? (faceLeft < 0 ? this.unitAnimGeoL[eFrame] : this.unitAnimGeoR[eFrame])
-          : (faceLeft < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR);
+        const enemyGeo = efc === 8
+          ? (faceLeft < 0 ? this.unitAnim8GeoL[eFrame] : this.unitAnim8GeoR[eFrame])
+          : efc === 4
+            ? (faceLeft < 0 ? this.unitAnimGeoL[eFrame] : this.unitAnimGeoR[eFrame])
+            : (faceLeft < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR);
         if (slot.body.geometry !== enemyGeo) slot.body.geometry = enemyGeo;
         if (slot.flash.geometry !== enemyGeo) slot.flash.geometry = enemyGeo;
         slot.body.position.y = h * 0.46 + bob;
@@ -2217,7 +2223,8 @@ export class HD2DRenderer {
         const c = cList[i];
         const u = Math.max(0, c.life / c.maxLife);
         const mat = this.cutoutMats[c.kind] || this.cutoutMats.imp;
-        const cGeo = (mat.userData.frameCount || 1) > 1 ? this.unitAnimGeoR[0] : this.unitPlaneGeo;
+        const cfc = mat.userData.frameCount || 1;
+        const cGeo = cfc === 8 ? this.unitAnim8GeoR[0] : cfc === 4 ? this.unitAnimGeoR[0] : this.unitPlaneGeo;
         if (m.geometry !== cGeo) m.geometry = cGeo;
         m.visible = true;
         m.material.map = mat.map;
