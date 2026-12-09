@@ -431,25 +431,38 @@ export class InkRenderer {
     }
 
     const moving = Math.hypot(p.vx, p.vy) > 18;
-    const isFloatingHero = engine.charDef?.id === 'mystic';
-    const hop = isFloatingHero
-      ? Math.sin(engine.elapsed * 4.5) * 4.5 + 4
-      : (moving ? Math.abs(Math.sin(p.walkPhase)) * 5.5 : Math.sin(engine.elapsed * 3.5) * 1.4);
-    const tilt = moving ? Math.sin(p.walkPhase) * (isFloatingHero ? 0.05 : 0.085) : 0;
+    const walkOrder = [1, 0, 3, 2];
+    const frameIdx = moving
+      ? walkOrder[Math.floor(p.walkPhase / 1.55) & 3]
+      : (Math.floor(engine.elapsed * 2.1) % 2 === 0 ? 0 : 2);
+    const hop = moving ? Math.abs(Math.sin(p.walkPhase)) * 1.8 : 0;
+    const tilt = moving ? Math.sin(p.walkPhase) * 0.026 : 0;
     const faceDir = Math.cos(p.facing) < -0.1 ? -1 : 1;
 
     const hKey = this.getHeroSpriteKey(engine);
-    const sp = this.sprites[hKey];
-    const fsp = this.flashSprites[hKey];
+    const animSp = this.sprites[`${hKey}_anim`];
+    const animFsp = this.flashSprites[`${hKey}_anim`];
+    const sp = animSp || this.sprites[hKey];
+    const fsp = animSp ? animFsp : this.flashSprites[hKey];
     if (sp) {
-      const th = 76;
-      ctx.translate(p.x, p.y - 8 - hop);
+      const th = 84;
+      ctx.translate(p.x, p.y - 12 - hop);
       ctx.rotate(tilt);
       ctx.scale(faceDir * p.squash, Math.max(0.62, 2 - p.squash));
-      ctx.drawImage(sp, -th / 2, -th / 2, th, th);
-      if (p.hitFlash > 0 && fsp) {
-        ctx.globalAlpha = Math.min(0.85, p.hitFlash * 3.2);
-        ctx.drawImage(fsp, -th / 2, -th / 2, th, th);
+      if (animSp) {
+        const fw = animSp.width / 4;
+        const fh = animSp.height;
+        ctx.drawImage(animSp, frameIdx * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
+        if (p.hitFlash > 0 && fsp) {
+          ctx.globalAlpha = Math.min(0.85, p.hitFlash * 3.2);
+          ctx.drawImage(fsp, frameIdx * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
+        }
+      } else {
+        ctx.drawImage(sp, -th / 2, -th / 2, th, th);
+        if (p.hitFlash > 0 && fsp) {
+          ctx.globalAlpha = Math.min(0.85, p.hitFlash * 3.2);
+          ctx.drawImage(fsp, -th / 2, -th / 2, th, th);
+        }
       }
     } else {
       const bob = Math.sin(p.walkPhase) * 2.2;

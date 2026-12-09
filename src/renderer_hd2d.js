@@ -1396,7 +1396,7 @@ export class HD2DRenderer {
     this.flashMats = {};
     this.weaponMats = {};
 
-    const makePixelCutout = (key, imgUrl, needFlash, targetMap, basicUnlit = false) => {
+    const makePixelCutout = (key, imgUrl, needFlash, targetMap, basicUnlit = false, frameCount = 1) => {
       const dummyCv = document.createElement('canvas');
       dummyCv.width = 2;
       dummyCv.height = 2;
@@ -1422,6 +1422,7 @@ export class HD2DRenderer {
             roughness: 0.82,
             metalness: 0.04,
           });
+      mat.userData.frameCount = frameCount;
       targetMap[key] = mat;
 
       let flashMat = null;
@@ -1433,6 +1434,7 @@ export class HD2DRenderer {
           depthWrite: false,
           side: THREE.DoubleSide,
         });
+        flashMat.userData.frameCount = frameCount;
         this.flashMats[key] = flashMat;
       }
 
@@ -1452,6 +1454,12 @@ export class HD2DRenderer {
         freshTex.colorSpace = THREE.SRGBColorSpace;
         freshTex.magFilter = THREE.NearestFilter;
         freshTex.minFilter = THREE.NearestFilter;
+        if (frameCount > 1) {
+          freshTex.wrapS = THREE.ClampToEdgeWrapping;
+          freshTex.wrapT = THREE.ClampToEdgeWrapping;
+          freshTex.repeat.set(1 / frameCount, 1);
+          freshTex.offset.set(0, 0);
+        }
         freshTex.needsUpdate = true;
 
         mat.map = freshTex;
@@ -1472,6 +1480,12 @@ export class HD2DRenderer {
           freshFlashTex.colorSpace = THREE.SRGBColorSpace;
           freshFlashTex.magFilter = THREE.NearestFilter;
           freshFlashTex.minFilter = THREE.NearestFilter;
+          if (frameCount > 1) {
+            freshFlashTex.wrapS = THREE.ClampToEdgeWrapping;
+            freshFlashTex.wrapT = THREE.ClampToEdgeWrapping;
+            freshFlashTex.repeat.set(1 / frameCount, 1);
+            freshFlashTex.offset.set(0, 0);
+          }
           freshFlashTex.needsUpdate = true;
           flashMat.map = freshFlashTex;
           flashMat.needsUpdate = true;
@@ -1482,7 +1496,9 @@ export class HD2DRenderer {
     };
 
     for (const id of Object.keys(Q_HERO_SVGS)) {
-      makePixelCutout(`hero_${id}`, PIXEL_SPRITE_URLS[`hero_${id}`], true, this.cutoutMats);
+      const animUrl = PIXEL_SPRITE_URLS[`hero_${id}_anim`] || PIXEL_SPRITE_URLS[`hero_${id}`];
+      const frames = PIXEL_SPRITE_URLS[`hero_${id}_anim`] ? 4 : 1;
+      makePixelCutout(`hero_${id}`, animUrl, true, this.cutoutMats, false, frames);
     }
     for (const id of Object.keys(Q_ENEMY_SVGS)) {
       makePixelCutout(id, PIXEL_SPRITE_URLS[id], true, this.cutoutMats);
@@ -1670,13 +1686,13 @@ export class HD2DRenderer {
     // Title Screen decorative showcase allies (visible only while state === 'title')
     this.titleShowcase = new THREE.Group();
     const s1 = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.hero_wanderer);
-    s1.scale.set(1.96, 1.96, 1); s1.position.set(0, 0.94, 0.4); s1.rotation.x = -0.14; s1.castShadow = true; s1.receiveShadow = true;
+    s1.scale.set(2.26, 2.26, 1); s1.position.set(0, 1.09, 0.4); s1.rotation.x = -0.14; s1.castShadow = true; s1.receiveShadow = true;
     const s2 = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.hero_mystic);
-    s2.scale.set(1.92, 1.92, 1); s2.position.set(-2.5, 1.02, -0.6); s2.rotation.x = -0.14; s2.castShadow = true; s2.receiveShadow = true;
+    s2.scale.set(2.22, 2.22, 1); s2.position.set(-2.5, 1.07, -0.6); s2.rotation.x = -0.14; s2.castShadow = true; s2.receiveShadow = true;
     const s3 = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.hero_zealot);
-    s3.scale.set(1.90, 1.90, 1); s3.position.set(2.5, 0.92, -0.6); s3.rotation.x = -0.14; s3.castShadow = true; s3.receiveShadow = true;
+    s3.scale.set(2.22, 2.22, 1); s3.position.set(2.5, 1.07, -0.6); s3.rotation.x = -0.14; s3.castShadow = true; s3.receiveShadow = true;
     const sh1 = makeContactShadow(1.36, 0.76); sh1.position.set(0, 0.024, 0.4);
-    const sh2 = makeContactShadow(1.22, 0.68); sh2.position.set(-2.5, 0.024, -0.6);
+    const sh2 = makeContactShadow(1.26, 0.70); sh2.position.set(-2.5, 0.024, -0.6);
     const sh3 = makeContactShadow(1.34, 0.74); sh3.position.set(2.5, 0.024, -0.6);
     this.titleShowcase.add(s1, s2, s3, sh1, sh2, sh3);
     this.scene.add(this.titleShowcase);
@@ -1847,7 +1863,15 @@ export class HD2DRenderer {
     if (isTitle) {
       this.titleShowcase.visible = true;
       this.heroGroup.visible = false;
-      this.titleShowcase.children[1].position.y = 0.96 + Math.sin(t * 3.2) * 0.14;
+      // Gentle 2-frame Octopath idle breathing on Title Screen showcase heroes (F0 <-> F2)
+      const heroKeys = ['hero_wanderer', 'hero_mystic', 'hero_zealot'];
+      for (let i = 0; i < heroKeys.length; i++) {
+        const hm = this.cutoutMats[heroKeys[i]];
+        if (hm?.map && hm.userData.frameCount > 1) {
+          const breatheFrame = Math.floor(t * 2.1 + i * 0.65) % 2 === 0 ? 0 : 2;
+          hm.map.offset.x = breatheFrame / hm.userData.frameCount;
+        }
+      }
       const swayX = Math.sin(t * 0.25) * 2.2;
       this.camera.position.set(swayX, 9.8, 18.8);
       this.camera.lookAt(swayX * 0.5, 0.65, -0.8);
@@ -1966,27 +1990,38 @@ export class HD2DRenderer {
     this.heroGroup.position.set(hx, 0, hz);
 
     const moving = Math.hypot(p.vx, p.vy) > 18;
-    const isFloat = engine.charDef?.id === 'mystic';
-    const hop = isFloat
-      ? Math.sin(t * 4.5) * 0.14 + 0.14
-      : (moving ? Math.abs(Math.sin(p.walkPhase)) * 0.18 : Math.sin(t * 3.5) * 0.035);
-    const tilt = moving ? Math.sin(p.walkPhase) * (isFloat ? 0.05 : 0.085) : 0;
+    // Classic 4-frame Octopath Traveler walk cycle [Stride A -> Contact -> Stride B -> Passing] + 2-frame idle breathe [F0 <-> F2]
+    const walkOrder = [1, 0, 3, 2];
+    const frameIdx = moving
+      ? walkOrder[Math.floor(p.walkPhase / 1.55) & 3]
+      : (Math.floor(t * 2.1) % 2 === 0 ? 0 : 2);
+    const fc = mat.userData.frameCount || 1;
+    if (fc > 1 && mat.map) {
+      const uOff = frameIdx / fc;
+      if (mat.map.offset.x !== uOff) mat.map.offset.x = uOff;
+      if (fmat?.map && fmat.map.offset.x !== uOff) fmat.map.offset.x = uOff;
+    }
+
+    // Grounded subtle stride bounce & natural lean (real leg animation replaces old chess-piece hopping!)
+    const hop = moving ? Math.abs(Math.sin(p.walkPhase)) * 0.045 : 0;
+    const tilt = moving ? Math.sin(p.walkPhase) * 0.024 : 0;
     const faceDir = Math.cos(p.facing) < -0.1 ? -1 : 1;
     const heroGeo = faceDir < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR;
     if (this.heroMesh.geometry !== heroGeo) this.heroMesh.geometry = heroGeo;
     if (this.heroFlashMesh.geometry !== heroGeo) this.heroFlashMesh.geometry = heroGeo;
-    const sqX = p.squash * 1.94;
-    const sqY = Math.max(0.62, 2 - p.squash) * 1.94;
+    const heroH = 2.18;
+    const sqX = p.squash * heroH;
+    const sqY = Math.max(0.62, 2 - p.squash) * heroH;
 
     const invulnPulse = p.invuln > 0 && Math.floor(t * 20) % 2 === 0 && p.dashTime <= 0;
     this.heroMesh.visible = true;
-    this.heroMesh.position.y = 0.90 + hop;
+    this.heroMesh.position.y = 1.04 + hop;
     this.heroMesh.rotation.z = tilt;
     this.heroMesh.scale.set(sqX, sqY, 1);
 
-    // Dynamic grounding Contact AO Shadow beneath hero's feet (shrinks gently when hopping/floating!)
-    const shadowScale = Math.max(0.68, 1 - hop * 0.65);
-    this.heroContactShadow.scale.set(1.32 * shadowScale, 0.74 * shadowScale, 1);
+    // Dynamic grounding Contact AO Shadow beneath hero's feet (shrinks gently when stepping!)
+    const shadowScale = Math.max(0.84, 1 - hop * 0.8);
+    this.heroContactShadow.scale.set(1.26 * shadowScale, 0.70 * shadowScale, 1);
 
     if (p.hitFlash > 0 || invulnPulse) {
       this.heroFlashMesh.visible = true;
@@ -2020,10 +2055,11 @@ export class HD2DRenderer {
       if (i < aList.length) {
         const ai = aList[i];
         m.visible = true;
+        if (m.geometry !== heroGeo) m.geometry = heroGeo;
         m.material.map = mat.map;
         m.material.opacity = ai.alpha * 0.38;
-        m.position.set(this.toWorldX(ai.x), 0.85, this.toWorldZ(ai.y));
-        m.scale.set(faceDir * 1.65, 1.65, 1);
+        m.position.set(this.toWorldX(ai.x), 1.02, this.toWorldZ(ai.y));
+        m.scale.set(heroH * 0.96, heroH * 0.96, 1);
       } else {
         m.visible = false;
       }

@@ -519,12 +519,15 @@ export function createCalligraphyEnsoCanvas(size = 520, R = 186) {
   return cv;
 }
 
-const pxUrl = (name) => new URL(`../assets/pixel/${name}.webp?v=2`, import.meta.url).href;
+const pxUrl = (name) => new URL(`../assets/pixel/${name}.webp?v=3`, import.meta.url).href;
 
 export const PIXEL_SPRITE_URLS = {
   hero_wanderer: pxUrl('hero_wanderer'),
   hero_mystic: pxUrl('hero_mystic'),
   hero_zealot: pxUrl('hero_zealot'),
+  hero_wanderer_anim: pxUrl('hero_wanderer_anim'),
+  hero_mystic_anim: pxUrl('hero_mystic_anim'),
+  hero_zealot_anim: pxUrl('hero_zealot_anim'),
   imp: pxUrl('imp'),
   mini: pxUrl('imp'),
   dasher: pxUrl('dasher'),
@@ -553,6 +556,7 @@ export function loadQSpritePack(onEntryLoaded) {
 
   const pixelNeedFlash = new Set([
     'hero_wanderer', 'hero_mystic', 'hero_zealot',
+    'hero_wanderer_anim', 'hero_mystic_anim', 'hero_zealot_anim',
     'imp', 'mini', 'dasher', 'spitter', 'mitosis', 'brute', 'elite', 'boss',
   ]);
   const byPixelUrl = new Map();
