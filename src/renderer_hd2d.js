@@ -511,24 +511,79 @@ export class HD2DRenderer {
     const pineLeafTex = makeFoliageTex(['#436B46', '#315436', '#223D27', '#16291B']);
 
     const matOuter = new THREE.MeshStandardMaterial({ map: outerStoneTex, roughness: 0.94 });
+    const maxAniso = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    const texLoader = new THREE.TextureLoader();
+
+    const loadRepeatTex = (relPath, repX, repY, onReady) => {
+      const url = new URL(relPath, import.meta.url).href;
+      texLoader.load(url, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(repX, repY);
+        tex.anisotropy = maxAniso;
+        onReady(tex);
+      });
+    };
+
     const matSand = new THREE.MeshStandardMaterial({ color: '#E5D8C2', roughness: 0.96 });
-    const sandUrl = new URL('../assets/karesansui-sand.webp', import.meta.url).href;
-    new THREE.TextureLoader().load(sandUrl, (sand) => {
-      sand.colorSpace = THREE.SRGBColorSpace;
-      sand.wrapS = sand.wrapT = THREE.RepeatWrapping;
-      sand.repeat.set(8, 6);
-      sand.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
+    loadRepeatTex('../assets/karesansui-sand.webp', 8, 6, (sand) => {
       matSand.color.set('#FFFFFF');
       matSand.map = sand;
       matSand.needsUpdate = true;
     });
-    const matFlagstone = new THREE.MeshStandardMaterial({ map: flagstoneTex, roughness: 0.88 });
+
+    // Organic feathered left/right stone-edge alphaMap so the flagstone path blends softly into sand
+    const pathAlphaCv = document.createElement('canvas');
+    pathAlphaCv.width = 256;
+    pathAlphaCv.height = 512;
+    const pactx = pathAlphaCv.getContext('2d');
+    pactx.fillStyle = '#000000';
+    pactx.fillRect(0, 0, 256, 512);
+    pactx.fillStyle = '#FFFFFF';
+    pactx.fillRect(14, 0, 228, 512);
+    // Subtle chipped stone edge contour along left & right borders
+    for (let y = 0; y < 512; y += 8) {
+      const nL = 5 + ((Math.sin(y * 0.13) + Math.cos(y * 0.37)) * 4.5 + 4.5);
+      const nR = 5 + ((Math.cos(y * 0.17 + 1.1) + Math.sin(y * 0.41)) * 4.5 + 4.5);
+      pactx.fillStyle = 'rgba(255,255,255,0.68)';
+      pactx.fillRect(14 - nL, y, nL + 2, 9);
+      pactx.fillRect(240, y, nR + 2, 9);
+    }
+    const pathAlphaTex = new THREE.CanvasTexture(pathAlphaCv);
+
+    const matFlagstone = new THREE.MeshStandardMaterial({
+      map: flagstoneTex,
+      alphaMap: pathAlphaTex,
+      transparent: true,
+      roughness: 0.88,
+    });
+    loadRepeatTex('../assets/flagstone-moss.webp', 1.35, 6.2, (flag) => {
+      matFlagstone.map = flag;
+      matFlagstone.bumpMap = flag;
+      matFlagstone.bumpScale = 0.085;
+      matFlagstone.needsUpdate = true;
+    });
+
     const matPlasterWall = new THREE.MeshStandardMaterial({ map: plasterWallTex, roughness: 0.88 });
+    loadRepeatTex('../assets/temple-wall-moss.webp', 3.4, 1, (wall) => {
+      matPlasterWall.map = wall;
+      matPlasterWall.bumpMap = wall;
+      matPlasterWall.bumpScale = 0.055;
+      matPlasterWall.needsUpdate = true;
+    });
+
     const matRoof = new THREE.MeshStandardMaterial({ map: roofTileTex, roughness: 0.78 });
+    loadRepeatTex('../assets/clay-roof-tiles.webp', 4.6, 1.35, (roof) => {
+      matRoof.map = roof;
+      matRoof.bumpMap = roof;
+      matRoof.bumpScale = 0.08;
+      matRoof.needsUpdate = true;
+    });
+
     const matRedTimber = new THREE.MeshStandardMaterial({ map: redTimberTex, roughness: 0.72 });
     const matDarkWood = new THREE.MeshStandardMaterial({ map: darkWoodTex, roughness: 0.84 });
-    const matStone = new THREE.MeshStandardMaterial({ color: '#6E6D68', roughness: 0.92 });
-    const matStoneDark = new THREE.MeshStandardMaterial({ color: '#4B4B4A', roughness: 0.92 });
+    const matStone = new THREE.MeshStandardMaterial({ color: '#7D7B74', roughness: 0.92 });
+    const matStoneDark = new THREE.MeshStandardMaterial({ color: '#585650', roughness: 0.92 });
     const matGold = new THREE.MeshStandardMaterial({ color: '#E4B64B', roughness: 0.4, metalness: 0.55 });
     const matBronze = new THREE.MeshStandardMaterial({ color: '#4A4338', roughness: 0.55, metalness: 0.5 });
     this.matWindow = new THREE.MeshStandardMaterial({
@@ -564,12 +619,138 @@ export class HD2DRenderer {
     arenaFloor.receiveShadow = true;
     this.scene.add(arenaFloor);
 
-    // North-South Temple Flagstone Processional Path leading straight up to the Temple Hall!
-    const pathV = new THREE.Mesh(new THREE.PlaneGeometry(4.4, ARENA_H * WORLD_SCALE - 0.4), matFlagstone);
+    // North-South Mossy Weathered Flagstone Processional Path leading straight up to the Temple Hall!
+    const pathV = new THREE.Mesh(new THREE.PlaneGeometry(4.65, ARENA_H * WORLD_SCALE - 0.15), matFlagstone);
     pathV.rotation.x = -Math.PI / 2;
     pathV.position.y = 0.012;
     pathV.receiveShadow = true;
     this.scene.add(pathV);
+
+    // Subtle organic moss tufts & weathered edge pebbles hugging the flagstone border + north wall foot
+    const mossPatchCv = document.createElement('canvas');
+    mossPatchCv.width = 128;
+    mossPatchCv.height = 128;
+    const mpctx = mossPatchCv.getContext('2d');
+    const mpGrad = mpctx.createRadialGradient(64, 64, 8, 64, 64, 58);
+    mpGrad.addColorStop(0, 'rgba(84, 108, 60, 0.72)');
+    mpGrad.addColorStop(0.55, 'rgba(98, 122, 68, 0.44)');
+    mpGrad.addColorStop(1, 'rgba(84, 108, 60, 0)');
+    mpctx.fillStyle = mpGrad;
+    mpctx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 42; i++) {
+      const a = (i * 2.39996) % (Math.PI * 2);
+      const r = 6 + ((i * 19) % 44);
+      mpctx.fillStyle = i % 2 === 0 ? 'rgba(62, 86, 44, 0.48)' : 'rgba(118, 138, 76, 0.42)';
+      mpctx.beginPath();
+      mpctx.arc(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 3 + (i % 5), 0, Math.PI * 2);
+      mpctx.fill();
+    }
+    const mossPatchTex = new THREE.CanvasTexture(mossPatchCv);
+    mossPatchTex.colorSpace = THREE.SRGBColorSpace;
+    const mossPatchMat = new THREE.MeshStandardMaterial({
+      map: mossPatchTex,
+      transparent: true,
+      roughness: 0.96,
+      depthWrite: false,
+    });
+    const mossPlacements = [
+      // Along left & right edges of the bluestone walkway
+      [-2.25, -8.8, 1.35], [2.25, -7.2, 1.25], [-2.28, -4.1, 1.15], [2.22, -2.5, 1.3],
+      [-2.24, 1.4, 1.2], [2.28, 3.2, 1.4], [-2.26, 6.4, 1.3], [2.24, 8.2, 1.25],
+      // Along north stone wall foot & stairway corners
+      [-6.8, -HALF_H + 0.35, 1.85], [-4.2, -HALF_H + 0.3, 1.5], [4.3, -HALF_H + 0.32, 1.65],
+      [7.6, -HALF_H + 0.36, 1.9], [11.2, -HALF_H + 0.34, 1.7], [-11.5, -HALF_H + 0.34, 1.65],
+    ];
+    const mossPlaneGeo = new THREE.PlaneGeometry(1, 1);
+    for (const [mx, mz, ms] of mossPlacements) {
+      const mm = new THREE.Mesh(mossPlaneGeo, mossPatchMat);
+      mm.rotation.set(-Math.PI / 2, 0, mx * 1.3 + mz * 0.7);
+      mm.scale.set(ms, ms * 0.82, 1);
+      mm.position.set(mx, 0.015, mz);
+      mm.receiveShadow = true;
+      this.scene.add(mm);
+    }
+
+    // Concentric Karesansui raked-sand ripple decal around Zen boulders
+    const rippleCv = document.createElement('canvas');
+    rippleCv.width = 256;
+    rippleCv.height = 256;
+    const rctx = rippleCv.getContext('2d');
+    for (let r = 34; r <= 118; r += 12) {
+      const alpha = (1 - (r - 34) / 96) * 0.28;
+      rctx.strokeStyle = `rgba(116, 102, 82, ${alpha.toFixed(3)})`;
+      rctx.lineWidth = 3.2;
+      rctx.beginPath();
+      rctx.ellipse(128, 128, r, r * 0.84, 0, 0, Math.PI * 2);
+      rctx.stroke();
+      rctx.strokeStyle = `rgba(255, 250, 238, ${(alpha * 0.75).toFixed(3)})`;
+      rctx.lineWidth = 1.8;
+      rctx.beginPath();
+      rctx.ellipse(128, 126, r - 2.5, (r - 2.5) * 0.84, 0, 0, Math.PI * 2);
+      rctx.stroke();
+    }
+    const rippleTex = new THREE.CanvasTexture(rippleCv);
+    rippleTex.colorSpace = THREE.SRGBColorSpace;
+    const rippleMat = new THREE.MeshStandardMaterial({
+      map: rippleTex,
+      transparent: true,
+      roughness: 0.96,
+      depthWrite: false,
+    });
+
+    // Dappled maple-branch canopy shadow projected gently onto the white Karesansui sand corners
+    const canopyShadowCv = document.createElement('canvas');
+    canopyShadowCv.width = 512;
+    canopyShadowCv.height = 512;
+    const csctx = canopyShadowCv.getContext('2d');
+    csctx.save();
+    csctx.translate(470, 50);
+    csctx.strokeStyle = 'rgba(26, 32, 46, 0.24)';
+    csctx.lineCap = 'round';
+    const branches = [
+      [[0, 0], [-140, 85], [-290, 145]],
+      [[-95, 58], [-195, 185], [-265, 275]],
+      [[-45, 32], [-95, 190], [-145, 330]],
+      [[-150, 92], [-270, 62], [-370, 96]],
+    ];
+    for (const br of branches) {
+      csctx.lineWidth = 12;
+      csctx.beginPath();
+      csctx.moveTo(br[0][0], br[0][1]);
+      csctx.quadraticCurveTo(br[1][0], br[1][1], br[2][0], br[2][1]);
+      csctx.stroke();
+      for (let k = 0; k < 24; k++) {
+        const t = 0.22 + (k / 24) * 0.82;
+        const bx = (1 - t) * (1 - t) * br[0][0] + 2 * (1 - t) * t * br[1][0] + t * t * br[2][0];
+        const by = (1 - t) * (1 - t) * br[0][1] + 2 * (1 - t) * t * br[1][1] + t * t * br[2][1];
+        const ox = Math.sin(k * 4.7) * 34;
+        const oy = Math.cos(k * 3.9) * 30;
+        const rad = 12 + (k % 5) * 4;
+        const g = csctx.createRadialGradient(bx + ox, by + oy, 2, bx + ox, by + oy, rad);
+        g.addColorStop(0, 'rgba(28, 34, 48, 0.22)');
+        g.addColorStop(1, 'rgba(28, 34, 48, 0)');
+        csctx.fillStyle = g;
+        csctx.beginPath();
+        csctx.arc(bx + ox, by + oy, rad, 0, Math.PI * 2);
+        csctx.fill();
+      }
+    }
+    csctx.restore();
+    const canopyShadowTex = new THREE.CanvasTexture(canopyShadowCv);
+    const canopyShadowMat = new THREE.MeshBasicMaterial({
+      map: canopyShadowTex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+    });
+    const neShadow = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 9.5), canopyShadowMat);
+    neShadow.rotation.x = -Math.PI / 2;
+    neShadow.position.set(10.6, 0.016, -6.2);
+    this.scene.add(neShadow);
+    const swShadow = new THREE.Mesh(new THREE.PlaneGeometry(10.5, 8.8), canopyShadowMat);
+    swShadow.rotation.set(-Math.PI / 2, 0, Math.PI);
+    swShadow.position.set(-10.8, 0.016, 6.4);
+    this.scene.add(swShadow);
 
     // Subtle recessed Zen stone circle in the courtyard center (kept pale so it never competes with hero's Enso pickup ring)
     const centerStoneRing = new THREE.Mesh(
@@ -587,31 +768,89 @@ export class HD2DRenderer {
     addBox(0.42, 0.24, ARENA_H * WORLD_SCALE + 0.6, matStone, -HALF_W - 0.21, 0.12, 0);
     addBox(0.42, 0.24, ARENA_H * WORLD_SCALE + 0.6, matStone, HALF_W + 0.21, 0.12, 0);
 
-    // Weathered stone and moss sit outside the playable sand.
-    const gardenRock = new THREE.DodecahedronGeometry(0.6, 0);
-    const mossStone = new THREE.MeshStandardMaterial({ color: '#68705B', roughness: 0.75 });
-    const edgeRocks = [
-      [-HALF_W - 1.1, -6.1, 1.3], [-HALF_W - 1.5, -5.4, 0.9],
-      [HALF_W + 1.0, 3.9, 1.4], [HALF_W + 1.4, 4.7, 0.8],
-      [-4.7, HALF_H + 1.1, 1.1], [-5.5, HALF_H + 1.3, 0.8],
+    // Hand-painted HD-2D Mossy Zen Boulders + Concentric Sand Ripples framing visible courtyard edges!
+    const zenRockMat = new THREE.MeshStandardMaterial({
+      color: '#FFFFFF',
+      alphaTest: 0.35,
+      transparent: true,
+      roughness: 0.86,
+      side: THREE.DoubleSide,
+    });
+    const zenRockUrl = new URL('../assets/moss-zen-rock.webp', import.meta.url).href;
+    texLoader.load(zenRockUrl, (rt) => {
+      rt.colorSpace = THREE.SRGBColorSpace;
+      rt.anisotropy = maxAniso;
+      zenRockMat.map = rt;
+      zenRockMat.needsUpdate = true;
+    });
+    const zenRockSpots = [
+      // Scenic courtyard edge placements visible during gameplay (outside playable clamp so zero collision!)
+      { x: 10.6, z: -HALF_H + 0.15, w: 3.1, flip: 1, ripple: 4.8 },
+      { x: -9.8, z: -HALF_H + 0.18, w: 2.7, flip: -1, ripple: 4.2 },
+      { x: 13.8, z: 3.4, w: 3.2, flip: 1, ripple: 5.0 },
+      { x: -13.6, z: 2.8, w: 2.8, flip: -1, ripple: 4.4 },
+      { x: 7.4, z: HALF_H - 0.1, w: 3.3, flip: 1, ripple: 5.2 },
+      { x: -7.6, z: HALF_H - 0.1, w: 2.9, flip: -1, ripple: 4.6 },
     ];
-    for (const [x, z, scale] of edgeRocks) {
-      const rock = new THREE.Mesh(gardenRock, mossStone);
-      rock.position.set(x, 0.17 * scale, z);
-      rock.scale.set(scale, 0.55 * scale, 0.83 * scale);
-      rock.rotation.y = z * 0.7;
-      rock.receiveShadow = true;
-      rock.castShadow = true;
-      this.scene.add(rock);
+    for (const spot of zenRockSpots) {
+      const h = spot.w * (397 / 512);
+      const rm = new THREE.Mesh(new THREE.PlaneGeometry(spot.w, h), zenRockMat);
+      rm.position.set(spot.x, h * 0.44, spot.z);
+      rm.scale.x = spot.flip;
+      rm.rotation.x = -0.22;
+      rm.castShadow = true;
+      rm.receiveShadow = true;
+      this.scene.add(rm);
+
+      const rp = new THREE.Mesh(new THREE.PlaneGeometry(spot.ripple, spot.ripple), rippleMat);
+      rp.rotation.x = -Math.PI / 2;
+      rp.position.set(spot.x, 0.011, spot.z + 0.15);
+      rp.receiveShadow = true;
+      this.scene.add(rp);
     }
 
     // --- NORTH: GRAND CRIMSON-PILLAR ZEN TEMPLE HALL ("墨 禅 寺") ---
     const northZ = -HALF_H - 1.1;
-    // Whitewashed plaster temple walls flanking the central stone stairway
-    addBox(12.2, 1.85, 0.55, matPlasterWall, -10.8, 0.92, northZ);
-    addBox(12.2, 1.85, 0.55, matPlasterWall, 10.8, 0.92, northZ);
-    addBox(12.8, 0.28, 0.9, matRoof, -10.8, 1.96, northZ);
-    addBox(12.8, 0.28, 0.9, matRoof, 10.8, 1.96, northZ);
+    // Whitewashed plaster & mossy stone-base temple walls flanking the central stone stairway
+    addBox(12.2, 1.95, 0.55, matPlasterWall, -10.8, 0.98, northZ);
+    addBox(12.2, 1.95, 0.55, matPlasterWall, 10.8, 0.98, northZ);
+    // Pitched overhanging Kawara clay tile eaves tilted slightly toward camera so tiles shine clearly!
+    const addWallEave = (x) => {
+      const eave = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.24, 1.38), matRoof);
+      eave.position.set(x, 2.08, northZ + 0.14);
+      eave.rotation.x = 0.34;
+      eave.castShadow = true;
+      eave.receiveShadow = true;
+      this.scene.add(eave);
+      // Dark clay ridge beam along roof crest
+      addBox(12.8, 0.18, 0.24, matStoneDark, x, 2.34, northZ - 0.45);
+    };
+    addWallEave(-10.8);
+    addWallEave(10.8);
+
+    // Warm low temple veranda candles flanking the north stairway (casts cozy amber light at dusk/night!)
+    const addStepCandle = (x, z) => {
+      addBox(0.32, 0.1, 0.32, matStoneDark, x, 0.05, z);
+      addBox(0.14, 0.34, 0.14, new THREE.MeshStandardMaterial({ color: '#EFE5CE', roughness: 0.7 }), x, 0.27, z);
+      const flameMat = new THREE.MeshStandardMaterial({
+        color: '#FFE699',
+        emissive: '#FF8C2A',
+        emissiveIntensity: 2.2,
+        roughness: 0.2,
+      });
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), flameMat);
+      flame.scale.set(0.85, 1.45, 0.85);
+      flame.position.set(x, 0.52, z);
+      this.scene.add(flame);
+      const pl = new THREE.PointLight('#FF9638', 0.9, 8.5, 1.8);
+      pl.position.set(x, 0.72, z + 0.18);
+      this.scene.add(pl);
+      this.lanternLights.push({ pl, bulbMat: flameMat });
+    };
+    addStepCandle(-3.45, northZ + 1.05);
+    addStepCandle(3.45, northZ + 1.05);
+    addStepCandle(-1.75, northZ + 0.15);
+    addStepCandle(1.75, northZ + 0.15);
 
     // 3-Step Carved Stone Temple Staircase + Raised Stone Terrace
     addBox(6.8, 0.28, 1.2, matStone, 0, 0.14, northZ + 0.5);
