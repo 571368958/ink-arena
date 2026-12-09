@@ -206,10 +206,10 @@ export class HD2DRenderer {
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
     this.sunLight.shadow.camera.far = 75;
-    this.sunLight.shadow.camera.left = -24;
-    this.sunLight.shadow.camera.right = 24;
-    this.sunLight.shadow.camera.top = 22;
-    this.sunLight.shadow.camera.bottom = -22;
+    this.sunLight.shadow.camera.left = -28;
+    this.sunLight.shadow.camera.right = 28;
+    this.sunLight.shadow.camera.top = 24;
+    this.sunLight.shadow.camera.bottom = -24;
     this.sunLight.shadow.bias = -0.0005;
     this.sunLight.shadow.normalBias = 0.03;
     this.scene.add(this.sunLight);
@@ -261,11 +261,11 @@ export class HD2DRenderer {
         if (l.halo) l.halo.material.opacity = 0.28;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.color.set('#FFDA8E');
-        sh.baseOpacity = 0.19;
+        sh.mat.color.set('#FFE0A2');
+        sh.baseOpacity = 0.07;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = bk.isForeground ? 0.16 : 0.28;
+        bk.baseOpacity = 0.18;
       }
     } else if (mode === 'dusk') {
       this.scene.background.set('#C97B5E');
@@ -288,11 +288,11 @@ export class HD2DRenderer {
         if (l.halo) l.halo.material.opacity = 0.46;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.color.set('#FFB46B');
-        sh.baseOpacity = 0.20;
+        sh.mat.color.set('#FFBA78');
+        sh.baseOpacity = 0.09;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = bk.isForeground ? 0.34 : 0.48;
+        bk.baseOpacity = 0.34;
       }
     } else {
       // Signature Octopath Traveler II Moonlit Night: deep twilight indigo + crisp hero lantern + distinct upper bokeh orbs!
@@ -317,11 +317,11 @@ export class HD2DRenderer {
         if (l.halo) l.halo.material.opacity = isCandle ? 0.32 : 0.44;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.color.set('#84C2FF');
-        sh.baseOpacity = 0.30;
+        sh.mat.color.set('#7BB4F5');
+        sh.baseOpacity = 0.11;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = bk.isForeground ? 0.36 : 0.88;
+        bk.baseOpacity = 0.56;
       }
     }
   }
@@ -734,8 +734,8 @@ export class HD2DRenderer {
     // A) Grand Sculpted Double-Tier Curved-Eave Wuxia Temple Hall (古刹正殿 · 飞檐翘角!)
     loadGlbInstances('../assets/models/temple_hall.glb', [
       { x: 0, y: 0.0, z: northZ - 3.6, s: 1.28 },
-      // Companion side shrine pavilion on north-west terrace (just like the cottage next to the church in screenshot!)
-      { x: -11.6, y: 1.38, z: northZ - 3.2, s: 0.74, ry: 0.14 },
+      // Companion side shrine pavilion resting straight & flush on the upper north-west terrace (no overhanging stairs, no skew!)
+      { x: -13.2, y: 0.36, z: northZ - 5.4, s: 0.78, ry: 0.0 },
     ]);
 
     // Warm temple entrance & porch glow lights
@@ -1013,26 +1013,19 @@ export class HD2DRenderer {
       l.halo = sp;
     }
 
-    // 2. Background & Foreground 3D Circular Bokeh Orbs (crisp distinct f/1.4 lens circles visible above the north wall eaves!)
+    // 2. Distant Horizon 3D Circular Bokeh Orbs (anchored far behind temple & mountains -> NEVER clips into walls or doors!)
     this.bokehGroup = new THREE.Group();
     this.scene.add(this.bokehGroup);
     this.bokehOrbs = [];
     const bokehPalette = ['#FFD486', '#FFA94D', '#FFEBB8', '#FFC06E', '#FFE09E', '#A4CEFF'];
-    // Clustered distinct circular aperture bokeh discs sitting right behind the north eaves & distant temple hills!
     const bgBokehSpecs = [
-      // Top-right distant temple town window pairs (iconic Octopath Traveler II bokeh silhouette!)
-      [5.4, 2.75, northZ - 1.4, 0.62, 0], [6.2, 2.78, northZ - 1.5, 0.58, 2],
-      [7.4, 3.35, northZ - 2.0, 0.92, 1], [8.5, 3.28, northZ - 2.1, 0.85, 0],
-      [9.6, 2.90, northZ - 1.7, 0.72, 3], [10.4, 2.86, northZ - 1.7, 0.66, 2],
-      [6.8, 3.85, northZ - 2.4, 0.88, 4], [11.5, 3.55, northZ - 2.2, 1.05, 1],
-      [12.7, 3.10, northZ - 1.9, 0.78, 0], [8.1, 2.48, northZ - 1.2, 0.52, 2],
-      [10.9, 2.52, northZ - 1.3, 0.55, 0], [4.5, 3.25, northZ - 1.9, 0.68, 4],
-      // Top-left distant village & moonlight bokeh orbs
-      [-5.3, 2.82, northZ - 1.5, 0.64, 0], [-6.1, 2.80, northZ - 1.5, 0.58, 2],
-      [-7.4, 3.40, northZ - 2.1, 0.94, 1], [-8.6, 3.22, northZ - 2.0, 0.82, 0],
-      [-9.8, 2.85, northZ - 1.6, 0.70, 5], [-10.8, 3.50, northZ - 2.2, 0.98, 3],
-      [-6.8, 3.80, northZ - 2.4, 0.84, 4], [-12.2, 3.05, northZ - 1.8, 0.74, 0],
-      [-4.4, 3.15, northZ - 1.8, 0.60, 2], [-8.0, 2.46, northZ - 1.2, 0.50, 1],
+      // Distant upper mountain-town lantern bokeh strictly behind the north temple & treetops
+      [8.5,  5.6, northZ - 14.0, 0.85, 0], [10.4, 5.9, northZ - 14.5, 0.75, 2],
+      [13.2, 6.2, northZ - 15.0, 1.05, 1], [15.4, 5.4, northZ - 14.2, 0.82, 3],
+      [17.8, 6.6, northZ - 15.5, 0.96, 4], [11.8, 6.8, northZ - 16.0, 0.90, 0],
+      [-8.8,  5.7, northZ - 14.0, 0.84, 0], [-10.8, 6.1, northZ - 14.6, 0.78, 2],
+      [-13.8, 6.4, northZ - 15.2, 1.02, 1], [-16.2, 5.5, northZ - 14.4, 0.82, 5],
+      [-18.4, 6.7, northZ - 15.6, 0.92, 3], [-12.0, 7.0, northZ - 16.2, 0.88, 4],
     ];
     for (let i = 0; i < bgBokehSpecs.length; i++) {
       const [bx, by, bz, sc, ci] = bgBokehSpecs[i];
@@ -1040,7 +1033,7 @@ export class HD2DRenderer {
         map: this.bokehTex,
         color: bokehPalette[ci % bokehPalette.length],
         transparent: true,
-        opacity: 0.2,
+        opacity: 0.18,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
@@ -1055,61 +1048,34 @@ export class HD2DRenderer {
         baseY: by,
         baseZ: bz,
         baseScale: sc,
-        baseOpacity: 0.2,
+        baseOpacity: 0.18,
         phase: i * 1.17,
         isForeground: false,
       });
     }
-    // 4 soft large foreground out-of-focus bokeh orbs framing bottom corners
-    const fgBokehSpecs = [
-      [-8.2, 0.9, 8.8, 2.6, 1], [-5.8, 0.65, 9.5, 1.9, 0],
-      [7.8, 0.85, 8.6, 2.8, 1], [5.4, 0.6, 9.4, 1.8, 2],
-    ];
-    for (let i = 0; i < fgBokehSpecs.length; i++) {
-      const [bx, by, bz, sc, ci] = fgBokehSpecs[i];
-      const mat = new THREE.SpriteMaterial({
-        map: this.bokehTex,
-        color: bokehPalette[ci % bokehPalette.length],
-        transparent: true,
-        opacity: 0.15,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const sp = new THREE.Sprite(mat);
-      sp.position.set(bx, by, bz);
-      sp.scale.set(sc, sc, 1);
-      this.bokehGroup.add(sp);
-      this.bokehOrbs.push({
-        sp,
-        mat,
-        baseX: bx,
-        baseY: by,
-        baseZ: bz,
-        baseScale: sc,
-        baseOpacity: 0.15,
-        phase: 20 + i * 1.9,
-        isForeground: true,
-      });
-    }
 
-    // 3. Diagonal Volumetric Light Shafts (Golden God Rays by Day, Ethereal Misty Blue Moonlight by Night!)
+    // 3. Soft World-Locked Atmospheric Sunbeams / Moonbeams (fades to 0 strictly ABOVE ground -> ZERO hard floor seam!)
     const shaftCv = document.createElement('canvas');
     shaftCv.width = 256;
     shaftCv.height = 512;
     const shctx = shaftCv.getContext('2d');
     const shGradX = shctx.createLinearGradient(0, 0, 256, 0);
     shGradX.addColorStop(0.0, 'rgba(255,255,255,0)');
-    shGradX.addColorStop(0.28, 'rgba(255,255,255,0.45)');
-    shGradX.addColorStop(0.5, 'rgba(255,255,255,0.95)');
-    shGradX.addColorStop(0.72, 'rgba(255,255,255,0.45)');
+    shGradX.addColorStop(0.18, 'rgba(255,255,255,0.12)');
+    shGradX.addColorStop(0.36, 'rgba(255,255,255,0.48)');
+    shGradX.addColorStop(0.50, 'rgba(255,255,255,0.78)');
+    shGradX.addColorStop(0.64, 'rgba(255,255,255,0.48)');
+    shGradX.addColorStop(0.82, 'rgba(255,255,255,0.12)');
     shGradX.addColorStop(1.0, 'rgba(255,255,255,0)');
     shctx.fillStyle = shGradX;
     shctx.fillRect(0, 0, 256, 512);
     shctx.globalCompositeOperation = 'destination-in';
     const shGradY = shctx.createLinearGradient(0, 0, 0, 512);
     shGradY.addColorStop(0.0, 'rgba(255,255,255,0)');
-    shGradY.addColorStop(0.22, 'rgba(255,255,255,0.85)');
-    shGradY.addColorStop(0.72, 'rgba(255,255,255,0.42)');
+    shGradY.addColorStop(0.24, 'rgba(255,255,255,0.75)');
+    shGradY.addColorStop(0.55, 'rgba(255,255,255,0.42)');
+    shGradY.addColorStop(0.78, 'rgba(255,255,255,0.10)');
+    shGradY.addColorStop(0.92, 'rgba(255,255,255,0)');
     shGradY.addColorStop(1.0, 'rgba(255,255,255,0)');
     shctx.fillStyle = shGradY;
     shctx.fillRect(0, 0, 256, 512);
@@ -1117,27 +1083,27 @@ export class HD2DRenderer {
     this.lightShafts = [];
     this.shaftGroup = new THREE.Group();
     this.scene.add(this.shaftGroup);
+    // Positioned cleanly in world space high enough that bottom edge NEVER intersects the floor (no z-buffer line!)
     const shaftConfigs = [
-      { x: -5.2, y: 4.8, z: -4.2, w: 5.4, h: 15.5, rotZ: -0.42, phase: 0.2 },
-      { x: -0.6, y: 5.2, z: -2.4, w: 6.8, h: 16.5, rotZ: -0.38, phase: 1.7 },
-      { x: 4.4, y: 4.6, z: -3.6, w: 5.0, h: 14.8, rotZ: -0.40, phase: 3.1 },
-      { x: -9.5, y: 4.5, z: -1.8, w: 4.6, h: 14.2, rotZ: -0.44, phase: 4.6 },
+      { x: -6.2, y: 7.4, z: northZ + 1.5, w: 6.2, h: 12.2, rotZ: -0.34, phase: 0.2 },
+      { x:  0.4, y: 7.8, z: northZ + 2.0, w: 7.4, h: 12.8, rotZ: -0.32, phase: 1.7 },
+      { x:  6.8, y: 7.2, z: northZ + 1.6, w: 5.8, h: 11.8, rotZ: -0.35, phase: 3.1 },
     ];
     for (const sc of shaftConfigs) {
       const mat = new THREE.MeshBasicMaterial({
         map: shaftTex,
-        color: '#FFE9B3',
+        color: '#FFE0A2',
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.07,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
       });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(sc.w, sc.h), mat);
       m.position.set(sc.x, sc.y, sc.z);
-      m.rotation.set(-0.18, 0.08, sc.rotZ);
+      m.rotation.set(0.0, 0.0, sc.rotZ);
       this.shaftGroup.add(m);
-      this.lightShafts.push({ m, mat, baseOpacity: 0.14, phase: sc.phase });
+      this.lightShafts.push({ m, mat, baseOpacity: 0.07, phase: sc.phase });
     }
 
     // 4. Floating Glowing Dust Motes (Day) / Shimmering Golden Fireflies (Dusk & Night)
@@ -1679,21 +1645,9 @@ export class HD2DRenderer {
       );
       this.camera.lookAt(camTargetX + shakeX * 0.5, 1.05, camTargetZ - 1.65);
 
-      // Keep high-res shadow frustum centered around active hero zone!
-      this.sunLight.position.set(
-        camTargetX + this.sunOffset.x,
-        this.sunOffset.y,
-        camTargetZ + this.sunOffset.z
-      );
-      this.sunLight.target.position.set(camTargetX, 0, camTargetZ);
-
-      // Gentle X-only parallax for horizon bokeh orbs (keeping Z anchored cleanly behind north eaves!)
-      if (this.bokehGroup) {
-        this.bokehGroup.position.set(camTargetX * 0.45, 0, 0);
-      }
-      if (this.shaftGroup) {
-        this.shaftGroup.position.set(camTargetX * 0.65, 0, camTargetZ * 0.65);
-      }
+      // World-locked sun/moon directional lighting & shadow frustum (NEVER shifts or slides when player moves!)
+      this.sunLight.position.set(this.sunOffset.x, this.sunOffset.y, this.sunOffset.z);
+      this.sunLight.target.position.set(0, 0, 0);
 
       this.syncHero(engine, t);
       this.syncWeapons(engine, t);
