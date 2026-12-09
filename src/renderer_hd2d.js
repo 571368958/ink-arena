@@ -334,16 +334,17 @@ export class HD2DRenderer {
 
   // ==================== PERSISTENT INK DECAL LAYER ON 3D FLAGSTONES ====================
   initDecalLayer() {
-    this.decalScale = 0.65;
+    this.decalScale = 0.36;
     this.decalCanvas = document.createElement('canvas');
     this.decalCanvas.width = Math.round(ARENA_W * this.decalScale);
     this.decalCanvas.height = Math.round(ARENA_H * this.decalScale);
     this.decalCtx = this.decalCanvas.getContext('2d');
+    this.decalCtx.imageSmoothingEnabled = false;
 
     this.decalTex = new THREE.CanvasTexture(this.decalCanvas);
     this.decalTex.colorSpace = THREE.SRGBColorSpace;
-    this.decalTex.minFilter = THREE.LinearFilter;
-    this.decalTex.magFilter = THREE.LinearFilter;
+    this.decalTex.minFilter = THREE.NearestFilter;
+    this.decalTex.magFilter = THREE.NearestFilter;
 
     const decalMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA_W * WORLD_SCALE, ARENA_H * WORLD_SCALE),
@@ -580,42 +581,46 @@ export class HD2DRenderer {
     const maxAniso = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
     const texLoader = new THREE.TextureLoader();
 
-    const loadRepeatTex = (relPath, repX, repY, onReady) => {
+    const loadPixelRepeatTex = (relPath, repX, repY, onReady) => {
       const url = new URL(relPath, import.meta.url).href;
       texLoader.load(url, (tex) => {
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
         tex.repeat.set(repX, repY);
+        tex.magFilter = THREE.NearestFilter;
+        tex.minFilter = THREE.NearestMipmapLinearFilter;
         tex.anisotropy = maxAniso;
         onReady(tex);
       });
     };
 
     const matSand = new THREE.MeshStandardMaterial({ color: '#E5D8C2', roughness: 0.96 });
-    loadRepeatTex('../assets/karesansui-sand.webp', 8, 6, (sand) => {
+    loadPixelRepeatTex('../assets/karesansui-sand-px.webp', 8, 6, (sand) => {
       matSand.color.set('#FFFFFF');
       matSand.map = sand;
       matSand.needsUpdate = true;
     });
 
-    // Organic feathered left/right stone-edge alphaMap so the flagstone path blends softly into sand
+    // Crisp pixel-stepped stone-edge alphaMap so pixel flagstone border stair-steps cleanly into pixel sand!
     const pathAlphaCv = document.createElement('canvas');
-    pathAlphaCv.width = 256;
-    pathAlphaCv.height = 512;
+    pathAlphaCv.width = 64;
+    pathAlphaCv.height = 128;
     const pactx = pathAlphaCv.getContext('2d');
+    pactx.imageSmoothingEnabled = false;
     pactx.fillStyle = '#000000';
-    pactx.fillRect(0, 0, 256, 512);
+    pactx.fillRect(0, 0, 64, 128);
     pactx.fillStyle = '#FFFFFF';
-    pactx.fillRect(14, 0, 228, 512);
-    // Subtle chipped stone edge contour along left & right borders
-    for (let y = 0; y < 512; y += 8) {
-      const nL = 5 + ((Math.sin(y * 0.13) + Math.cos(y * 0.37)) * 4.5 + 4.5);
-      const nR = 5 + ((Math.cos(y * 0.17 + 1.1) + Math.sin(y * 0.41)) * 4.5 + 4.5);
-      pactx.fillStyle = 'rgba(255,255,255,0.68)';
-      pactx.fillRect(14 - nL, y, nL + 2, 9);
-      pactx.fillRect(240, y, nR + 2, 9);
+    pactx.fillRect(4, 0, 56, 128);
+    for (let y = 0; y < 128; y += 3) {
+      const nL = ((y * 7) % 3) + (Math.sin(y * 0.45) > 0.1 ? 1 : 0);
+      const nR = ((y * 11) % 3) + (Math.cos(y * 0.52) > 0.1 ? 1 : 0);
+      pactx.fillStyle = '#FFFFFF';
+      pactx.fillRect(4 - nL, y, nL + 1, 3);
+      pactx.fillRect(60, y, nR, 3);
     }
     const pathAlphaTex = new THREE.CanvasTexture(pathAlphaCv);
+    pathAlphaTex.magFilter = THREE.NearestFilter;
+    pathAlphaTex.minFilter = THREE.NearestFilter;
 
     const matFlagstone = new THREE.MeshStandardMaterial({
       map: flagstoneTex,
@@ -623,26 +628,26 @@ export class HD2DRenderer {
       transparent: true,
       roughness: 0.88,
     });
-    loadRepeatTex('../assets/flagstone-moss.webp', 1.35, 6.2, (flag) => {
+    loadPixelRepeatTex('../assets/flagstone-moss-px.webp', 1.35, 6.2, (flag) => {
       matFlagstone.map = flag;
       matFlagstone.bumpMap = flag;
-      matFlagstone.bumpScale = 0.085;
+      matFlagstone.bumpScale = 0.055;
       matFlagstone.needsUpdate = true;
     });
 
     const matPlasterWall = new THREE.MeshStandardMaterial({ map: plasterWallTex, roughness: 0.88 });
-    loadRepeatTex('../assets/temple-wall-moss.webp', 3.4, 1, (wall) => {
+    loadPixelRepeatTex('../assets/temple-wall-moss-px.webp', 3.4, 1, (wall) => {
       matPlasterWall.map = wall;
       matPlasterWall.bumpMap = wall;
-      matPlasterWall.bumpScale = 0.055;
+      matPlasterWall.bumpScale = 0.045;
       matPlasterWall.needsUpdate = true;
     });
 
     const matRoof = new THREE.MeshStandardMaterial({ map: roofTileTex, roughness: 0.78 });
-    loadRepeatTex('../assets/clay-roof-tiles.webp', 4.6, 1.35, (roof) => {
+    loadPixelRepeatTex('../assets/clay-roof-tiles-px.webp', 4.6, 1.35, (roof) => {
       matRoof.map = roof;
       matRoof.bumpMap = roof;
-      matRoof.bumpScale = 0.08;
+      matRoof.bumpScale = 0.06;
       matRoof.needsUpdate = true;
     });
 
@@ -692,27 +697,48 @@ export class HD2DRenderer {
     pathV.receiveShadow = true;
     this.scene.add(pathV);
 
-    // Subtle organic moss tufts & weathered edge pebbles hugging the flagstone border + north wall foot
+    // Crisp 16-bit pixel-art moss clusters hugging the flagstone border + north wall foot (matching character texel density!)
     const mossPatchCv = document.createElement('canvas');
-    mossPatchCv.width = 128;
-    mossPatchCv.height = 128;
+    mossPatchCv.width = 20;
+    mossPatchCv.height = 20;
     const mpctx = mossPatchCv.getContext('2d');
-    const mpGrad = mpctx.createRadialGradient(64, 64, 8, 64, 64, 58);
-    mpGrad.addColorStop(0, 'rgba(84, 108, 60, 0.72)');
-    mpGrad.addColorStop(0.55, 'rgba(98, 122, 68, 0.44)');
-    mpGrad.addColorStop(1, 'rgba(84, 108, 60, 0)');
-    mpctx.fillStyle = mpGrad;
-    mpctx.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 42; i++) {
-      const a = (i * 2.39996) % (Math.PI * 2);
-      const r = 6 + ((i * 19) % 44);
-      mpctx.fillStyle = i % 2 === 0 ? 'rgba(62, 86, 44, 0.48)' : 'rgba(118, 138, 76, 0.42)';
-      mpctx.beginPath();
-      mpctx.arc(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 3 + (i % 5), 0, Math.PI * 2);
-      mpctx.fill();
+    mpctx.imageSmoothingEnabled = false;
+    const mossGrid = [
+      '....................',
+      '........mm..........',
+      '......mMMm..........',
+      '.....mMLLMm....m....',
+      '....dMMLLMMm..mMm...',
+      '...dMMMLLMMLmmMMm...',
+      '...dMMLMMMLLMMMm....',
+      '..dMMMMLLMMMMMMd....',
+      '..dMLLMMMMMLLMMd....',
+      '...dMMMMLLMMMMd.....',
+      '....dMMMLMMMMdd.....',
+      '.....ddMMMMMdd......',
+      '.......ddmmdd.......',
+      '....................',
+      '....mm..............',
+      '...mMMm....mm.......',
+      '....dd....mMm.......',
+      '...........d........',
+      '....................',
+      '....................',
+    ];
+    const mossCol = { d: 'rgba(54, 76, 40, 0.82)', m: 'rgba(78, 102, 54, 0.76)', M: 'rgba(98, 122, 64, 0.84)', L: 'rgba(126, 146, 78, 0.84)' };
+    for (let y = 0; y < 20; y++) {
+      for (let x = 0; x < 20; x++) {
+        const ch = mossGrid[y][x];
+        if (mossCol[ch]) {
+          mpctx.fillStyle = mossCol[ch];
+          mpctx.fillRect(x, y, 1, 1);
+        }
+      }
     }
     const mossPatchTex = new THREE.CanvasTexture(mossPatchCv);
     mossPatchTex.colorSpace = THREE.SRGBColorSpace;
+    mossPatchTex.magFilter = THREE.NearestFilter;
+    mossPatchTex.minFilter = THREE.NearestFilter;
     const mossPatchMat = new THREE.MeshStandardMaterial({
       map: mossPatchTex,
       transparent: true,
@@ -737,49 +763,43 @@ export class HD2DRenderer {
       this.scene.add(mm);
     }
 
-    // Dappled maple-branch canopy shadow projected gently onto the white Karesansui sand corners
+    // Pixel-art dappled maple-branch canopy shadow projected gently onto the white Karesansui sand corners
     const canopyShadowCv = document.createElement('canvas');
-    canopyShadowCv.width = 512;
-    canopyShadowCv.height = 512;
+    canopyShadowCv.width = 96;
+    canopyShadowCv.height = 96;
     const csctx = canopyShadowCv.getContext('2d');
+    csctx.imageSmoothingEnabled = false;
     csctx.save();
-    csctx.translate(470, 50);
-    csctx.strokeStyle = 'rgba(26, 32, 46, 0.24)';
-    csctx.lineCap = 'round';
+    csctx.translate(88, 9);
+    csctx.fillStyle = 'rgba(26, 32, 46, 0.24)';
     const branches = [
-      [[0, 0], [-140, 85], [-290, 145]],
-      [[-95, 58], [-195, 185], [-265, 275]],
-      [[-45, 32], [-95, 190], [-145, 330]],
-      [[-150, 92], [-270, 62], [-370, 96]],
+      [[0, 0], [-26, 16], [-54, 27]],
+      [[-18, 11], [-36, 35], [-50, 52]],
+      [[-8, 6], [-18, 36], [-27, 62]],
+      [[-28, 17], [-50, 12], [-70, 18]],
     ];
     for (const br of branches) {
-      csctx.lineWidth = 12;
-      csctx.beginPath();
-      csctx.moveTo(br[0][0], br[0][1]);
-      csctx.quadraticCurveTo(br[1][0], br[1][1], br[2][0], br[2][1]);
-      csctx.stroke();
-      for (let k = 0; k < 24; k++) {
-        const t = 0.22 + (k / 24) * 0.82;
-        const bx = (1 - t) * (1 - t) * br[0][0] + 2 * (1 - t) * t * br[1][0] + t * t * br[2][0];
-        const by = (1 - t) * (1 - t) * br[0][1] + 2 * (1 - t) * t * br[1][1] + t * t * br[2][1];
-        const ox = Math.sin(k * 4.7) * 34;
-        const oy = Math.cos(k * 3.9) * 30;
-        const rad = 12 + (k % 5) * 4;
-        const g = csctx.createRadialGradient(bx + ox, by + oy, 2, bx + ox, by + oy, rad);
-        g.addColorStop(0, 'rgba(28, 34, 48, 0.22)');
-        g.addColorStop(1, 'rgba(28, 34, 48, 0)');
-        csctx.fillStyle = g;
-        csctx.beginPath();
-        csctx.arc(bx + ox, by + oy, rad, 0, Math.PI * 2);
-        csctx.fill();
+      for (let k = 0; k < 28; k++) {
+        const t = k / 27;
+        const bx = Math.round((1 - t) * (1 - t) * br[0][0] + 2 * (1 - t) * t * br[1][0] + t * t * br[2][0]);
+        const by = Math.round((1 - t) * (1 - t) * br[0][1] + 2 * (1 - t) * t * br[1][1] + t * t * br[2][1]);
+        csctx.fillRect(bx, by, 2, 2);
+        if (k > 5 && k % 2 === 0) {
+          const ox = Math.round(Math.sin(k * 4.7) * 6);
+          const oy = Math.round(Math.cos(k * 3.9) * 5);
+          const sz = 3 + (k % 3);
+          csctx.fillRect(bx + ox, by + oy, sz, sz);
+        }
       }
     }
     csctx.restore();
     const canopyShadowTex = new THREE.CanvasTexture(canopyShadowCv);
+    canopyShadowTex.magFilter = THREE.NearestFilter;
+    canopyShadowTex.minFilter = THREE.NearestFilter;
     const canopyShadowMat = new THREE.MeshBasicMaterial({
       map: canopyShadowTex,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.65,
       depthWrite: false,
     });
     const neShadow = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 9.5), canopyShadowMat);
