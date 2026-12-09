@@ -20,6 +20,7 @@ function runSingleSim(botType, charId = 'wanderer', difficulty = 'normal') {
   let maxSafetyMult = 1.0;
   let desperateTriggers = 0;
   let safetySamples = [];
+  let shopLeftSamples = [];
 
   const maxSteps = 30 * 750; // hard cap ~12.5 min simulated time
   for (let step = 0; step < maxSteps; step++) {
@@ -35,6 +36,7 @@ function runSingleSim(botType, charId = 'wanderer', difficulty = 'normal') {
 
     if (engine.state === 'shop') {
       doBotShopping(engine, botType);
+      shopLeftSamples.push(engine.gold);
       engine.startWave(engine.wave + 1);
       continue;
     }
@@ -66,6 +68,9 @@ function runSingleSim(botType, charId = 'wanderer', difficulty = 'normal') {
       : 1.0,
     finalWeapons: engine.weapons.length,
     finalMutations: engine.mutations.size,
+    avgShopLeft: shopLeftSamples.length
+      ? Math.round(shopLeftSamples.reduce((a, b) => a + b, 0) / shopLeftSamples.length)
+      : 0,
   };
 }
 
@@ -96,8 +101,9 @@ function doBotShopping(engine, botType) {
     }
   }
 
-  // 3. Buy weapons -> mutations -> useful items
-  for (let pass = 0; pass < 2; pass++) {
+  // 3. Brotato-style shop loop: buy upgrades + use cheap rerolls to hunt matching merges & high-tier items!
+  const maxRerolls = botType === 'tryhard' ? 4 : 2;
+  for (let pass = 0; pass <= maxRerolls; pass++) {
     for (let i = 0; i < engine.shopSlots.length; i++) {
       const slot = engine.shopSlots[i];
       if (!slot || slot.sold || engine.gold < slot.cost) continue;
@@ -105,14 +111,15 @@ function doBotShopping(engine, botType) {
         engine.buyShopSlot(i);
       } else if (slot.kind === 'mutation') {
         engine.buyShopSlot(i);
-      } else if (slot.kind === 'item' && (engine.weapons.length >= 4 || pass === 1)) {
+      } else if (slot.kind === 'item' && (engine.weapons.length >= 4 || pass >= 1)) {
         engine.buyShopSlot(i);
       }
     }
-    // Try merging again after buying
     for (const w of [...engine.weapons]) engine.mergeWeapon(w.uid);
-    if (botType === 'tryhard' && engine.gold >= engine.getRerollCost() + 18 && pass === 0) {
+    if (pass < maxRerolls && engine.gold >= engine.getRerollCost() + 20) {
       engine.rerollShop();
+    } else {
+      break;
     }
   }
 }
@@ -235,8 +242,9 @@ function runSuite(label, botType, difficulty, runs = 12) {
     100
   ).toFixed(1);
 
+  const avgShopLeft = Math.round(results.reduce((s, r) => s + r.avgShopLeft, 0) / runs);
   console.log(
-    `${label.padEnd(24)} | Win: ${String(Math.round((wins / runs) * 100)).padStart(3)}% (${wins}/${runs}) | AvgWave: ${avgWave.padStart(4)} | AvgSec: ${String(avgSec).padStart(3)}s | Desp: ${avgDesp} | Safety: ${avgSafety}x (max ${maxSafety}x) | ReactDmg: ${reactShare}%`
+    `${label.padEnd(24)} | Win: ${String(Math.round((wins / runs) * 100)).padStart(3)}% (${wins}/${runs}) | AvgWave: ${avgWave.padStart(4)} | ShopLeft: ${String(avgShopLeft).padStart(3)}g | Safety: ${avgSafety}x (max ${maxSafety}x) | ReactDmg: ${reactShare}%`
   );
 }
 

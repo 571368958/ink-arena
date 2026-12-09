@@ -229,7 +229,66 @@ export function getWeaponTierMult(tier) {
 }
 
 export function getWeaponTierCost(weapon, tier) {
-  return Math.round(weapon.baseCost * ([0, 1, 1.9, 3.4, 5.5][tier] || 1));
+  return Math.round(weapon.baseCost * ([0, 1.0, 1.8, 3.2, 5.4][tier] || 1));
+}
+
+// Brotato-faithful 4-tier shop rarity progression (T1 凡品 -> T2 精良 -> T3 传世 -> T4 绝品红装!)
+export const ITEM_TIER_STAT_MULT = [0, 1.0, 1.65, 2.45, 3.5];
+export const ITEM_TIER_COST_MULT = [0, 1.0, 1.85, 3.1, 5.0];
+
+export function rollBrotatoTier(wave) {
+  const r = Math.random();
+  if (wave >= 8) {
+    if (r < 0.28) return 4;
+    if (r < 0.66) return 3;
+    if (r < 0.92) return 2;
+    return 1;
+  }
+  if (wave >= 6) {
+    if (r < 0.14) return 4;
+    if (r < 0.44) return 3;
+    if (r < 0.82) return 2;
+    return 1;
+  }
+  if (wave >= 4) {
+    if (r < 0.18) return 3;
+    if (r < 0.60) return 2;
+    return 1;
+  }
+  if (wave >= 2) {
+    if (r < 0.26) return 2;
+    return 1;
+  }
+  return 1;
+}
+
+export function scaleItemForTier(item, tier = 1) {
+  if (!item || tier <= 1 || item.mythic) {
+    return { effects: item?.effects || {}, lines: item?.lines || [], healNow: item?.healNow || 0 };
+  }
+  const posMult = ITEM_TIER_STAT_MULT[tier] || 1;
+  const negMult = [0, 1, 1.2, 1.4, 1.6][tier] || 1;
+  const effects = {};
+  for (const [k, v] of Object.entries(item.effects || {})) {
+    if (typeof v !== 'number') {
+      effects[k] = v;
+      continue;
+    }
+    const mult = v >= 0 ? posMult : negMult;
+    const isSmallFrac = Math.abs(v) > 0 && Math.abs(v) < 1;
+    effects[k] = isSmallFrac ? Number((v * mult).toFixed(2)) : Math.round(v * mult);
+  }
+  const lines = (item.lines || []).map((l) => {
+    const mult = l.type === 'neg' ? negMult : posMult;
+    const text = l.text.replace(/([+-])(\d+(?:\.\d+)?)/g, (_, sign, numStr) => {
+      const n = Number(numStr);
+      const scaled = numStr.includes('.') ? Number((n * mult).toFixed(1)) : Math.max(1, Math.round(n * mult));
+      return `${sign}${scaled}`;
+    });
+    return { ...l, text };
+  });
+  const healNow = item.healNow ? Math.round(item.healNow * posMult) : 0;
+  return { effects, lines, healNow };
 }
 
 // Weapon Tag Synergies (Brotato-style 2/4/6 set bonuses)
@@ -597,12 +656,12 @@ export const DIFFICULTIES = {
   asura: {
     id: 'asura',
     name: '血劫·修罗',
-    desc: '怪量 +35%、血量 +40%、弹幕狂暴加速，硬核刀尖起舞（魂印 +15%）',
-    hpMult: 1.38,
-    dmgMult: 1.18,
-    speedMult: 1.15,
-    spawnRateMult: 1.35,
-    bulletSpeedMult: 1.24,
+    desc: '怪量 +25%、血量 +28%、弹幕狂暴加速，硬核刀尖起舞（魂印 +15%）',
+    hpMult: 1.28,
+    dmgMult: 1.14,
+    speedMult: 1.12,
+    spawnRateMult: 1.25,
+    bulletSpeedMult: 1.20,
     goldMult: 1.15,
   },
 };
@@ -616,8 +675,8 @@ export function getWaveConfig(wave, diffId = 'normal') {
   const baseInterval = Math.max(0.30, 0.86 - wave * 0.056);
   const spawnInterval = baseInterval / diff.spawnRateMult;
   // Fair opening (Wave 1-2), then genuine steep Brotato-style ramp from Wave 4 onward!
-  const hpMult = (1.05 + (wave - 1) * 0.56 + Math.pow(Math.max(0, wave - 2), 1.62) * 0.40) * diff.hpMult;
-  const dmgMult = (0.86 + (wave - 1) * 0.14 + Math.pow(Math.max(0, wave - 3), 1.2) * 0.04) * diff.dmgMult;
+  const hpMult = (1.02 + (wave - 1) * 0.48 + Math.pow(Math.max(0, wave - 2), 1.56) * 0.34) * diff.hpMult;
+  const dmgMult = (0.84 + (wave - 1) * 0.13 + Math.pow(Math.max(0, wave - 3), 1.15) * 0.035) * diff.dmgMult;
   const waveSpeedBoost = 1 + Math.max(0, wave - 2) * 0.036;
   const waveBulletBoost = 1 + Math.max(0, wave - 2) * 0.042;
 

@@ -12,6 +12,7 @@ import {
   TIER_ROMAN,
   toChineseNum,
   getWeaponTierCost,
+  scaleItemForTier,
 } from './data.js';
 import { sound } from './audio.js';
 import { Q_HERO_SVGS, PIXEL_SPRITE_URLS } from './q_sprites.js';
@@ -528,7 +529,9 @@ export class UIController {
     const e = this.engine;
     const guide = this.getActiveGuide();
     this.syncGuideIndicators();
-    this.el.shopWaveTitle.textContent = `第 ${toChineseNum(e.wave)} 波告捷 · 墨肆休整`;
+    this.el.shopWaveTitle.textContent = e.goldBag > 0
+      ? `第 ${toChineseNum(e.wave)} 波告捷 · 墨肆休整（待拾魂印袋 +${e.goldBag}）`
+      : `第 ${toChineseNum(e.wave)} 波告捷 · 墨肆休整`;
     this.el.shopGold.textContent = `${e.gold}`;
     const rrCost = e.getRerollCost();
     this.el.rerollCost.textContent = `${rrCost}`;
@@ -545,7 +548,9 @@ export class UIController {
       if (slot.sold) cls += ' sold';
       if (slot.kind === 'mutation') cls += ' card-mutation';
       if (slot.mythic) cls += ' card-mythic';
-      if (slot.kind === 'weapon' && slot.tier >= 2) cls += ` card-weapon-t${slot.tier}`;
+      if ((slot.kind === 'weapon' || slot.kind === 'item') && (slot.tier || 1) >= 2 && !slot.mythic) {
+        cls += ` card-weapon-t${slot.tier}`;
+      }
 
       const isGuideMatch = Boolean(guide && !slot.sold && (
         (slot.kind === 'weapon' && guide.weaponIds.includes(slot.weaponId)) ||
@@ -584,11 +589,13 @@ export class UIController {
         const item = slot.itemId === MYTHIC_RELIC.id
           ? MYTHIC_RELIC
           : SHOP_ITEMS.find((it) => it.id === slot.itemId);
+        const tier = slot.tier || 1;
+        const scaled = scaleItemForTier(item, tier);
         headerHtml = item.mythic
           ? `<span class="trait-gold">★ 天命神话 · 极罕奇遇</span>`
-          : `<span>奇物 · 属性权衡</span>`;
-        nameHtml = item.name;
-        bodyHtml = item.lines.map((l) => `<div class="trait-${l.type}">${l.text}</div>`).join('');
+          : `<span>奇物 · ${TIER_NAMES[tier]}</span>`;
+        nameHtml = item.mythic || tier <= 1 ? item.name : `${item.name} ${TIER_ROMAN[tier]}`;
+        bodyHtml = scaled.lines.map((l) => `<div class="trait-${l.type}">${l.text}</div>`).join('');
       }
 
       card.innerHTML = `

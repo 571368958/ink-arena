@@ -13,6 +13,9 @@ import {
   applyDiminishingStats,
   getWeaponTierMult,
   getWeaponTierCost,
+  ITEM_TIER_COST_MULT,
+  rollBrotatoTier,
+  scaleItemForTier,
   getWaveConfig,
 } from './data.js';
 import { FlowDirector, evaluateCardDynamicRarity, getExtraProjDamageShare } from './director.js';
@@ -83,6 +86,7 @@ export class GameEngine {
     this.orbitalAngle = 0;
 
     this.gold = 0;
+    this.goldBag = 0; // Brotato-style uncollected gold bag: cashes out +1 bonus per pickup next wave!
     this.totalKills = 0;
     this.totalDamage = 0;
     this.pendingLevelUps = 0;
@@ -1805,7 +1809,14 @@ export class GameEngine {
           this.popups.push({ x: p.x, y: p.y - 24, text: `+${pk.value} 命`, color: '#266A3E', scale: 1.05, life: 0.6, vy: -45 });
         } else {
           const bonus = 1 + this.computedStats.goldBonusPct / 100;
-          this.gold += Math.max(1, Math.round(pk.value * bonus));
+          let gain = Math.max(1, Math.round(pk.value * bonus));
+          // Brotato Salvage Bag: every coin actively picked up cashes out +1 bonus coin from last wave's bag!
+          if (this.goldBag > 0) {
+            const draw = Math.min(this.goldBag, gain);
+            this.goldBag -= draw;
+            gain += draw;
+          }
+          this.gold += gain;
           if (pk.xp > 0) this.gainXp(pk.xp);
         }
         sound.pickup();
@@ -1957,19 +1968,19 @@ export class GameEngine {
 
   // ==================== WAVE COMPLETION, LEVEL-UP & SHOP ====================
   finishWave() {
-    // Uncollected floor gold only salvages 45% (rewards active kiting & pickup range like Brotato!)
+    // Brotato-faithful Salvage Bag: uncollected coins go into goldBag (cashed out 2x on active pickups next wave — zero free passive inflation!)
     const bonus = 1 + this.computedStats.goldBonusPct / 100;
-    let salvaged = 0;
+    let bagged = 0;
     for (const pk of this.pickups) {
       if (pk.type === 'gold') {
-        salvaged += pk.value * bonus * 0.45;
-        if (pk.xp > 0) this.gainXp(pk.xp);
+        bagged += Math.max(1, Math.round(pk.value * bonus));
+        if (pk.xp > 0) this.gainXp(Math.round(pk.xp * 0.5));
       }
     }
-    this.gold += Math.round(salvaged);
+    this.goldBag = Math.min(240, (this.goldBag || 0) + bagged);
     this.pickups = [];
-    // Wave survival gold bonus (ensures Wave 1 can always buy at least 1 weapon/item)
-    this.gold += 8 + this.wave;
+    // Wave 1-2 gentle starter nudge so opening build feels smooth; Wave 3+ economy is 100% earned!
+    if (this.wave <= 2) this.gold += 8;
 
     // Victory check at Wave 10 (unless already in endless mode)
     if (this.wave === 10 && !this.endless) {
@@ -2062,8 +2073,11 @@ export class GameEngine {
     }
   }
 
+  // Brotato-faithful reroll curve: cheap first reroll encourages spending spare gold, steady linear escalation per roll!
   getRerollCost() {
-    return 6 + this.wave * 3 + this.rerollCount * 8;
+    const base = Math.max(2, Math.floor(this.wave * 1.15) + 1);
+    const step = Math.max(2, Math.floor(this.wave * 0.9) + 1);
+    return base + this.rerollCount * step;
   }
 
   rerollShop() {
@@ -2093,6 +2107,7 @@ export class GameEngine {
       return {
         kind: 'item',
         itemId: MYTHIC_RELIC.id,
+        tier: 4,
         mythic: true,
         cost: MYTHIC_RELIC.cost,
         locked: false,
@@ -2100,47 +2115,58 @@ export class GameEngine {
       };
     }
 
-    // Guarantee at least 1 weapon in slot 0~1 so players can always build & merge 6 weapons
     const roll = Math.random();
     const unownedMuts = MUTATION_LIST.filter((m) => !this.mutations.has(m.id));
+    // Brotato-faithful wave inflation: affordable early, juicy 140~290g T3/T4 chase items in late waves!
+    const priceCurve = (base) => Math.round((base + this.wave * 1.5) * (1 + (this.wave - 1) * 0.10));
 
-    const inflation = 1 + (this.wave - 1) * 0.22;
+    // Guarantee weapons in slot 0 (and frequently slot 1) while leaving rich item slots when 6 weapons are full
+    const needWeapons = this.weapons.length < 6;
+    const isWeaponSlot = slotIndex === 0 || (slotIndex === 1 && roll < (needWeapons ? 0.68 : 0.45)) || (needWeapons && roll < 0.35);
 
-    if (slotIndex === 0 || (slotIndex === 1 && roll < 0.65) || roll < 0.42) {
-      // Weapon offer (higher waves unlock tier 2 & 3 weapons directly)
-      const wDef = pick(WEAPON_LIST);
-      let tier = 1;
-      const r = Math.random();
-      if (this.wave >= 6 && r < 0.18) tier = 3;
-      else if (this.wave >= 3 && r < 0.42) tier = 2;
+    if (isWeaponSlot) {
+      // Brotato Smart Weapon Bias (~55% chance to roll an owned upgradeable weapon or matching tag!)
+      let wDef = pick(WEAPON_LIST);
+      let tier = rollBrotatoTier(this.wave);
+      const upgradeable = this.weapons.filter((w) => w.tier < 4);
+      if (upgradeable.length > 0 && Math.random() < 0.55) {
+        const chosen = pick(upgradeable);
+        wDef = WEAPONS[chosen.id] || wDef;
+        // Favor matching tier so full-slot players can auto-merge straight in the shop!
+        if (Math.random() < 0.65) tier = chosen.tier;
+      }
       return {
         kind: 'weapon',
         weaponId: wDef.id,
         tier,
-        cost: Math.round(getWeaponTierCost(wDef, tier) * inflation),
+        cost: priceCurve(getWeaponTierCost(wDef, tier)),
         locked: false,
         sold: false,
       };
     }
 
     // Rare chance to offer an Isaac Mutation right in the normal shop too!
-    if (unownedMuts.length > 0 && roll > 0.85) {
+    if (unownedMuts.length > 0 && roll > 0.84) {
       const mut = pick(unownedMuts);
       return {
         kind: 'mutation',
         mutationId: mut.id,
-        cost: Math.round((mut.shopCost + 14) * inflation),
+        tier: 3,
+        cost: priceCurve(mut.shopCost + 24),
         locked: false,
         sold: false,
       };
     }
 
-    // Classic Brotato trade-off stat item
+    // Brotato 4-tier stat item (T1 凡品 -> T2 精良 -> T3 传世 -> T4 绝品红装!)
     const item = pick(SHOP_ITEMS);
+    const tier = rollBrotatoTier(this.wave);
+    const baseItemCost = Math.round((item.cost + 6) * (ITEM_TIER_COST_MULT[tier] || 1));
     return {
       kind: 'item',
       itemId: item.id,
-      cost: Math.round((item.cost + 5) * inflation),
+      tier,
+      cost: priceCurve(baseItemCost),
       locked: false,
       sold: false,
     };
@@ -2232,13 +2258,14 @@ export class GameEngine {
       const item = slot.itemId === MYTHIC_RELIC.id
         ? MYTHIC_RELIC
         : SHOP_ITEMS.find((it) => it.id === slot.itemId);
+      const scaled = scaleItemForTier(item, slot.tier || 1);
       this.gold -= slot.cost;
       this.ownedItems.push(item.id);
-      this.applyStatDelta(item.effects, item.healNow || 0);
+      this.applyStatDelta(scaled.effects, scaled.healNow || 0);
       slot.sold = true;
       slot.locked = false;
-      this.director.onPowerSpike(item.mythic ? 3.2 : 1.0);
-      if (item.mythic) sound.fanfare();
+      this.director.onPowerSpike(item.mythic ? 3.2 : (slot.tier || 1) >= 3 ? 2.0 : 1.1);
+      if (item.mythic || (slot.tier || 1) >= 4) sound.fanfare();
       else sound.stamp();
       return { ok: true };
     }
