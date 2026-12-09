@@ -1454,12 +1454,8 @@ export class HD2DRenderer {
         freshTex.colorSpace = THREE.SRGBColorSpace;
         freshTex.magFilter = THREE.NearestFilter;
         freshTex.minFilter = THREE.NearestFilter;
-        if (frameCount > 1) {
-          freshTex.wrapS = THREE.ClampToEdgeWrapping;
-          freshTex.wrapT = THREE.ClampToEdgeWrapping;
-          freshTex.repeat.set(1 / frameCount, 1);
-          freshTex.offset.set(0, 0);
-        }
+        freshTex.wrapS = THREE.ClampToEdgeWrapping;
+        freshTex.wrapT = THREE.ClampToEdgeWrapping;
         freshTex.needsUpdate = true;
 
         mat.map = freshTex;
@@ -1480,12 +1476,8 @@ export class HD2DRenderer {
           freshFlashTex.colorSpace = THREE.SRGBColorSpace;
           freshFlashTex.magFilter = THREE.NearestFilter;
           freshFlashTex.minFilter = THREE.NearestFilter;
-          if (frameCount > 1) {
-            freshFlashTex.wrapS = THREE.ClampToEdgeWrapping;
-            freshFlashTex.wrapT = THREE.ClampToEdgeWrapping;
-            freshFlashTex.repeat.set(1 / frameCount, 1);
-            freshFlashTex.offset.set(0, 0);
-          }
+          freshFlashTex.wrapS = THREE.ClampToEdgeWrapping;
+          freshFlashTex.wrapT = THREE.ClampToEdgeWrapping;
           freshFlashTex.needsUpdate = true;
           flashMat.map = freshFlashTex;
           flashMat.needsUpdate = true;
@@ -1501,7 +1493,9 @@ export class HD2DRenderer {
       makePixelCutout(`hero_${id}`, animUrl, true, this.cutoutMats, false, frames);
     }
     for (const id of Object.keys(Q_ENEMY_SVGS)) {
-      makePixelCutout(id, PIXEL_SPRITE_URLS[id], true, this.cutoutMats);
+      const animUrl = PIXEL_SPRITE_URLS[`${id}_anim`] || PIXEL_SPRITE_URLS[id];
+      const frames = PIXEL_SPRITE_URLS[`${id}_anim`] ? 4 : 1;
+      makePixelCutout(id, animUrl, true, this.cutoutMats, false, frames);
     }
     // Reuse imp & brute materials cleanly for mini & elite
     this.cutoutMats.mini = this.cutoutMats.imp;
@@ -1565,26 +1559,32 @@ export class HD2DRenderer {
     // 1) Point vertex normals upward + slightly camera-ward (0, 0.92, 0.39) so 2D sprites receive cohesive ground-matched lighting (no flat cardboard glare!).
     // 2) Keep positive triangle winding for BOTH left & right facing via mirrored UVs (unitSpriteGeoL vs unitSpriteGeoR),
     //    so facing left never flips gl_FrontFacing normals!
-    const makeOctopathSpriteGeo = (flipU, flipV = false) => {
+    const makeOctopathSpriteGeo = (flipU, flipV = false, frameIdx = 0, frameCount = 1) => {
       const geo = new THREE.PlaneGeometry(1, 1);
       const normAttr = geo.attributes.normal;
       for (let i = 0; i < normAttr.count; i++) {
         normAttr.setXYZ(i, 0, 0.92, 0.39);
       }
       normAttr.needsUpdate = true;
-      if (flipU || flipV) {
+      if (flipU || flipV || frameCount > 1) {
         const uvAttr = geo.attributes.uv;
+        const u0 = frameIdx / frameCount;
+        const u1 = (frameIdx + 1) / frameCount;
         for (let i = 0; i < uvAttr.count; i++) {
-          if (flipU) uvAttr.setX(i, 1 - uvAttr.getX(i));
+          const rawU = uvAttr.getX(i);
+          uvAttr.setX(i, flipU ? (u1 - rawU * (u1 - u0)) : (u0 + rawU * (u1 - u0)));
           if (flipV) uvAttr.setY(i, 1 - uvAttr.getY(i));
         }
         uvAttr.needsUpdate = true;
       }
       return geo;
     };
-    this.unitSpriteGeoR = makeOctopathSpriteGeo(false, false);
-    this.unitSpriteGeoL = makeOctopathSpriteGeo(true, false);
-    this.unitSpriteGeoFlipV = makeOctopathSpriteGeo(false, true);
+    this.unitSpriteGeoR = makeOctopathSpriteGeo(false, false, 0, 1);
+    this.unitSpriteGeoL = makeOctopathSpriteGeo(true, false, 0, 1);
+    this.unitSpriteGeoFlipV = makeOctopathSpriteGeo(false, true, 0, 1);
+    // 4-frame per-entity UV geometries so every hero & enemy animates independently while sharing 1 material per species!
+    this.unitAnimGeoR = [0, 1, 2, 3].map((f) => makeOctopathSpriteGeo(false, false, f, 4));
+    this.unitAnimGeoL = [0, 1, 2, 3].map((f) => makeOctopathSpriteGeo(true, false, f, 4));
 
     // Soft elliptical Contact AO Shadow puddle grounding every character & monster solidly onto flagstones/sand!
     const aoCv = document.createElement('canvas');
@@ -1685,11 +1685,11 @@ export class HD2DRenderer {
 
     // Title Screen decorative showcase allies (visible only while state === 'title')
     this.titleShowcase = new THREE.Group();
-    const s1 = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.hero_wanderer);
+    const s1 = new THREE.Mesh(this.unitAnimGeoR[0], this.cutoutMats.hero_wanderer);
     s1.scale.set(2.26, 2.26, 1); s1.position.set(0, 1.09, 0.4); s1.rotation.x = -0.14; s1.castShadow = true; s1.receiveShadow = true;
-    const s2 = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.hero_mystic);
+    const s2 = new THREE.Mesh(this.unitAnimGeoR[0], this.cutoutMats.hero_mystic);
     s2.scale.set(2.22, 2.22, 1); s2.position.set(-2.5, 1.07, -0.6); s2.rotation.x = -0.14; s2.castShadow = true; s2.receiveShadow = true;
-    const s3 = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.hero_zealot);
+    const s3 = new THREE.Mesh(this.unitAnimGeoL[0], this.cutoutMats.hero_zealot);
     s3.scale.set(2.22, 2.22, 1); s3.position.set(2.5, 1.07, -0.6); s3.rotation.x = -0.14; s3.castShadow = true; s3.receiveShadow = true;
     const sh1 = makeContactShadow(1.36, 0.76); sh1.position.set(0, 0.024, 0.4);
     const sh2 = makeContactShadow(1.26, 0.70); sh2.position.set(-2.5, 0.024, -0.6);
@@ -1863,14 +1863,12 @@ export class HD2DRenderer {
     if (isTitle) {
       this.titleShowcase.visible = true;
       this.heroGroup.visible = false;
-      // Gentle 2-frame Octopath idle breathing on Title Screen showcase heroes (F0 <-> F2)
-      const heroKeys = ['hero_wanderer', 'hero_mystic', 'hero_zealot'];
-      for (let i = 0; i < heroKeys.length; i++) {
-        const hm = this.cutoutMats[heroKeys[i]];
-        if (hm?.map && hm.userData.frameCount > 1) {
-          const breatheFrame = Math.floor(t * 2.1 + i * 0.65) % 2 === 0 ? 0 : 2;
-          hm.map.offset.x = breatheFrame / hm.userData.frameCount;
-        }
+      // Gentle staggered 2-frame Octopath idle breathing on Title Screen showcase heroes (F0 <-> F2)
+      for (let i = 0; i < 3; i++) {
+        const mesh = this.titleShowcase.children[i];
+        const bf = Math.floor(t * 2.1 + i * 0.65) % 2 === 0 ? 0 : 2;
+        const targetGeo = i === 2 ? this.unitAnimGeoL[bf] : this.unitAnimGeoR[bf];
+        if (mesh.geometry !== targetGeo) mesh.geometry = targetGeo;
       }
       const swayX = Math.sin(t * 0.25) * 2.2;
       this.camera.position.set(swayX, 9.8, 18.8);
@@ -1990,23 +1988,19 @@ export class HD2DRenderer {
     this.heroGroup.position.set(hx, 0, hz);
 
     const moving = Math.hypot(p.vx, p.vy) > 18;
-    // Classic 4-frame Octopath Traveler walk cycle [Stride A -> Contact -> Stride B -> Passing] + 2-frame idle breathe [F0 <-> F2]
-    const walkOrder = [1, 0, 3, 2];
+    // Natural 4-frame Octopath walk cycle [F0 Contact -> F1 Near Fwd -> F2 Passing -> F3 Far Fwd] + 2-frame idle breathe [F0 <-> F2]
     const frameIdx = moving
-      ? walkOrder[Math.floor(p.walkPhase / 1.55) & 3]
-      : (Math.floor(t * 2.1) % 2 === 0 ? 0 : 2);
+      ? (Math.floor(p.walkPhase / 1.55) & 3)
+      : (Math.floor(t * 2.0) % 2 === 0 ? 0 : 2);
     const fc = mat.userData.frameCount || 1;
-    if (fc > 1 && mat.map) {
-      const uOff = frameIdx / fc;
-      if (mat.map.offset.x !== uOff) mat.map.offset.x = uOff;
-      if (fmat?.map && fmat.map.offset.x !== uOff) fmat.map.offset.x = uOff;
-    }
 
     // Grounded subtle stride bounce & natural lean (real leg animation replaces old chess-piece hopping!)
-    const hop = moving ? Math.abs(Math.sin(p.walkPhase)) * 0.045 : 0;
-    const tilt = moving ? Math.sin(p.walkPhase) * 0.024 : 0;
-    const faceDir = Math.cos(p.facing) < -0.1 ? -1 : 1;
-    const heroGeo = faceDir < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR;
+    const hop = moving ? Math.abs(Math.sin(p.walkPhase)) * 0.038 : 0;
+    const tilt = moving ? Math.sin(p.walkPhase) * 0.02 : 0;
+    const faceDir = p.faceDir ?? (Math.cos(p.facing) < -0.1 ? -1 : 1);
+    const heroGeo = fc > 1
+      ? (faceDir < 0 ? this.unitAnimGeoL[frameIdx] : this.unitAnimGeoR[frameIdx])
+      : (faceDir < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR);
     if (this.heroMesh.geometry !== heroGeo) this.heroMesh.geometry = heroGeo;
     if (this.heroFlashMesh.geometry !== heroGeo) this.heroFlashMesh.geometry = heroGeo;
     const heroH = 2.18;
@@ -2163,15 +2157,22 @@ export class HD2DRenderer {
         const h = sizeTable[e.kind] || 1.4;
         const faceLeft = engine.player.x < e.x ? -1 : 1;
         const sq = e.squash || 1;
-        const isFloat = e.kind === 'spitter' || e.kind === 'mitosis';
+        const isFloat = e.kind === 'spitter' || e.kind === 'mitosis' || e.kind === 'boss';
+        // Independent per-enemy 4-frame pixel animation driven by e.spin (organic staggered swarm motion!)
+        const animSpeed = (e.kind === 'dasher' && e.dashTime > 0) ? 4.2 : isFloat ? 2.1 : 2.6;
+        const eFrame = Math.floor(Math.abs(e.spin) * animSpeed) & 3;
+        const efc = mat.userData.frameCount || 1;
+
         const bob = isFloat
-          ? 0.22 + Math.sin(e.spin * 2.2) * 0.14
-          : Math.abs(Math.sin(e.spin * 3.8)) * 0.14;
-        const wob = isFloat ? Math.sin(e.spin * 1.6) * 0.06 : Math.sin(e.spin * 3.8) * 0.07;
+          ? 0.16 + Math.sin(e.spin * 2.2) * 0.10
+          : Math.abs(Math.sin(e.spin * 3.8)) * 0.045;
+        const wob = isFloat ? Math.sin(e.spin * 1.6) * 0.04 : Math.sin(e.spin * 3.8) * 0.026;
 
         const sx = sq * h;
         const sy = Math.max(0.54, 2 - sq) * h;
-        const enemyGeo = faceLeft < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR;
+        const enemyGeo = efc > 1
+          ? (faceLeft < 0 ? this.unitAnimGeoL[eFrame] : this.unitAnimGeoR[eFrame])
+          : (faceLeft < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR);
         if (slot.body.geometry !== enemyGeo) slot.body.geometry = enemyGeo;
         if (slot.flash.geometry !== enemyGeo) slot.flash.geometry = enemyGeo;
         slot.body.position.y = h * 0.46 + bob;
@@ -2214,6 +2215,8 @@ export class HD2DRenderer {
         const c = cList[i];
         const u = Math.max(0, c.life / c.maxLife);
         const mat = this.cutoutMats[c.kind] || this.cutoutMats.imp;
+        const cGeo = (mat.userData.frameCount || 1) > 1 ? this.unitAnimGeoR[0] : this.unitPlaneGeo;
+        if (m.geometry !== cGeo) m.geometry = cGeo;
         m.visible = true;
         m.material.map = mat.map;
         m.material.opacity = u * 0.88;

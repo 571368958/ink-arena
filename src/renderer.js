@@ -431,13 +431,12 @@ export class InkRenderer {
     }
 
     const moving = Math.hypot(p.vx, p.vy) > 18;
-    const walkOrder = [1, 0, 3, 2];
     const frameIdx = moving
-      ? walkOrder[Math.floor(p.walkPhase / 1.55) & 3]
-      : (Math.floor(engine.elapsed * 2.1) % 2 === 0 ? 0 : 2);
-    const hop = moving ? Math.abs(Math.sin(p.walkPhase)) * 1.8 : 0;
-    const tilt = moving ? Math.sin(p.walkPhase) * 0.026 : 0;
-    const faceDir = Math.cos(p.facing) < -0.1 ? -1 : 1;
+      ? (Math.floor(p.walkPhase / 1.55) & 3)
+      : (Math.floor(engine.elapsed * 2.0) % 2 === 0 ? 0 : 2);
+    const hop = moving ? Math.abs(Math.sin(p.walkPhase)) * 1.4 : 0;
+    const tilt = moving ? Math.sin(p.walkPhase) * 0.02 : 0;
+    const faceDir = p.faceDir ?? (Math.cos(p.facing) < -0.1 ? -1 : 1);
 
     const hKey = this.getHeroSpriteKey(engine);
     const animSp = this.sprites[`${hKey}_anim`];
@@ -652,11 +651,16 @@ export class InkRenderer {
 
       const faceLeft = (engine.player.x < e.x) ? -1 : 1;
       const sq = e.squash || 1;
-      const isFloating = e.kind === 'spitter' || e.kind === 'mitosis';
-      const runBob = isFloating ? Math.sin(e.spin * 2.2) * 5.5 : -Math.abs(Math.sin(e.spin * 3.8)) * 4.5;
-      const wobble = isFloating ? Math.sin(e.spin * 1.6) * 0.06 : Math.sin(e.spin * 3.8) * 0.07;
+      const isFloating = e.kind === 'spitter' || e.kind === 'mitosis' || e.kind === 'boss';
+      const animSpeed = (e.kind === 'dasher' && e.dashTime > 0) ? 4.2 : isFloating ? 2.1 : 2.6;
+      const eFrame = Math.floor(Math.abs(e.spin) * animSpeed) & 3;
+      const runBob = isFloating ? Math.sin(e.spin * 2.2) * 3.8 : -Math.abs(Math.sin(e.spin * 3.8)) * 1.6;
+      const wobble = isFloating ? Math.sin(e.spin * 1.6) * 0.04 : Math.sin(e.spin * 3.8) * 0.026;
 
-      const sp = this.sprites[e.kind];
+      const animSp = this.sprites[`${e.kind}_anim`];
+      const animFsp = this.flashSprites[`${e.kind}_anim`];
+      const sp = animSp || this.sprites[e.kind];
+      const fsp = animSp ? animFsp : this.flashSprites[e.kind];
       if (sp) {
         // Rotating sacred wrath ring behind Elite / Boss sprites!
         if (e.kind === 'elite' || e.kind === 'boss') {
@@ -686,12 +690,20 @@ export class InkRenderer {
         ctx.translate(0, runBob - th * 0.14);
         ctx.rotate(wobble);
         ctx.scale(faceLeft * sq, Math.max(0.54, 2 - sq));
-        ctx.drawImage(sp, -th / 2, -th / 2, th, th);
-
-        // Crisp blazing vermilion hit-flash composited cleanly over the Q-version vector sprite!
-        if (e.hitFlash > 0 && this.flashSprites[e.kind]) {
-          ctx.globalAlpha = e.hitFlash > 0.08 ? 0.52 : 0.24;
-          ctx.drawImage(this.flashSprites[e.kind], -th / 2, -th / 2, th, th);
+        if (animSp) {
+          const fw = animSp.width / 4;
+          const fh = animSp.height;
+          ctx.drawImage(animSp, eFrame * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
+          if (e.hitFlash > 0 && fsp) {
+            ctx.globalAlpha = e.hitFlash > 0.08 ? 0.52 : 0.24;
+            ctx.drawImage(fsp, eFrame * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
+          }
+        } else {
+          ctx.drawImage(sp, -th / 2, -th / 2, th, th);
+          if (e.hitFlash > 0 && fsp) {
+            ctx.globalAlpha = e.hitFlash > 0.08 ? 0.52 : 0.24;
+            ctx.drawImage(fsp, -th / 2, -th / 2, th, th);
+          }
         }
         ctx.restore();
 

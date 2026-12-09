@@ -128,6 +128,7 @@ export class GameEngine {
       vy: 0,
       radius: 17,
       facing: 0,
+      faceDir: 1,
       hp: charDef.stats.maxHp,
       maxHp: charDef.stats.maxHp,
       hpTrail: charDef.stats.maxHp,
@@ -481,6 +482,8 @@ export class GameEngine {
 
       if (ix !== 0 || iy !== 0) {
         p.facing = Math.atan2(iy, ix);
+        if (ix > 0.05) p.faceDir = 1;
+        else if (ix < -0.05) p.faceDir = -1;
         p.walkPhase += dt * 13 * Math.min(1, Math.hypot(ix, iy));
       }
 
