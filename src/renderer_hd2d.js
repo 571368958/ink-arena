@@ -57,7 +57,11 @@ const TiltShiftShader = {
 
     void main() {
       float dist = max(0.0, abs(vUv.y - uFocusY) - uSharpBand);
-      float blurNorm = clamp(dist * 3.1, 0.0, 1.0);
+      // Restrained Octopath f/1.4 cinema-lens 4-corner radial softness (keeps left/right horizontal combat lanes 100% sharp!)
+      vec2 cornerDv = (vUv - vec2(0.5, uFocusY)) * vec2(1.0, 1.12);
+      float cornerDist = max(0.0, length(cornerDv) - 0.50);
+      float cornerBlur = clamp(cornerDist * 2.5, 0.0, 1.0) * 0.52;
+      float blurNorm = clamp(max(dist * 3.1, cornerBlur), 0.0, 1.0);
       float blur = blurNorm * blurNorm * uStrength;
 
       // Highlight-weighted photographic bokeh blur: bright lanterns & background orbs bloom into creamy discs!
