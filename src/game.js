@@ -24,8 +24,22 @@ import { sound } from './audio.js';
 export const ARENA_W = 1440;
 export const ARENA_H = 920;
 
+const PRECISION_DODGE_WINDOW = 0.22;
+const PRECISION_SLOW_DURATION = 0.85;
+const DODGE_PRACTICE_DURATION = 14;
+
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
+
+function sweepTouchesPoint(x, y, nextX, nextY, px, py, radius) {
+  const dx = nextX - x;
+  const dy = nextY - y;
+  const length2 = dx * dx + dy * dy;
+  const t = length2 > 0 ? clamp(((px - x) * dx + (py - y) * dy) / length2, 0, 1) : 0;
+  const ox = px - (x + dx * t);
+  const oy = py - (y + dy * t);
+  return ox * ox + oy * oy <= radius * radius;
+}
 const rand = (lo, hi) => lo + Math.random() * (hi - lo);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
@@ -111,6 +125,9 @@ export class GameEngine {
     this.desperateModalActive = false;
     this.desperatePendingDelay = 0;
     this.bulletTime = 0;
+    this.precisionSlowTime = 0;
+    this.precisionDash = null;
+    this.dodgePracticeTime = 0;
     this.mythicRun = Math.random() < 0.02; // ~1/50 runs hidden mythic easter egg!
     this.mythicWave = 3 + Math.floor(Math.random() * 5);
     this.mythicOffered = false;
@@ -312,6 +329,9 @@ export class GameEngine {
     this.director.onWaveStart(this);
     this.dropDroughtTimer = 0;
     this.bulletTime = 0;
+    this.precisionSlowTime = 0;
+    this.precisionDash = null;
+    this.dodgePracticeTime = 0;
     this.desperatePendingDelay = 0;
     this.waveKills = 0;
     this.waveDamageTaken.clear();
@@ -326,8 +346,8 @@ export class GameEngine {
     // Immediate opening encirclement wave (intense right from second 1!)
     const openingLesson = this.intro && waveNum === 1;
     if (openingLesson) {
-      this.spawnTimer = 4.6;
-      this.queueEnemySpawn('dasher', this.player.x + 226, this.player.y, true);
+      this.dodgePracticeTime = DODGE_PRACTICE_DURATION;
+      this.queueEnemySpawn('dasher', this.player.x + 175, this.player.y, true);
     } else {
       const initCount = Math.min(11, 5 + waveNum);
       for (let i = 0; i < initCount; i++) {
@@ -354,7 +374,7 @@ export class GameEngine {
     sound.setBgmMode(cfg.isBoss || cfg.isElite ? 'boss' : 'combat');
     this.cb.onPhaseChange?.('playing');
     this.cb.onHudDirty?.(true);
-    if (openingLesson) this.cb.onBanner?.('牛妖蓄力画出朱线 · 横移后按空格或点「闪」');
+    if (openingLesson) this.cb.onBanner?.('精准闪避练习 · 等牛妖冲近，再向侧面闪');
     if (waveNum === 4) this.cb.onBanner?.('东侧古钟 · 引牛妖冲撞，横闪避开朱线');
   }
 
@@ -389,6 +409,7 @@ export class GameEngine {
     p.dashCd = p.dashMaxCd;
     p.invuln = Math.max(p.invuln, 0.24);
     p.squash = 1.35;
+    this.precisionDash = { x: p.x, y: p.y, remaining: PRECISION_DODGE_WINDOW };
 
     // Thunder Breathing "Thunderclap & Flash" (雷之呼吸·霹雳一闪) golden lightning trail!
     const dashLen = this.computedStats.moveSpeed * 3.25 * 0.16;
@@ -408,6 +429,26 @@ export class GameEngine {
     this.spawnParticles(p.x, p.y, 12, '#141210', 210, Math.atan2(dy, dx), true);
   }
 
+  tryPrecisionDodge(x, y, nextX, nextY, radius, enteringOnly = false, practiceCharge = false) {
+    const dash = this.precisionDash;
+    if (!dash) return false;
+    if (enteringOnly && dist(x, y, dash.x, dash.y) <= radius) return false;
+    if (!sweepTouchesPoint(x, y, nextX, nextY, dash.x, dash.y, radius)) return false;
+
+    // The attack crossed where the player started the dash. Spend this dash's reward once.
+    this.precisionDash = null;
+    this.precisionSlowTime = PRECISION_SLOW_DURATION;
+    const p = this.player;
+    this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: 80, fromCenter: true, alpha: 1, color: '#F2CB72' });
+    this.popups.push({ x: p.x, y: p.y - 32, text: '精准闪避', color: '#F2CB72', scale: 1.45, life: 0.48, vy: -85 });
+    sound.precisionDodge();
+    if (practiceCharge && this.dodgePracticeTime > 0) {
+      this.dodgePracticeTime = 0;
+      this.cb.onBanner?.('精准闪避成功 · 子弹时间，趁现在反击');
+    }
+    return true;
+  }
+
   // ==================== MAIN UPDATE TICK ====================
   update(dt) {
     if (this.state !== 'playing') return;
@@ -419,12 +460,13 @@ export class GameEngine {
       return;
     }
 
-    // Bullet-time slow-mo during 绝境逢生 · 墨莲护主
-    let simDt = dt;
-    if (this.bulletTime > 0) {
-      this.bulletTime = Math.max(0, this.bulletTime - dt);
-      simDt = dt * 0.28;
-    }
+    // The comeback slows everything. Precision dodges preserve player movement and attacks.
+    const comebackSlow = this.bulletTime > 0;
+    const precisionSlow = this.precisionSlowTime > 0;
+    this.bulletTime = Math.max(0, this.bulletTime - dt);
+    this.precisionSlowTime = Math.max(0, this.precisionSlowTime - dt);
+    const simDt = dt * (comebackSlow ? 0.28 : precisionSlow ? 0.32 : 1);
+    const playerDt = precisionSlow && !comebackSlow ? dt : simDt;
     if (this.desperatePendingDelay > 0) {
       this.desperatePendingDelay -= dt;
       if (this.desperatePendingDelay <= 0) {
@@ -440,7 +482,7 @@ export class GameEngine {
     this.shakeCd = Math.max(0, this.shakeCd - dt);
     this.hitstopCd = Math.max(0, this.hitstopCd - dt);
     if (this.lifestealCd > 0) this.lifestealCd = Math.max(0, this.lifestealCd - simDt);
-    this.waveTimeLeft = Math.max(0, this.waveTimeLeft - simDt);
+    if (this.dodgePracticeTime <= 0) this.waveTimeLeft = Math.max(0, this.waveTimeLeft - simDt);
 
     // Update AI Flow Director (dynamic effective-DPS & breathing rhythm)
     this.director.update(simDt, this);
@@ -457,8 +499,8 @@ export class GameEngine {
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + this.computedStats.hpRegen * simDt);
     }
 
-    this.updatePlayer(simDt);
-    this.updateWeapons(simDt);
+    this.updatePlayer(playerDt);
+    this.updateWeapons(playerDt);
     this.updateOrbitals(simDt);
     this.updateSpawning(simDt);
     this.updateHazards(simDt);
@@ -468,6 +510,15 @@ export class GameEngine {
     this.updateProjectiles(simDt);
     this.updateEnemyBullets(simDt);
     if (this.state === 'gameover') return;
+
+    if (this.precisionDash) {
+      this.precisionDash.remaining -= dt;
+      if (this.precisionDash.remaining <= 0) this.precisionDash = null;
+    }
+    if (this.dodgePracticeTime > 0) {
+      this.dodgePracticeTime = Math.max(0, this.dodgePracticeTime - dt);
+      if (this.dodgePracticeTime === 0) this.cb.onBanner?.('练习结束 · 接下来的冲锋仍可精准闪避');
+    }
     this.updateEffects(simDt);
     this.updatePickups(simDt);
 
@@ -1176,7 +1227,9 @@ export class GameEngine {
         this.slashes.push({ type: 'ring', x: h.x, y: h.y, radius: h.r, maxRadius: h.r, alpha: 1, color: '#D63324' });
         this.spawnParticles(h.x, h.y, 12, '#D63324', 210);
         this.cb.onDecal?.({ type: 'splatter', x: h.x, y: h.y, r: h.r * 0.55, vermilion: true, color: 'rgba(214, 51, 36, 0.22)' });
-        if (dist(h.x, h.y, this.player.x, this.player.y) <= h.r + this.player.radius - 6) {
+        const radius = h.r + this.player.radius - 6;
+        this.tryPrecisionDodge(h.x, h.y, h.x, h.y, radius);
+        if (dist(h.x, h.y, this.player.x, this.player.y) <= radius) {
           this.damagePlayer(h.dmg, '朱砂咒阵');
           if (this.state === 'gameover') return;
         }
@@ -1189,11 +1242,11 @@ export class GameEngine {
   updateSpawning(dt) {
     const cfg = this.waveCfg;
     const dm = this.director?.lastMetrics || { spawnRateMult: 1, targetMaxEnemies: 42, rhythm: 'push' };
-    this.spawnTimer -= dt * Math.max(0.55, dm.spawnRateMult);
+    if (this.dodgePracticeTime <= 0) this.spawnTimer -= dt * Math.max(0.55, dm.spawnRateMult);
     const maxCap = Math.min(40, Math.max(12, dm.targetMaxEnemies || 32));
     // Include pending spawnMarkers in cap so AoE screen-clears never cause runaway 500-mob queues & 9000-gold snowballs!
     const totalActive = this.enemies.length + this.spawnMarkers.length;
-    if (this.spawnTimer <= 0 && this.waveTimeLeft > 1.5 && totalActive < maxCap) {
+    if (this.dodgePracticeTime <= 0 && this.spawnTimer <= 0 && this.waveTimeLeft > 1.5 && totalActive < maxCap) {
       this.spawnTimer = Math.max(0.36, cfg.spawnInterval);
       const rawBatch = dm.rhythm === 'breather'
         ? 1
@@ -1340,6 +1393,7 @@ export class GameEngine {
 
       const charging = e.dashActive > 0;
       const bellStunned = e.bellStun > 0;
+      const practiceBull = e.lesson && this.dodgePracticeTime > 0;
       const ang = Math.atan2(p.y - e.y, p.x - e.x);
       const d = dist(e.x, e.y, p.x, p.y);
       const bSpdMult = this.waveCfg?.bulletSpeedMult || 1;
@@ -1379,13 +1433,17 @@ export class GameEngine {
             e.dashActive = e.dashDuration;
           }
         } else {
-          e.vx = Math.cos(ang) * e.speed;
-          e.vy = Math.sin(ang) * e.speed;
+          // Give each practice charge a visible run-up, including after a missed attempt.
+          const move = !practiceBull || d > 155 ? 1 : d < 132 ? -0.85 : 0;
+          e.vx = Math.cos(ang) * e.speed * move;
+          e.vy = Math.sin(ang) * e.speed * move;
           e.dashCd -= dt;
-          if (e.dashCd <= 0 && d < 420) {
-            e.dashCd = rand(1.9, 2.8);
-            e.telegraph = e.lesson ? 0.86 : 0.46;
-            e.lesson = false;
+          const inChargeRange = practiceBull ? d >= 122 && d < 220 : d < 420;
+          if (e.dashCd <= 0 && inChargeRange) {
+            e.dashCd = practiceBull ? 3.2 : rand(1.9, 2.8);
+            e.telegraph = practiceBull ? 0.86 : 0.46;
+            e.chargeResolved = false;
+            if (practiceBull) this.cb.onBanner?.('等牛妖冲到身前，再横移按空格或点「闪」');
             e.dashVx = Math.cos(ang) * 510 * (this.waveCfg?.speedMult || 1);
             e.dashVy = Math.sin(ang) * 510 * (this.waveCfg?.speedMult || 1);
           }
@@ -1412,6 +1470,7 @@ export class GameEngine {
             const rage = e.hp < e.maxHp * 0.5;
             e.dashCd = e.kind === 'boss' ? (rage ? 3.2 : 4.4) : (rage ? 4.6 : 5.8);
             e.telegraph = e.kind === 'boss' ? 0.58 : 0.62;
+            e.chargeResolved = false;
             const dashSpd = e.kind === 'boss' ? 520 : 440;
             e.dashVx = Math.cos(ang) * dashSpd;
             e.dashVy = Math.sin(ang) * dashSpd;
@@ -1499,6 +1558,12 @@ export class GameEngine {
       const nextX = clamp(e.x + (e.vx * slowMult + e.kbx) * dt, 36, ARENA_W - 36);
       const nextY = clamp(e.y + (e.vy * slowMult + e.kby) * dt, 36, ARENA_H - 36);
       if (charging && e.kind === 'dasher') this.tryRingCourtyardBell(e, nextX, nextY);
+      const contactRadius = e.radius + p.radius - 3;
+      const contactCanHit = !e.bellStun && (!practiceBull || charging);
+      if (this.precisionDash && contactCanHit && (!lockedCharge || (charging && !e.chargeResolved))) {
+        const precise = this.tryPrecisionDodge(e.x, e.y, nextX, nextY, contactRadius, !charging, practiceBull);
+        if (charging && precise) e.chargeResolved = true;
+      }
       e.x = nextX;
       e.y = nextY;
       if (!lockedCharge) e.walkFrame += Math.hypot(e.vx, e.vy) * slowMult * dt / 13;
@@ -1507,8 +1572,9 @@ export class GameEngine {
       e.kby *= Math.pow(0.045, dt);
 
       // Contact damage to player
-      if (!e.bellStun && dist(e.x, e.y, p.x, p.y) < e.radius + p.radius - 3) {
-        this.damagePlayer(e.dmg, charging ? `${e.name} · 冲锋` : e.name);
+      if (contactCanHit && dist(e.x, e.y, p.x, p.y) < contactRadius) {
+        if (charging && p.invuln <= 0) e.chargeResolved = true;
+        this.damagePlayer(practiceBull ? 5 : e.dmg, charging ? `${e.name} · 冲锋` : e.name);
         if (this.state === 'gameover') return;
       }
     }
@@ -1519,12 +1585,7 @@ export class GameEngine {
     if (!bell || bell.rung) return;
 
     // Intersect the swept path so a fast charge cannot skip over the bell.
-    const dx = nextX - e.x;
-    const dy = nextY - e.y;
-    const pathLength2 = dx * dx + dy * dy;
-    if (pathLength2 === 0) return;
-    const t = clamp(((bell.x - e.x) * dx + (bell.y - e.y) * dy) / pathLength2, 0, 1);
-    if (dist(e.x + t * dx, e.y + t * dy, bell.x, bell.y) > bell.radius + e.radius) return;
+    if (!sweepTouchesPoint(e.x, e.y, nextX, nextY, bell.x, bell.y, bell.radius + e.radius)) return;
 
     bell.rung = true;
     e.dashActive = 0;
@@ -1559,6 +1620,8 @@ export class GameEngine {
     for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
       const b = this.enemyBullets[i];
       if (!b) continue;
+      const x = b.x;
+      const y = b.y;
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       b.life -= dt;
@@ -1568,7 +1631,11 @@ export class GameEngine {
         continue;
       }
 
-      if (dist(b.x, b.y, p.x, p.y) < b.radius + p.radius - 3) {
+      const radius = b.radius + p.radius - 3;
+      if (this.precisionDash && !b.precisionDodged) {
+        b.precisionDodged = this.tryPrecisionDodge(x, y, b.x, b.y, radius);
+      }
+      if (dist(b.x, b.y, p.x, p.y) < radius) {
         this.enemyBullets.splice(i, 1);
         this.damagePlayer(b.dmg, b.source);
         if (this.state === 'gameover') return;
@@ -1578,7 +1645,7 @@ export class GameEngine {
   }
 
   damageEnemy(e, dmg, isCrit, kbx = 0, kby = 0, fromExplosion = false, weaponId) {
-    if (e.hp <= 0) return;
+    if (e.hp <= 0 || (e.lesson && this.dodgePracticeTime > 0)) return;
     if (weaponId) {
       this.weaponDamage.set(weaponId, (this.weaponDamage.get(weaponId) || 0) + Math.min(e.hp, dmg));
     }

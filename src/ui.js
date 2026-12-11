@@ -17,7 +17,7 @@ import {
 import { sound } from './audio.js';
 import { Q_HERO_SVGS, PIXEL_SPRITE_URLS } from './q_sprites.js';
 
-const INTRO_COMPLETE_KEY = 'ink-sanctum-intro-complete';
+const INTRO_COMPLETE_KEY = 'ink-sanctum-precision-intro-complete';
 
 export class UIController {
   constructor(engine) {

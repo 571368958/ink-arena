@@ -24,6 +24,109 @@ test('opening lesson stages one charger and offers an affordable matched upgrade
   assert.equal(game.courtyardBell, null);
 });
 
+test('practice bull survives automatic fire and gets multiple charges before normal spawning', () => {
+  let chargePrompts = 0;
+  const game = new GameEngine({ onBanner: (text) => {
+    if (text.startsWith('等牛妖冲到身前')) chargePrompts++;
+  } });
+  game.startNewRun('wanderer', { intro: true });
+  const waveTime = game.waveTimeLeft;
+  for (let i = 0; i < 7 * 60; i++) game.update(1 / 60);
+
+  const [charger] = game.enemies;
+  assert.equal(game.enemies.length, 1);
+  assert.equal(charger.hp, charger.maxHp);
+  assert.ok(chargePrompts >= 2);
+  assert.equal(game.waveTimeLeft, waveTime);
+  assert.ok(game.dodgePracticeTime > 0);
+
+  for (let i = 0; i < 8 * 60; i++) game.update(1 / 60);
+  assert.equal(game.dodgePracticeTime, 0);
+  assert.ok(game.waveTimeLeft < waveTime);
+});
+
+test('dodging the practice charge ends training and slows enemies while the player keeps moving', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer', { intro: true });
+  game.spawnMarkers = [];
+  game.weapons = [];
+  const p = game.player;
+  game.spawnEnemy('dasher', p.x + 46, p.y, true);
+  const [charger] = game.enemies;
+  charger.dashActive = 0.4;
+  charger.dashVx = -510;
+
+  game.keys.add('KeyW');
+  game.triggerDash();
+  game.update(0.02);
+  game.update(0.02);
+  assert.equal(game.dodgePracticeTime, 0);
+  assert.equal(game.precisionDash, null);
+  assert.equal(p.hp, p.maxHp);
+  assert.ok(game.precisionSlowTime > 0);
+  assert.equal(charger.chargeResolved, true);
+
+  const y = p.y;
+  const x = charger.x;
+  const waveTime = game.waveTimeLeft;
+  game.update(0.04);
+  assert.ok(Math.abs(p.y - (y - game.computedStats.moveSpeed * 3.25 * 0.04)) < 1e-8);
+  assert.ok(Math.abs(charger.x - (x - 510 * 0.04 * 0.32)) < 1e-8);
+  assert.ok(Math.abs(game.waveTimeLeft - (waveTime - 0.04 * 0.32)) < 1e-8);
+
+  game.damageEnemy(charger, 1, false);
+  assert.equal(charger.hp, charger.maxHp - 1);
+});
+
+test('precision requires a real attack inside the window and can trigger again on a new dash', () => {
+  const game = new GameEngine();
+  game.startNewRun();
+  game.weapons = [];
+  game.spawnMarkers = [];
+  game.spawnTimer = 100;
+  const p = game.player;
+  game.keys.add('KeyW');
+  game.triggerDash();
+  for (let i = 0; i < 9; i++) game.update(1 / 30);
+  assert.equal(game.precisionDash, null);
+  assert.equal(game.precisionSlowTime, 0);
+  game.spawnEnemyBullet({ x: p.x - 30, y: p.y, name: '灯笼' }, 0, 400, 7, 8);
+  game.update(0.03);
+  assert.equal(game.precisionSlowTime, 0);
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    p.dashCd = 0;
+    p.dashTime = 0;
+    game.precisionSlowTime = 0;
+    p.x = 720;
+    p.y = 460;
+    game.triggerDash();
+    game.enemyBullets = [];
+    game.spawnEnemyBullet({ x: p.x - 50, y: p.y, name: '灯笼' }, 0, 1600, 7, 8);
+    const [bullet] = game.enemyBullets;
+    game.update(0.05);
+    assert.ok(game.precisionSlowTime > 0);
+    assert.equal(game.precisionDash, null);
+    assert.equal(bullet.precisionDodged, true);
+  }
+});
+
+test('a detonating curse ring can be precisely dodged by leaving its area', () => {
+  const game = new GameEngine();
+  game.startNewRun();
+  game.startWave(2);
+  game.spawnMarkers = [];
+  const p = game.player;
+  game.hazards.push({ x: p.x, y: p.y, r: 58, dmg: 15, timer: 0.11 });
+  game.keys.add('KeyW');
+  game.triggerDash();
+  for (let i = 0; i < 4; i++) game.update(0.03);
+  assert.ok(p.y < 460 - 69);
+  assert.equal(p.hp, p.maxHp);
+  assert.equal(game.hazards.length, 0);
+  assert.ok(game.precisionSlowTime > 0);
+});
+
 test('charge facing stays locked when the player crosses behind the enemy', () => {
   const game = new GameEngine();
   game.startNewRun();

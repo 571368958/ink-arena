@@ -537,6 +537,22 @@ class SoundEngine {
     osc.stop(now + 0.25);
   }
 
+  precisionDodge() {
+    const ctx = this.ensure();
+    if (!ctx || this.sfxMuted) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1046, now);
+    osc.frequency.exponentialRampToValueAtTime(523, now + 0.22);
+    gain.gain.setValueAtTime(0.15, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    osc.connect(gain).connect(this.masterSfx);
+    osc.start(now);
+    osc.stop(now + 0.26);
+  }
+
   dash() {
     const ctx = this.ensure();
     if (!ctx || this.sfxMuted) return;
