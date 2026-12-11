@@ -4,7 +4,7 @@
 import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
 import { drawChargeLine, drawCourtyardBell } from './courtyard.js';
-import { loadQSpritePack, createCalligraphyEnsoCanvas } from './q_sprites.js';
+import { loadQSpritePack, createCalligraphyEnsoCanvas, shouldFlipEnemySpriteX } from './q_sprites.js';
 
 export class InkRenderer {
   constructor(canvas) {
@@ -686,7 +686,8 @@ export class InkRenderer {
 
         ctx.translate(0, runBob - th * 0.14);
         ctx.rotate(wobble);
-        ctx.scale(faceDir * sq, Math.max(0.54, 2 - sq));
+        const spriteDir = shouldFlipEnemySpriteX(e.kind, faceDir) ? -1 : 1;
+        ctx.scale(spriteDir * sq, Math.max(0.54, 2 - sq));
         if (animSp) {
           const frames = Math.max(1, Math.round(animSp.width / animSp.height));
           const fw = animSp.width / frames;

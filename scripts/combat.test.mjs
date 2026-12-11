@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GameEngine } from '../src/game.js';
+import { shouldFlipEnemySpriteX } from '../src/q_sprites.js';
 
 globalThis.window = {}; // The browser audio context is optional in headless tests.
 
@@ -47,6 +48,13 @@ test('charge facing stays locked when the player crosses behind the enemy', () =
   charger.kbx = 300;
   game.updateEnemies(0.02);
   assert.equal(charger.faceDir, -1, 'knockback should not dictate facing');
+});
+
+test('pixel sprite mirroring accounts for the bull facing left in its frames', () => {
+  assert.equal(shouldFlipEnemySpriteX('dasher', -1), false);
+  assert.equal(shouldFlipEnemySpriteX('dasher', 1), true);
+  assert.equal(shouldFlipEnemySpriteX('imp', -1), true);
+  assert.equal(shouldFlipEnemySpriteX('imp', 1), false);
 });
 
 test('only a charging bull rings the bell, clears nearby bullets and exposes itself once per wave', () => {

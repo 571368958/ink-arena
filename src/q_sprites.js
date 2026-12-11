@@ -563,6 +563,13 @@ export const PIXEL_SPRITE_URLS = {
   pk_heal: pxUrl('pk_heal'),
 };
 
+// The bull's marching strip and still frame both point left in the source art.
+const ENEMY_SPRITE_NATIVE_FACING = { dasher: -1 };
+
+export function shouldFlipEnemySpriteX(kind, faceDir) {
+  return faceDir !== (ENEMY_SPRITE_NATIVE_FACING[kind] ?? 1);
+}
+
 /**
  * Loads crisp 16-bit Q-chibi pixel WebP sprites (heroes, enemies, weapons & pickups)
  * plus SVG projectile sprites, and pre-bakes tinted hero/enemy hit-flash canvases.

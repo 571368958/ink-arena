@@ -19,6 +19,7 @@ import {
   Q_PROJ_SVGS,
   PIXEL_SPRITE_URLS,
   createCalligraphyEnsoCanvas,
+  shouldFlipEnemySpriteX,
 } from './q_sprites.js';
 
 const WORLD_SCALE = 1 / 46; // 1480x1040 -> ~32.2 x 22.6 3D courtyard units
@@ -2405,7 +2406,7 @@ export class HD2DRenderer {
         if (slot.flash.material !== fmat) slot.flash.material = fmat;
 
         const h = sizeTable[e.kind] || 1.4;
-        const faceLeft = e.faceDir < 0;
+        const flipX = shouldFlipEnemySpriteX(e.kind, e.faceDir);
         const sq = e.squash || 1;
         const isFloat = e.kind === 'spitter' || e.kind === 'mitosis' || e.kind === 'boss';
         const efc = mat.userData.frameCount || 1;
@@ -2419,10 +2420,10 @@ export class HD2DRenderer {
         const sx = sq * h;
         const sy = Math.max(0.54, 2 - sq) * h;
         const enemyGeo = efc === 8
-          ? (faceLeft ? this.unitAnim8GeoL[eFrame] : this.unitAnim8GeoR[eFrame])
+          ? (flipX ? this.unitAnim8GeoL[eFrame] : this.unitAnim8GeoR[eFrame])
           : efc === 4
-            ? (faceLeft ? this.unitAnimGeoL[eFrame] : this.unitAnimGeoR[eFrame])
-            : (faceLeft ? this.unitSpriteGeoL : this.unitSpriteGeoR);
+            ? (flipX ? this.unitAnimGeoL[eFrame] : this.unitAnimGeoR[eFrame])
+            : (flipX ? this.unitSpriteGeoL : this.unitSpriteGeoR);
         if (slot.body.geometry !== enemyGeo) slot.body.geometry = enemyGeo;
         if (slot.flash.geometry !== enemyGeo) slot.flash.geometry = enemyGeo;
         slot.body.position.y = h * 0.46 + bob;
