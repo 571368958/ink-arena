@@ -11,6 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
+import { drawChargeLine, drawCourtyardBell } from './courtyard.js';
 import {
   Q_HERO_SVGS,
   Q_ENEMY_SVGS,
@@ -2404,13 +2405,12 @@ export class HD2DRenderer {
         if (slot.flash.material !== fmat) slot.flash.material = fmat;
 
         const h = sizeTable[e.kind] || 1.4;
-        const faceLeft = engine.player.x < e.x ? -1 : 1;
+        const faceLeft = e.faceDir < 0;
         const sq = e.squash || 1;
         const isFloat = e.kind === 'spitter' || e.kind === 'mitosis' || e.kind === 'boss';
         const efc = mat.userData.frameCount || 1;
-        // Independent per-enemy 8-frame PixelLab v3 animation driven by e.spin (organic staggered swarm motion!)
-        const animSpeed = (e.kind === 'dasher' && e.dashTime > 0) ? 6.4 : isFloat ? 3.8 : 4.6;
-        const eFrame = Math.floor(Math.abs(e.spin) * animSpeed) & (efc - 1);
+        const framePhase = isFloat ? e.spin * 3.8 : e.walkFrame;
+        const eFrame = Math.floor(framePhase) % efc;
 
         // PixelLab v3 frames already bake natural stride bob/hover -> keep grounded monsters planted cleanly on AO shadow!
         const bob = isFloat ? (0.14 + Math.sin(e.spin * 2.0) * 0.07) : 0;
@@ -2419,10 +2419,10 @@ export class HD2DRenderer {
         const sx = sq * h;
         const sy = Math.max(0.54, 2 - sq) * h;
         const enemyGeo = efc === 8
-          ? (faceLeft < 0 ? this.unitAnim8GeoL[eFrame] : this.unitAnim8GeoR[eFrame])
+          ? (faceLeft ? this.unitAnim8GeoL[eFrame] : this.unitAnim8GeoR[eFrame])
           : efc === 4
-            ? (faceLeft < 0 ? this.unitAnimGeoL[eFrame] : this.unitAnimGeoR[eFrame])
-            : (faceLeft < 0 ? this.unitSpriteGeoL : this.unitSpriteGeoR);
+            ? (faceLeft ? this.unitAnimGeoL[eFrame] : this.unitAnimGeoR[eFrame])
+            : (faceLeft ? this.unitSpriteGeoL : this.unitSpriteGeoR);
         if (slot.body.geometry !== enemyGeo) slot.body.geometry = enemyGeo;
         if (slot.flash.geometry !== enemyGeo) slot.flash.geometry = enemyGeo;
         slot.body.position.y = h * 0.46 + bob;
@@ -2711,26 +2711,25 @@ export class HD2DRenderer {
       ctx.restore();
     }
 
-    // 2. Anti-AFK Crimson Hazard Circles ('咒') are now rendered as true 3D ground seals in WebGL (underneath characters!)
+    const bell = engine.courtyardBell;
+    if (bell) {
+      const x = this.toWorldX(bell.x);
+      const z = this.toWorldZ(bell.y);
+      const center = this.projectToScreen(x, 0.09, z);
+      const edge = this.projectToScreen(x + bell.radius * WORLD_SCALE, 0.09, z);
+      if (center.visible) drawCourtyardBell(ctx, center.x, center.y, Math.max(26, (edge.x - center.x) * 1.8), bell.rung);
+    }
 
-    // 3. Dasher / Elite / Boss Charge Telegraph Lines
+    // Charge telegraphs use the direction and distance of the actual dash.
     for (const e of engine.enemies || []) {
-      if ((e.kind === 'dasher' || e.kind === 'elite' || e.kind === 'boss') && e.telegraph > 0) {
+      if (e.telegraph > 0) {
         const p1 = this.projectToScreen(this.toWorldX(e.x), 0.2, this.toWorldZ(e.y));
         const p2 = this.projectToScreen(
-          this.toWorldX(e.x + Math.cos(e.telegraphAngle) * 290),
+          this.toWorldX(e.x + e.dashVx * e.dashDuration),
           0.2,
-          this.toWorldZ(e.y + Math.sin(e.telegraphAngle) * 290)
+          this.toWorldZ(e.y + e.dashVy * e.dashDuration)
         );
-        ctx.save();
-        ctx.strokeStyle = '#F33326';
-        ctx.lineWidth = e.kind === 'boss' ? 4.5 : e.kind === 'elite' ? 3.8 : 3;
-        ctx.setLineDash([10, 7]);
-        ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(p2.x, p2.y);
-        ctx.stroke();
-        ctx.restore();
+        drawChargeLine(ctx, p1, p2, e.kind === 'boss' ? 4.5 : 3.5, [10, 7]);
       }
     }
 
@@ -2881,7 +2880,7 @@ export class HD2DRenderer {
       } else if (s.type === 'ring') {
         const pt = this.projectToScreen(this.toWorldX(s.x), 0.35, this.toWorldZ(s.y));
         const edge = this.projectToScreen(this.toWorldX(s.x + s.maxRadius), 0.35, this.toWorldZ(s.y));
-        const sr = Math.max(12, Math.abs(edge.x - pt.x)) * (1.28 - s.alpha * 0.65);
+        const sr = Math.max(12, Math.abs(edge.x - pt.x)) * (s.fromCenter ? 1 - s.alpha * 0.94 : 1.28 - s.alpha * 0.65);
         ctx.translate(pt.x, pt.y);
         ctx.scale(1, 0.66);
         ctx.strokeStyle = '#141210';

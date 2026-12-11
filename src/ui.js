@@ -17,11 +17,18 @@ import {
 import { sound } from './audio.js';
 import { Q_HERO_SVGS, PIXEL_SPRITE_URLS } from './q_sprites.js';
 
+const INTRO_COMPLETE_KEY = 'ink-sanctum-intro-complete';
+
 export class UIController {
   constructor(engine) {
     this.engine = engine;
     this.lastHudStructHash = '';
     this.activeGuideId = null;
+    try {
+      this.introComplete = localStorage.getItem(INTRO_COMPLETE_KEY) === '1';
+    } catch {
+      this.introComplete = false;
+    }
     this.bindElements();
     this.renderCharacterSelect();
     this.renderDifficultySelect();
@@ -116,7 +123,7 @@ export class UIController {
   bindEvents() {
     this.el.btnStartGame.addEventListener('click', () => {
       sound.stamp();
-      this.engine.startNewRun(this.engine.selectedCharId);
+      this.engine.startNewRun(this.engine.selectedCharId, { intro: !this.introComplete });
     });
 
     this.el.btnAimMode.addEventListener('click', () => {
@@ -368,6 +375,14 @@ export class UIController {
       this.renderCharacterSelect();
     } else if (phase === 'playing') {
       this.el.hud.classList.remove('hidden');
+      if (!this.introComplete && this.engine.intro && this.engine.wave === 2) {
+        this.introComplete = true;
+        try {
+          localStorage.setItem(INTRO_COMPLETE_KEY, '1');
+        } catch {
+          // Keep the completion for this tab when storage is unavailable.
+        }
+      }
       this.updateHud(true);
     } else if (phase === 'levelup') {
       this.el.hud.classList.remove('hidden');
@@ -568,15 +583,27 @@ export class UIController {
 
       if (slot.kind === 'weapon') {
         const def = WEAPONS[slot.weaponId];
-        const canAutoMerge = e.weapons.length >= 6 && e.weapons.some((w) => w.id === slot.weaponId && w.tier === slot.tier && w.tier < 4);
+        const mergeTarget = e.getShopMergeTarget(slot);
+        const canAdd = e.weapons.length < 6;
+        const synergyChanges = canAdd && !mergeTarget ? def.tags.flatMap((tag) => {
+          const synergy = e.synergyState[tag];
+          if (!synergy) return [];
+          const nextTier = synergy.thresholds.indexOf(synergy.count + 1);
+          if (nextTier < 0) return [];
+          const action = synergy.activeTier < 0 ? '激活' : '提升';
+          return [`购入后${action}${tag}羁绊 · ${synergy.count + 1} 件`];
+        }) : [];
         headerHtml = `<span>兵器 · ${TIER_NAMES[slot.tier]}</span> ${def.tags.map((t) => `<span class="tag-pill">${t}</span>`).join('')}`;
         nameHtml = `${def.name} ${TIER_ROMAN[slot.tier]}`;
         bodyHtml = `
           <div>${def.desc}</div>
           <div class="trait-gold">基础伤害：${Math.round(def.baseDamage * [0, 1, 1.55, 2.35, 3.55][slot.tier])} · 冷却 ${def.cooldown}s</div>
+          ${slot.sold ? '' : mergeTarget
+            ? `<div class="trait-gold">购入即合成 ${def.name} ${TIER_ROMAN[slot.tier + 1]}</div>`
+            : synergyChanges.map((line) => `<div class="trait-gold">${line}</div>`).join('')}
         `;
-        if (canAutoMerge) buyLabel = `${slot.cost} 印合成升阶!`;
-        else if (e.weapons.length >= 6) {
+        if (mergeTarget) buyLabel = `${slot.cost} 印合阶`;
+        else if (!canAdd) {
           buyLabel = '兵器栏已满';
           canAfford = false;
         }
@@ -608,7 +635,8 @@ export class UIController {
         </div>
         <div class="card-actions">
           <button class="btn-buy" ${slot.sold || !canAfford ? 'disabled' : ''}>${slot.sold ? '已售罄' : buyLabel}</button>
-          <button class="btn-lock ${slot.locked ? 'locked' : ''}" ${slot.sold ? 'disabled' : ''} title="锁定留至下波">锁</button>
+          ${slot.starterLesson ? '' :
+            `<button class="btn-lock ${slot.locked ? 'locked' : ''}" ${slot.sold ? 'disabled' : ''} title="锁定留至下波">锁</button>`}
         </div>
       `;
 
@@ -620,7 +648,7 @@ export class UIController {
         }
       });
 
-      card.querySelector('.btn-lock').addEventListener('click', () => {
+      card.querySelector('.btn-lock')?.addEventListener('click', () => {
         e.toggleLockSlot(idx);
         this.renderShop();
       });
@@ -741,6 +769,10 @@ export class UIController {
       : `止步于第 ${e.wave} 波`;
 
     this.el.btnEndless.classList.toggle('hidden', !isVictory);
+    const [topWeaponId, topWeaponDamage] = [...e.weaponDamage].sort((a, b) => b[1] - a[1])[0] || [];
+    const damageSources = [...e.waveDamageTaken].sort((a, b) => b[1] - a[1]);
+    const [topSource, topDamage] = damageSources[0] || [];
+    const totalTaken = damageSources.reduce((sum, [, damage]) => sum + damage, 0);
     this.el.endSummary.innerHTML = `
       <div>所用墨魂：<strong>${e.charDef.name}</strong></div>
       <div>到达波次：<strong>第 ${e.wave} 波</strong></div>
@@ -748,6 +780,9 @@ export class UIController {
       <div>累计伤害：<strong>${e.totalDamage.toLocaleString()}</strong></div>
       <div>掌握异变：<strong>${e.mutations.size} 种</strong></div>
       <div>当前境界：<strong>Lv.${e.level}</strong></div>
+      ${topWeaponId ? `<div title="按兵器直击、弹体与溅射的有效伤害统计">输出最高兵器：<strong>${WEAPONS[topWeaponId].name} · ${topWeaponDamage.toLocaleString()}</strong></div>` : ''}
+      ${!isVictory && e.defeatSource ? `<div>最后一击：<strong>${e.defeatSource}</strong></div>` : ''}
+      ${!isVictory && topSource ? `<div>本波主要掉血来源：<strong>${topSource} · ${Math.round(100 * topDamage / totalTaken)}%</strong></div>` : ''}
     `;
   }
 }

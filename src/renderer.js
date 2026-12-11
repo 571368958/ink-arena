@@ -3,6 +3,7 @@
 
 import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
+import { drawChargeLine, drawCourtyardBell } from './courtyard.js';
 import { loadQSpritePack, createCalligraphyEnsoCanvas } from './q_sprites.js';
 
 export class InkRenderer {
@@ -260,6 +261,8 @@ export class InkRenderer {
     // 2. Spawn Warning Runes & Anti-AFK Crimson Hazard Seals
     this.drawSpawnMarkers(ctx, engine);
     this.drawHazards(ctx, engine);
+    const bell = engine.courtyardBell;
+    if (bell) drawCourtyardBell(ctx, bell.x, bell.y, bell.radius * 1.4, bell.rung);
 
     // 3. Pickups
     this.drawPickups(ctx, engine);
@@ -628,16 +631,9 @@ export class InkRenderer {
 
   drawEnemies(ctx, engine) {
     for (const e of engine.enemies) {
-      if ((e.kind === 'dasher' || e.kind === 'elite' || e.kind === 'boss') && e.telegraph > 0) {
-        ctx.save();
-        ctx.strokeStyle = '#F33326';
-        ctx.lineWidth = e.kind === 'boss' ? 5 : e.kind === 'elite' ? 4 : 3;
-        ctx.setLineDash([12, 7]);
-        ctx.beginPath();
-        ctx.moveTo(e.x, e.y);
-        ctx.lineTo(e.x + Math.cos(e.telegraphAngle) * 290, e.y + Math.sin(e.telegraphAngle) * 290);
-        ctx.stroke();
-        ctx.restore();
+      if (e.telegraph > 0) {
+        const end = { x: e.x + e.dashVx * e.dashDuration, y: e.y + e.dashVy * e.dashDuration };
+        drawChargeLine(ctx, e, end, e.kind === 'boss' ? 5 : 4, [12, 7]);
       }
 
       ctx.save();
@@ -651,10 +647,10 @@ export class InkRenderer {
       ctx.ellipse(0, e.radius * 0.85, e.radius * 0.95, e.radius * 0.36, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      const faceLeft = (engine.player.x < e.x) ? -1 : 1;
+      const faceDir = e.faceDir;
       const sq = e.squash || 1;
       const isFloating = e.kind === 'spitter' || e.kind === 'mitosis' || e.kind === 'boss';
-      const animSpeed = (e.kind === 'dasher' && e.dashTime > 0) ? 6.4 : isFloating ? 3.8 : 4.6;
+      const framePhase = isFloating ? e.spin * 3.8 : e.walkFrame;
       const runBob = isFloating ? Math.sin(e.spin * 2.0) * 2.6 : 0;
       const wobble = 0;
 
@@ -690,12 +686,12 @@ export class InkRenderer {
 
         ctx.translate(0, runBob - th * 0.14);
         ctx.rotate(wobble);
-        ctx.scale(faceLeft * sq, Math.max(0.54, 2 - sq));
+        ctx.scale(faceDir * sq, Math.max(0.54, 2 - sq));
         if (animSp) {
           const frames = Math.max(1, Math.round(animSp.width / animSp.height));
           const fw = animSp.width / frames;
           const fh = animSp.height;
-          const eFrame = Math.floor(Math.abs(e.spin) * animSpeed) % frames;
+          const eFrame = Math.floor(framePhase) % frames;
           ctx.drawImage(animSp, eFrame * fw, 0, fw, fh, -th / 2, -th / 2, th, th);
           if (e.hitFlash > 0 && fsp) {
             ctx.globalAlpha = e.hitFlash > 0.08 ? 0.52 : 0.24;
@@ -722,7 +718,7 @@ export class InkRenderer {
       }
 
       ctx.translate(0, runBob);
-      ctx.scale(faceLeft * sq, Math.max(0.52, 2 - sq));
+      ctx.scale(faceDir * sq, Math.max(0.52, 2 - sq));
 
       const isPeakFlash = e.hitFlash > 0.08;
       const bodyFill = isPeakFlash ? '#B6A48C' : e.hitFlash > 0 ? '#4B4239' : '#11100F';
@@ -1082,7 +1078,7 @@ export class InkRenderer {
           5.2 * s.alpha, seed + 8.4, 12
         );
       } else if (s.type === 'ring') {
-        const curR = s.maxRadius * (1.28 - s.alpha * 0.65);
+        const curR = s.maxRadius * (s.fromCenter ? 1 - s.alpha * 0.94 : 1.28 - s.alpha * 0.65);
         ctx.strokeStyle = '#141210';
         ctx.lineWidth = 10 * s.alpha;
         ctx.beginPath();

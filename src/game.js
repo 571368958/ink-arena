@@ -69,6 +69,7 @@ export class GameEngine {
 
     this.enemies = [];
     this.spawnMarkers = [];
+    this.courtyardBell = null;
     this.hazards = []; // Anti-AFK telegraphed crimson ink-strike zones
     this.hazardTimer = 3.5;
     this.orbitalBlockCd = 0;
@@ -89,6 +90,9 @@ export class GameEngine {
     this.goldBag = 0; // Brotato-style uncollected gold bag: cashes out +1 bonus per pickup next wave!
     this.totalKills = 0;
     this.totalDamage = 0;
+    this.weaponDamage = new Map();
+    this.waveDamageTaken = new Map();
+    this.defeatSource = null;
     this.pendingLevelUps = 0;
     this.level = 1;
     this.xp = 0;
@@ -113,7 +117,7 @@ export class GameEngine {
     this.reactionDamageTotal = 0;
   }
 
-  startNewRun(charId = this.selectedCharId) {
+  startNewRun(charId = this.selectedCharId, { intro = false } = {}) {
     this.selectedCharId = charId;
     this.endless = false;
     this.resetWorld();
@@ -148,6 +152,7 @@ export class GameEngine {
     const search = typeof window !== 'undefined' ? (window.location?.search || '') : '';
     const isDemo = search.includes('demo=1') || search.includes('preview=weapons');
     this.isDemoMode = isDemo;
+    this.intro = intro && this.difficulty === 'normal' && !isDemo;
     if (isDemo) {
       // Curated Full-Showcase Demo: all 6 redesigned Wuxia weapons (Tiers 1~4) + 2 flashy mutations + shop gold!
       this.addWeapon('katana', 1);
@@ -270,6 +275,7 @@ export class GameEngine {
     // Clear arena entities & roll fresh calligraphy paper
     this.enemies = [];
     this.spawnMarkers = [];
+    this.courtyardBell = null;
     this.hazards = [];
     this.hazardTimer = Math.min(3.0, cfg.hazardInterval * 0.85);
     this.orbitalBlockCd = 0;
@@ -308,14 +314,25 @@ export class GameEngine {
     this.bulletTime = 0;
     this.desperatePendingDelay = 0;
     this.waveKills = 0;
+    this.waveDamageTaken.clear();
+
+    if (waveNum >= 4) {
+      this.courtyardBell = { x: ARENA_W - 226, y: ARENA_H * 0.55, radius: 36, rung: false };
+    }
     this.lifestealCd = 0;
     this.globalReactionCd = 0;
     this.blossomCd = 0;
 
     // Immediate opening encirclement wave (intense right from second 1!)
-    const initCount = Math.min(11, 5 + waveNum);
-    for (let i = 0; i < initCount; i++) {
-      this.queueEnemySpawn(pick(cfg.pool));
+    const openingLesson = this.intro && waveNum === 1;
+    if (openingLesson) {
+      this.spawnTimer = 4.6;
+      this.queueEnemySpawn('dasher', this.player.x + 226, this.player.y, true);
+    } else {
+      const initCount = Math.min(11, 5 + waveNum);
+      for (let i = 0; i < initCount; i++) {
+        this.queueEnemySpawn(pick(cfg.pool));
+      }
     }
 
     // Spawn opening Elite vanguard(s) & Boss(es) spread cleanly across the north temple court!
@@ -337,6 +354,8 @@ export class GameEngine {
     sound.setBgmMode(cfg.isBoss || cfg.isElite ? 'boss' : 'combat');
     this.cb.onPhaseChange?.('playing');
     this.cb.onHudDirty?.(true);
+    if (openingLesson) this.cb.onBanner?.('牛妖蓄力画出朱线 · 横移后按空格或点「闪」');
+    if (waveNum === 4) this.cb.onBanner?.('东侧古钟 · 引牛妖冲撞，横闪避开朱线');
   }
 
   triggerDash() {
@@ -443,9 +462,12 @@ export class GameEngine {
     this.updateOrbitals(simDt);
     this.updateSpawning(simDt);
     this.updateHazards(simDt);
+    if (this.state === 'gameover') return;
     this.updateEnemies(simDt);
+    if (this.state === 'gameover') return;
     this.updateProjectiles(simDt);
     this.updateEnemyBullets(simDt);
+    if (this.state === 'gameover') return;
     this.updateEffects(simDt);
     this.updatePickups(simDt);
 
@@ -632,7 +654,7 @@ export class GameEngine {
 
     // Isaac Brimstone Mutation (硫磺朱线): every 6th attack fires a screen-spanning vermilion laser!
     if (this.mutations.has('brimstone') && this.attackCounter % 6 === 0) {
-      this.fireBrimstoneBeam(w.wx, w.wy, w.angle, def.baseDamage * 1.4, w.tier);
+      this.fireBrimstoneBeam(w.wx, w.wy, w.angle, def.baseDamage * 1.4, w.tier, w.id);
     }
 
     if (def.type === 'melee_arc') {
@@ -650,6 +672,7 @@ export class GameEngine {
           tier: w.tier,
           critBonus: def.critBonus,
           knockback: 120,
+          weaponId: w.id,
           color: '#D63324',
           life: 0.65,
           pierce: 2,
@@ -669,6 +692,7 @@ export class GameEngine {
           tier: w.tier,
           critBonus: def.critBonus,
           knockback: 140,
+          weaponId: w.id,
           color: '#161412',
           life: 0.55,
           pierce: 3,
@@ -690,6 +714,7 @@ export class GameEngine {
           tier: w.tier,
           critBonus: def.critBonus,
           knockback: def.knockback,
+          weaponId: w.id,
           color: def.color,
           life: 1.35,
           pierce: 99,
@@ -713,6 +738,7 @@ export class GameEngine {
           tier: w.tier,
           critBonus: def.critBonus,
           knockback: def.knockback,
+          weaponId: w.id,
           color: def.color,
           life: effRange / def.projSpeed + 0.15,
           homing: def.homing || 0,
@@ -780,7 +806,7 @@ export class GameEngine {
         const diff = Math.abs(Math.atan2(Math.sin(ang - w.angle), Math.cos(ang - w.angle)));
         if (diff <= def.arc * 0.58) {
           const { dmg, isCrit } = this.calcDamage(def.baseDamage, w.tier, def.critBonus);
-          this.damageEnemy(e, dmg, isCrit, Math.cos(ang) * def.knockback, Math.sin(ang) * def.knockback);
+          this.damageEnemy(e, dmg, isCrit, Math.cos(ang) * def.knockback, Math.sin(ang) * def.knockback, false, w.id);
         }
       }
     }
@@ -812,13 +838,13 @@ export class GameEngine {
         const perp = Math.abs(px * -dy + py * dx);
         if (perp <= e.radius + 22) {
           const { dmg, isCrit } = this.calcDamage(def.baseDamage, w.tier, def.critBonus);
-          this.damageEnemy(e, dmg, isCrit, dx * def.knockback, dy * def.knockback);
+          this.damageEnemy(e, dmg, isCrit, dx * def.knockback, dy * def.knockback, false, w.id);
         }
       }
     }
   }
 
-  fireBrimstoneBeam(x, y, angle, baseDmg, tier) {
+  fireBrimstoneBeam(x, y, angle, baseDmg, tier, weaponId) {
     const len = 1100;
     const x2 = x + Math.cos(angle) * len;
     const y2 = y + Math.sin(angle) * len;
@@ -837,7 +863,7 @@ export class GameEngine {
         const perp = Math.abs(px * -dy + py * dx);
         if (perp <= e.radius + 18) {
           const { dmg, isCrit } = this.calcDamage(baseDmg, tier, 0.15);
-          this.damageEnemy(e, dmg, isCrit, dx * 160, dy * 160);
+          this.damageEnemy(e, dmg, isCrit, dx * 160, dy * 160, false, weaponId);
         }
       }
     }
@@ -860,6 +886,7 @@ export class GameEngine {
       dmg,
       isCrit,
       knockback: opts.knockback || 100,
+      weaponId: opts.weaponId,
       color: hasHoming ? '#6D3B8E' : (opts.color || '#D63324'),
       life: opts.life || 1.2,
       maxLife: opts.life || 1.2,
@@ -997,7 +1024,7 @@ export class GameEngine {
       }
 
       if (hitWall || pr.life <= 0) {
-        if (pr.splashRadius > 0) this.triggerExplosion(pr.x, pr.y, pr.splashRadius, pr.dmg * 0.7, '#D63324');
+        if (pr.splashRadius > 0) this.triggerExplosion(pr.x, pr.y, pr.splashRadius, pr.dmg * 0.7, '#D63324', pr.weaponId);
         if (this.mutations.has('split_ink') && !pr.isSplit && !pr.boomerang) {
           this.spawnSplitInk(pr);
         }
@@ -1015,10 +1042,10 @@ export class GameEngine {
           const spd = Math.hypot(pr.vx, pr.vy) || 1;
           // Ranged projectiles deal moderate knockback so enemies can still pressure stationary players!
           const rangedKb = pr.knockback * 0.45;
-          this.damageEnemy(e, pr.dmg, pr.isCrit, (pr.vx / spd) * rangedKb, (pr.vy / spd) * rangedKb);
+          this.damageEnemy(e, pr.dmg, pr.isCrit, (pr.vx / spd) * rangedKb, (pr.vy / spd) * rangedKb, false, pr.weaponId);
 
           if (pr.splashRadius > 0) {
-            this.triggerExplosion(pr.x, pr.y, pr.splashRadius, pr.dmg * 0.65, '#D63324');
+            this.triggerExplosion(pr.x, pr.y, pr.splashRadius, pr.dmg * 0.65, '#D63324', pr.weaponId);
           }
 
           if (this.mutations.has('split_ink') && !pr.isSplit && !pr.boomerang) {
@@ -1055,6 +1082,7 @@ export class GameEngine {
         dmg: Math.max(3, Math.round(parentProj.dmg * 0.4)),
         isCrit: false,
         knockback: 35,
+        weaponId: parentProj.weaponId,
         color: this.mutations.has('homing') ? '#6D3B8E' : '#161412',
         life: 0.55,
         maxLife: 0.55,
@@ -1073,7 +1101,7 @@ export class GameEngine {
     }
   }
 
-  triggerExplosion(x, y, radius, dmg, color = '#D63324') {
+  triggerExplosion(x, y, radius, dmg, color = '#D63324', weaponId) {
     sound.explode();
     this.slashes.push({ type: 'ring', x, y, radius, maxRadius: radius, alpha: 1, color });
     this.spawnParticles(x, y, 14, color, 200);
@@ -1084,7 +1112,7 @@ export class GameEngine {
       const d = dist(x, y, e.x, e.y);
       if (d <= radius + e.radius) {
         const ang = Math.atan2(e.y - y, e.x - x);
-        this.damageEnemy(e, Math.max(2, Math.round(dmg)), false, Math.cos(ang) * 180, Math.sin(ang) * 180, true);
+        this.damageEnemy(e, Math.max(2, Math.round(dmg)), false, Math.cos(ang) * 180, Math.sin(ang) * 180, true, weaponId);
       }
     }
   }
@@ -1149,7 +1177,8 @@ export class GameEngine {
         this.spawnParticles(h.x, h.y, 12, '#D63324', 210);
         this.cb.onDecal?.({ type: 'splatter', x: h.x, y: h.y, r: h.r * 0.55, vermilion: true, color: 'rgba(214, 51, 36, 0.22)' });
         if (dist(h.x, h.y, this.player.x, this.player.y) <= h.r + this.player.radius - 6) {
-          this.damagePlayer(h.dmg);
+          this.damagePlayer(h.dmg, '朱砂咒阵');
+          if (this.state === 'gameover') return;
         }
         this.hazards.splice(i, 1);
       }
@@ -1191,13 +1220,13 @@ export class GameEngine {
       const m = this.spawnMarkers[i];
       m.timer -= dt;
       if (m.timer <= 0) {
-        this.spawnEnemy(m.kind, m.x, m.y);
+        this.spawnEnemy(m.kind, m.x, m.y, m.lesson);
         this.spawnMarkers.splice(i, 1);
       }
     }
   }
 
-  queueEnemySpawn(kind, forceX = null, forceY = null) {
+  queueEnemySpawn(kind, forceX = null, forceY = null, lesson = false) {
     let x = forceX;
     let y = forceY;
     if (x === null || y === null) {
@@ -1207,10 +1236,11 @@ export class GameEngine {
         if (dist(x, y, this.player.x, this.player.y) > 220) break;
       }
     }
-    this.spawnMarkers.push({ kind, x, y, timer: kind === 'boss' ? 1.1 : 0.72, maxTimer: kind === 'boss' ? 1.1 : 0.72 });
+    const delay = kind === 'boss' ? 1.1 : 0.72;
+    this.spawnMarkers.push({ kind, x, y, timer: delay, maxTimer: delay, lesson });
   }
 
-  spawnEnemy(kind, x, y) {
+  spawnEnemy(kind, x, y, lesson = false) {
     const cfg = this.waveCfg;
     const templates = {
       imp:     { name: '噬墨妖猫', hp: 30,   speed: 142, radius: 17, dmg: 9,  gold: 2, xp: 5,   shape: 'diamond' },
@@ -1257,12 +1287,17 @@ export class GameEngine {
       squash: 1,
       orbHitCd: 0,
       shootCd: t.shootCd || 0,
-      dashCd: t.dashCd || 0,
+      dashCd: lesson ? 0.15 : t.dashCd || 0,
+      lesson,
       telegraph: 0,
       dashVx: 0,
       dashVy: 0,
       dashActive: 0,
+      dashDuration: kind === 'boss' ? 0.50 : 0.40,
       spin: rand(0, Math.PI * 2),
+      faceDir: this.player.x < x ? -1 : 1,
+      walkFrame: 0,
+      bellStun: 0,
       spiralAngle: 0,
       // Sumi-Ink Elemental Statuses (断墨流血 / 灼朱焚烧 / 缚魂迟缓)
       bleedStacks: 0,
@@ -1303,11 +1338,17 @@ export class GameEngine {
 
       e.spin += dt * 2.4;
 
+      const charging = e.dashActive > 0;
+      const bellStunned = e.bellStun > 0;
       const ang = Math.atan2(p.y - e.y, p.x - e.x);
       const d = dist(e.x, e.y, p.x, p.y);
       const bSpdMult = this.waveCfg?.bulletSpeedMult || 1;
 
-      if (e.kind === 'spitter') {
+      if (bellStunned) {
+        e.bellStun = Math.max(0, e.bellStun - dt);
+        e.vx = 0;
+        e.vy = 0;
+      } else if (e.kind === 'spitter') {
         // Agile skirmishing ranged lantern: engages within playable range (175..285px) and strafes laterally so hunting them feels great!
         const moveFactor = d > 285 ? 1.0 : d < 175 ? -0.52 : 0.12;
         const strafeDir = (e.uid % 2 === 0 ? 1 : -1) * (d <= 320 ? 0.44 : 0.14);
@@ -1318,11 +1359,11 @@ export class GameEngine {
           const cdBase = Math.max(1.62, 2.30 - this.wave * 0.05);
           e.shootCd = rand(cdBase, cdBase + 0.65);
           if (this.wave >= 7) {
-            for (const s of [-0.24, 0, 0.24]) this.spawnEnemyBullet(e.x, e.y, ang + s, 250 * bSpdMult, e.dmg, 7.5);
+            for (const s of [-0.24, 0, 0.24]) this.spawnEnemyBullet(e, ang + s, 250 * bSpdMult, e.dmg, 7.5);
           } else if (this.wave >= 4) {
-            for (const s of [-0.15, 0.15]) this.spawnEnemyBullet(e.x, e.y, ang + s, 240 * bSpdMult, e.dmg, 7.5);
+            for (const s of [-0.15, 0.15]) this.spawnEnemyBullet(e, ang + s, 240 * bSpdMult, e.dmg, 7.5);
           } else {
-            this.spawnEnemyBullet(e.x, e.y, ang, 232 * bSpdMult, e.dmg, 7.5);
+            this.spawnEnemyBullet(e, ang, 232 * bSpdMult, e.dmg, 7.5);
           }
         }
       } else if (e.kind === 'dasher') {
@@ -1335,7 +1376,7 @@ export class GameEngine {
           e.vx *= 0.82;
           e.vy *= 0.82;
           if (e.telegraph <= 0) {
-            e.dashActive = 0.4;
+            e.dashActive = e.dashDuration;
           }
         } else {
           e.vx = Math.cos(ang) * e.speed;
@@ -1343,10 +1384,10 @@ export class GameEngine {
           e.dashCd -= dt;
           if (e.dashCd <= 0 && d < 420) {
             e.dashCd = rand(1.9, 2.8);
-            e.telegraph = 0.46;
+            e.telegraph = e.lesson ? 0.86 : 0.46;
+            e.lesson = false;
             e.dashVx = Math.cos(ang) * 510 * (this.waveCfg?.speedMult || 1);
             e.dashVy = Math.sin(ang) * 510 * (this.waveCfg?.speedMult || 1);
-            e.telegraphAngle = ang;
           }
         }
       } else if (e.kind === 'elite' || e.kind === 'boss') {
@@ -1358,7 +1399,7 @@ export class GameEngine {
           e.telegraph -= dt;
           e.vx *= 0.8;
           e.vy *= 0.8;
-          if (e.telegraph <= 0) e.dashActive = e.kind === 'boss' ? 0.50 : 0.40;
+          if (e.telegraph <= 0) e.dashActive = e.dashDuration;
         } else {
           e.vx = Math.cos(ang) * e.speed;
           e.vy = Math.sin(ang) * e.speed;
@@ -1371,7 +1412,6 @@ export class GameEngine {
             const rage = e.hp < e.maxHp * 0.5;
             e.dashCd = e.kind === 'boss' ? (rage ? 3.2 : 4.4) : (rage ? 4.6 : 5.8);
             e.telegraph = e.kind === 'boss' ? 0.58 : 0.62;
-            e.telegraphAngle = ang;
             const dashSpd = e.kind === 'boss' ? 520 : 440;
             e.dashVx = Math.cos(ang) * dashSpd;
             e.dashVy = Math.sin(ang) * dashSpd;
@@ -1385,7 +1425,7 @@ export class GameEngine {
             e.shootCd = rage ? 1.50 : 1.85;
             const span = (rage && this.wave >= 7) ? 3 : 2;
             for (let k = -span; k <= span; k++) {
-              this.spawnEnemyBullet(e.x, e.y, ang + k * 0.25, (rage ? 265 : 248) * bSpdMult, e.dmg, 8.5);
+              this.spawnEnemyBullet(e, ang + k * 0.25, (rage ? 265 : 248) * bSpdMult, e.dmg, 8.5);
             }
           } else {
             // Boss multi-phase spiral + aimed sniper triad in rage phase!
@@ -1394,11 +1434,11 @@ export class GameEngine {
             const spokes = rage ? 12 : 9;
             for (let k = 0; k < spokes; k++) {
               const a = e.spiralAngle + (k / spokes) * Math.PI * 2;
-              this.spawnEnemyBullet(e.x, e.y, a, (rage ? 260 : 235) * bSpdMult, e.dmg, 8.5);
+              this.spawnEnemyBullet(e, a, (rage ? 260 : 235) * bSpdMult, e.dmg, 8.5);
             }
             if (rage) {
               for (const s of [-0.18, 0, 0.18]) {
-                this.spawnEnemyBullet(e.x, e.y, ang + s, 278 * bSpdMult, Math.round(e.dmg * 1.05), 9);
+                this.spawnEnemyBullet(e, ang + s, 278 * bSpdMult, Math.round(e.dmg * 1.05), 9);
               }
             }
           }
@@ -1407,6 +1447,11 @@ export class GameEngine {
         e.vx = Math.cos(ang) * e.speed;
         e.vy = Math.sin(ang) * e.speed;
       }
+
+      // Face the locked charge first, then self-propelled motion. Ignore knockback and tiny horizontal drift.
+      const lockedCharge = charging || e.telegraph > 0 || e.dashActive > 0;
+      const faceX = lockedCharge ? e.dashVx : e.vx;
+      if (Math.abs(faceX) > 8) e.faceDir = Math.sign(faceX);
 
       // Soft separation between enemies
       for (let j = i - 1; j >= Math.max(0, i - 12); j--) {
@@ -1451,22 +1496,56 @@ export class GameEngine {
 
       // Apply bind slow (缚魂迟缓 -32% move speed) + punchy knockback glide
       const slowMult = e.bindTimer > 0 ? 0.68 : 1.0;
-      e.x = clamp(e.x + (e.vx * slowMult + e.kbx) * dt, 36, ARENA_W - 36);
-      e.y = clamp(e.y + (e.vy * slowMult + e.kby) * dt, 36, ARENA_H - 36);
+      const nextX = clamp(e.x + (e.vx * slowMult + e.kbx) * dt, 36, ARENA_W - 36);
+      const nextY = clamp(e.y + (e.vy * slowMult + e.kby) * dt, 36, ARENA_H - 36);
+      if (charging && e.kind === 'dasher') this.tryRingCourtyardBell(e, nextX, nextY);
+      e.x = nextX;
+      e.y = nextY;
+      if (!lockedCharge) e.walkFrame += Math.hypot(e.vx, e.vy) * slowMult * dt / 13;
+      else if (charging) e.walkFrame += 17 * dt;
       e.kbx *= Math.pow(0.045, dt);
       e.kby *= Math.pow(0.045, dt);
 
       // Contact damage to player
-      if (dist(e.x, e.y, p.x, p.y) < e.radius + p.radius - 3) {
-        this.damagePlayer(e.dmg);
+      if (!e.bellStun && dist(e.x, e.y, p.x, p.y) < e.radius + p.radius - 3) {
+        this.damagePlayer(e.dmg, charging ? `${e.name} · 冲锋` : e.name);
+        if (this.state === 'gameover') return;
       }
     }
   }
 
-  spawnEnemyBullet(x, y, angle, speed, dmg, radius) {
+  tryRingCourtyardBell(e, nextX, nextY) {
+    const bell = this.courtyardBell;
+    if (!bell || bell.rung) return;
+
+    // Intersect the swept path so a fast charge cannot skip over the bell.
+    const dx = nextX - e.x;
+    const dy = nextY - e.y;
+    const pathLength2 = dx * dx + dy * dy;
+    if (pathLength2 === 0) return;
+    const t = clamp(((bell.x - e.x) * dx + (bell.y - e.y) * dy) / pathLength2, 0, 1);
+    if (dist(e.x + t * dx, e.y + t * dy, bell.x, bell.y) > bell.radius + e.radius) return;
+
+    bell.rung = true;
+    e.dashActive = 0;
+    e.dashCd = Math.max(e.dashCd, 1.6);
+    e.bellStun = 1.1;
+    e.kbx = 0;
+    e.kby = 0;
+    const radius = 240;
+    this.enemyBullets = this.enemyBullets.filter((b) => dist(bell.x, bell.y, b.x, b.y) > radius);
+    this.slashes.push({ type: 'ring', x: bell.x, y: bell.y, maxRadius: radius, fromCenter: true, alpha: 1, color: '#F2CB72' });
+    this.spawnParticles(bell.x, bell.y, 14, '#EAB844', 150);
+    this.popups.push({ x: e.x, y: e.y - 34, text: '破绽', color: '#F2CB72', scale: 1.25, life: 0.8, vy: -32 });
+    sound.courtyardBell();
+    this.cb.onBanner?.('借势撞钟 · 清除近处敌弹，牛妖露出破绽');
+  }
+
+  spawnEnemyBullet(enemy, angle, speed, dmg, radius) {
     this.enemyBullets.push({
-      x,
-      y,
+      x: enemy.x,
+      y: enemy.y,
+      source: `${enemy.name} · 弹幕`,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
       dmg,
@@ -1491,14 +1570,18 @@ export class GameEngine {
 
       if (dist(b.x, b.y, p.x, p.y) < b.radius + p.radius - 3) {
         this.enemyBullets.splice(i, 1);
-        this.damagePlayer(b.dmg);
+        this.damagePlayer(b.dmg, b.source);
+        if (this.state === 'gameover') return;
         if (i >= this.enemyBullets.length) i = this.enemyBullets.length;
       }
     }
   }
 
-  damageEnemy(e, dmg, isCrit, kbx = 0, kby = 0, fromExplosion = false) {
+  damageEnemy(e, dmg, isCrit, kbx = 0, kby = 0, fromExplosion = false, weaponId) {
     if (e.hp <= 0) return;
+    if (weaponId) {
+      this.weaponDamage.set(weaponId, (this.weaponDamage.get(weaponId) || 0) + Math.min(e.hp, dmg));
+    }
     e.hp -= dmg;
     e.hitFlash = isCrit ? 0.2 : 0.15;
     e.hitJitter = isCrit ? 0.16 : 0.11;
@@ -1806,7 +1889,7 @@ export class GameEngine {
     }
   }
 
-  damagePlayer(rawDmg) {
+  damagePlayer(rawDmg, source = '未知伤害') {
     const p = this.player;
     if (p.invuln > 0) return;
 
@@ -1834,6 +1917,8 @@ export class GameEngine {
       dmg -= absorbed;
     }
 
+    const hpLost = Math.min(p.hp, dmg);
+    if (hpLost > 0) this.waveDamageTaken.set(source, (this.waveDamageTaken.get(source) || 0) + hpLost);
     p.hp = Math.max(0, p.hp - dmg);
     p.invuln = 0.62;
     p.hitFlash = 0.25;
@@ -1864,6 +1949,7 @@ export class GameEngine {
     }
 
     if (p.hp <= 0) {
+      this.defeatSource = source;
       this.state = 'gameover';
       sound.taiko(true);
       sound.setBgmMode('calm');
@@ -2106,6 +2192,15 @@ export class GameEngine {
 
     this.rerollCount = 0;
     this.rollShop(true);
+    if (this.intro && this.wave === 1) {
+      const weapon = this.weapons.find((w) => w.tier < 4);
+      if (weapon) {
+        this.shopSlots[0] = {
+          kind: 'weapon', weaponId: weapon.id, tier: weapon.tier, cost: Math.min(8, this.gold),
+          starterLesson: true, locked: false, sold: false,
+        };
+      }
+    }
     this.rollBloodAltar();
 
     if (this.pendingLevelUps > 0) {
@@ -2206,7 +2301,7 @@ export class GameEngine {
   rollShop(keepLocked = true) {
     for (let i = 0; i < 4; i++) {
       const existing = this.shopSlots[i];
-      if (keepLocked && existing && existing.locked && !existing.sold) {
+      if (keepLocked && existing && !existing.sold && (existing.locked || (existing.starterLesson && this.wave === 1))) {
         continue;
       }
       this.shopSlots[i] = this.generateShopOffer(i);
@@ -2322,9 +2417,14 @@ export class GameEngine {
 
   toggleLockSlot(index) {
     const slot = this.shopSlots[index];
-    if (!slot || slot.sold) return;
+    if (!slot || slot.sold || slot.starterLesson) return;
     slot.locked = !slot.locked;
     sound.stamp();
+  }
+
+  getShopMergeTarget(slot) {
+    if (slot.tier >= 4 || (!slot.starterLesson && this.weapons.length < 6)) return null;
+    return this.weapons.find((w) => w.id === slot.weaponId && w.tier === slot.tier) || null;
   }
 
   buyShopSlot(index) {
@@ -2332,7 +2432,8 @@ export class GameEngine {
     if (!slot || slot.sold || this.gold < slot.cost) return { ok: false, reason: '魂印不足' };
 
     if (slot.kind === 'weapon') {
-      if (this.weapons.length < 6) {
+      const match = this.getShopMergeTarget(slot);
+      if (!match && this.weapons.length < 6) {
         this.gold -= slot.cost;
         this.addWeapon(slot.weaponId, slot.tier);
         slot.sold = true;
@@ -2341,8 +2442,6 @@ export class GameEngine {
         sound.stamp();
         return { ok: true };
       }
-      // If 6 slots full, check auto-merge with an existing matching weapon of same tier < 4!
-      const match = this.weapons.find((w) => w.id === slot.weaponId && w.tier === slot.tier && w.tier < 4);
       if (match) {
         this.gold -= slot.cost;
         match.tier++;

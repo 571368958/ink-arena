@@ -589,6 +589,22 @@ class SoundEngine {
     osc.stop(now + 0.46);
   }
 
+  courtyardBell() {
+    const ctx = this.ensure();
+    if (!ctx || this.sfxMuted) return;
+    const now = ctx.currentTime;
+    for (const [freq, volume, decay] of [[196, 0.24, 1.1], [420, 0.12, 0.76], [694, 0.06, 0.42]]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + decay);
+      osc.connect(gain).connect(this.masterSfx);
+      osc.start(now);
+      osc.stop(now + decay);
+    }
+  }
+
   stamp() {
     const ctx = this.ensure();
     if (!ctx || this.sfxMuted) return;

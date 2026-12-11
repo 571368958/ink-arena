@@ -1,19 +1,63 @@
 // ==================== HEADLESS MONTE CARLO BALANCE SIMULATOR ====================
-// Runs 100% locally in Node.js (ZERO rendering, ZERO API calls, ~2s for 36 full runs!)
+// Usage: node scripts/simulate_balance.mjs --seed 20261211 [--runs 60] [--intro] [--json]
 // Validates Flow Channel balance across 3 player archetypes:
 //   1. AFK_Bot     (buys & picks cards, NEVER moves -> must be 0% win rate!)
 //   2. Casual_Bot  (normal kiting + follows dynamic gold cards -> target ~45-65% Normal win rate)
 //   3. Tryhard_Bot (active kiting/dashing + elemental reactions + Blood Altar -> ~75-95% Normal, ~30-55% Asura)
 
+import { parseArgs } from 'node:util';
 import { GameEngine, ARENA_W, ARENA_H } from '../src/game.js';
+
+const { values: options } = parseArgs({
+  options: {
+    seed: { type: 'string', default: '20261211' },
+    runs: { type: 'string' },
+    intro: { type: 'boolean', default: false },
+    json: { type: 'boolean', default: false },
+  },
+});
+const baseSeed = Number(options.seed);
+const runsPerSuite = options.runs === undefined ? undefined : Number(options.runs);
+if (!/^\d+$/.test(options.seed) || !Number.isInteger(baseSeed) || baseSeed > 0xffffffff) {
+  throw new Error('--seed must be an unsigned 32-bit integer');
+}
+if (runsPerSuite !== undefined && (!/^\d+$/.test(options.runs) || !Number.isSafeInteger(runsPerSuite) || runsPerSuite < 1)) {
+  throw new Error('--runs must be a positive integer');
+}
+
+function seededRandom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function withEngineSeed(seed, run) {
+  // The headless engine, director and loot helpers all draw from Math.random.
+  const originalRandom = Math.random;
+  Math.random = seededRandom(seed);
+  try {
+    return run();
+  } finally {
+    Math.random = originalRandom;
+  }
+}
 
 // Silence Web Audio in headless Node environment
 globalThis.window = globalThis.window || {};
 
-function runSingleSim(botType, charId = 'wanderer', difficulty = 'normal') {
+function runSingleSim(botType, charId, difficulty, botRandom) {
   const engine = new GameEngine();
   engine.difficulty = difficulty;
-  engine.startNewRun(charId);
+  engine.startNewRun(charId, { intro: options.intro });
+  const damageByWave = [];
+  const recordWaveDamage = () => {
+    damageByWave.push({ wave: engine.wave, damage: Object.fromEntries(engine.waveDamageTaken ?? []) });
+  };
 
   const dt = 1 / 30; // 30Hz physics step for blazing-fast simulation
   let totalSimTime = 0;
@@ -35,14 +79,15 @@ function runSingleSim(botType, charId = 'wanderer', difficulty = 'normal') {
     }
 
     if (engine.state === 'shop') {
-      doBotShopping(engine, botType);
+      recordWaveDamage();
+      doBotShopping(engine, botType, botRandom);
       shopLeftSamples.push(engine.gold);
       engine.startWave(engine.wave + 1);
       continue;
     }
 
     if (engine.state === 'playing') {
-      updateBotMovement(engine, botType);
+      updateBotMovement(engine, botType, botRandom);
       engine.update(dt);
       totalSimTime += dt;
       if (step % 30 === 0 && engine.director?.lastMetrics) {
@@ -54,8 +99,12 @@ function runSingleSim(botType, charId = 'wanderer', difficulty = 'normal') {
     }
   }
 
+  recordWaveDamage();
   return {
     won: engine.state === 'victory',
+    defeatSource: engine.state === 'gameover' ? (engine.defeatSource || '未知伤害') : null,
+    timedOut: !['victory', 'gameover'].includes(engine.state),
+    damageByWave,
     wave: engine.wave,
     simSec: Math.round(totalSimTime),
     kills: engine.totalKills,
@@ -74,7 +123,7 @@ function runSingleSim(botType, charId = 'wanderer', difficulty = 'normal') {
   };
 }
 
-function doBotShopping(engine, botType) {
+function doBotShopping(engine, botType, random) {
   // 1. Merge any identical weapons first
   let merged = true;
   while (merged) {
@@ -96,7 +145,7 @@ function doBotShopping(engine, botType) {
       }
     }
   } else if (botType === 'casual') {
-    if (engine.altarSlots[0] && !engine.altarSlots[0].claimed && engine.player.maxHp - engine.altarSlots[0].hpCost >= 86 && Math.random() < 0.35) {
+    if (engine.altarSlots[0] && !engine.altarSlots[0].claimed && engine.player.maxHp - engine.altarSlots[0].hpCost >= 86 && random() < 0.35) {
       engine.claimBloodAltar(0);
     }
   }
@@ -124,7 +173,7 @@ function doBotShopping(engine, botType) {
   }
 }
 
-function updateBotMovement(engine, botType) {
+function updateBotMovement(engine, botType, random) {
   engine.keys.clear();
   if (botType === 'afk') return; // Strictly stand still!
 
@@ -219,16 +268,33 @@ function updateBotMovement(engine, botType) {
   // Smart dash on high threat
   if (botType === 'tryhard' && immediateThreat >= 2 && p.dashCd <= 0) {
     engine.triggerDash();
-  } else if (botType === 'casual' && immediateThreat >= 3 && p.dashCd <= 0 && Math.random() < 0.3) {
+  } else if (botType === 'casual' && immediateThreat >= 3 && p.dashCd <= 0 && random() < 0.3) {
     engine.triggerDash();
   }
 }
 
-function runSuite(label, botType, difficulty, runs = 12) {
+function runSuite(label, botType, difficulty, defaultRuns) {
+  const runs = runsPerSuite ?? defaultRuns;
   const chars = ['wanderer', 'mystic', 'zealot'];
   const results = [];
+  const waves = new Map();
   for (let i = 0; i < runs; i++) {
-    results.push(runSingleSim(botType, chars[i % chars.length], difficulty));
+    const seed = (baseSeed + i) >>> 0;
+    const botRandom = seededRandom(seed ^ 0x9e3779b9);
+    const result = withEngineSeed(seed, () => runSingleSim(botType, chars[i % chars.length], difficulty, botRandom));
+    results.push(result);
+    for (const { wave, damage } of result.damageByWave) {
+      if (!waves.has(wave)) waves.set(wave, { wave, reached: 0, deaths: 0, defeats: {}, damage: {} });
+      const entry = waves.get(wave);
+      entry.reached++;
+      for (const [source, hp] of Object.entries(damage)) {
+        entry.damage[source] = (entry.damage[source] || 0) + hp;
+      }
+      if (wave === result.wave && result.defeatSource) {
+        entry.deaths++;
+        entry.defeats[result.defeatSource] = (entry.defeats[result.defeatSource] || 0) + 1;
+      }
+    }
   }
   const wins = results.filter((r) => r.won).length;
   const avgWave = (results.reduce((s, r) => s + r.wave, 0) / runs).toFixed(1);
@@ -243,16 +309,33 @@ function runSuite(label, botType, difficulty, runs = 12) {
   ).toFixed(1);
 
   const avgShopLeft = Math.round(results.reduce((s, r) => s + r.avgShopLeft, 0) / runs);
-  console.log(
-    `${label.padEnd(24)} | Win: ${String(Math.round((wins / runs) * 100)).padStart(3)}% (${wins}/${runs}) | AvgWave: ${avgWave.padStart(4)} | ShopLeft: ${String(avgShopLeft).padStart(3)}g | Safety: ${avgSafety}x (max ${maxSafety}x) | ReactDmg: ${reactShare}%`
-  );
+  return {
+    label, runs, wins, avgWave, avgSec, avgShopLeft, avgSafety, maxSafety, reactShare, avgDesp,
+    timeouts: results.filter((r) => r.timedOut).length,
+    waves: [...waves.values()].sort((a, b) => a.wave - b.wave),
+  };
 }
 
 const t0 = Date.now();
-console.log('==================== 墨刹 MONTE CARLO BALANCE REPORT ====================');
-runSuite('AFK_Bot (Normal)', 'afk', 'normal', 12);
-runSuite('Casual_Bot (Normal)', 'casual', 'normal', 12);
-runSuite('Tryhard_Bot (Normal)', 'tryhard', 'normal', 12);
-runSuite('Tryhard_Bot (Asura)', 'tryhard', 'asura', 9);
-console.log(`==============================================================================`);
-console.log(`Completed 45 full runs in ${((Date.now() - t0) / 1000).toFixed(2)}s (0 AI tokens used!)`);
+const suites = [
+  runSuite('AFK_Bot (Normal)', 'afk', 'normal', 12),
+  runSuite('Casual_Bot (Normal)', 'casual', 'normal', 12),
+  runSuite('Tryhard_Bot (Normal)', 'tryhard', 'normal', 12),
+  runSuite('Tryhard_Bot (Asura)', 'tryhard', 'asura', 9),
+];
+
+if (options.json) {
+  console.log(JSON.stringify({ seed: baseSeed, intro: options.intro, suites }, null, 2));
+} else {
+  console.log(`墨刹 MONTE CARLO BALANCE REPORT | Seed: ${baseSeed} | Intro: ${options.intro ? 'on' : 'off'}`);
+  for (const suite of suites) {
+    const { label, wins, runs, avgWave, avgShopLeft, avgSafety, maxSafety, reactShare, timeouts } = suite;
+    console.log(`${label.padEnd(24)} | Win: ${Math.round(wins / runs * 100)}% (${wins}/${runs}) | AvgWave: ${avgWave} | ShopLeft: ${avgShopLeft}g | Safety: ${avgSafety}x (max ${maxSafety}x) | ReactDmg: ${reactShare}% | Timeouts: ${timeouts}`);
+    for (const { wave, reached, deaths, damage } of suite.waves) {
+      const [source, hp] = Object.entries(damage).sort((a, b) => b[1] - a[1])[0] || [];
+      console.log(`  第 ${wave} 波 | 死亡 ${deaths}/${reached}${source ? ` | 主要掉血来源 ${source} (${Math.round(hp)} HP)` : ''}`);
+    }
+  }
+  const runCount = suites.reduce((sum, suite) => sum + suite.runs, 0);
+  console.log(`Simulated ${runCount} runs in ${((Date.now() - t0) / 1000).toFixed(2)}s`);
+}
