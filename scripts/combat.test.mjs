@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { GameEngine } from '../src/game.js';
+import { ARENA_W, ARENA_H, GameEngine } from '../src/game.js';
 import { shouldFlipEnemySpriteX } from '../src/q_sprites.js';
 
 globalThis.window = {}; // The browser audio context is optional in headless tests.
@@ -21,7 +21,6 @@ test('opening lesson stages one charger and offers an affordable matched upgrade
 
   game.startWave(2);
   assert.ok(game.spawnMarkers.length > 1);
-  assert.equal(game.courtyardBell, null);
 });
 
 test('practice bull survives automatic fire and gets multiple charges before normal spawning', () => {
@@ -192,34 +191,24 @@ test('pixel sprite mirroring accounts for the bull facing left in its frames', (
   assert.equal(shouldFlipEnemySpriteX('imp', 1), false);
 });
 
-test('only a charging bull rings the bell, clears nearby bullets and exposes itself once per wave', () => {
+test('wave four charges pass through the east courtyard and leave enemy bullets in play', () => {
   const game = new GameEngine();
   game.startNewRun();
   game.startWave(4);
-  const bell = game.courtyardBell;
-  game.spawnEnemy('dasher', bell.x - 54, bell.y);
+  const east = ARENA_W - 226;
+  const y = ARENA_H * 0.55;
+  game.spawnEnemy('dasher', east - 65, y);
   const [charger] = game.enemies;
-  game.updateEnemies(0.02);
-  assert.equal(bell.rung, false);
-
-  game.enemyBullets = [{ x: bell.x + 20, y: bell.y }, { x: bell.x - 260, y: bell.y }];
-  charger.x = bell.x - 70;
   charger.dashActive = 0.4;
   charger.dashVx = 510;
-  game.updateEnemies(0.04);
-  assert.equal(bell.rung, true);
-  assert.equal(game.enemyBullets.length, 1);
-  assert.equal(charger.dashActive, 0);
-  assert.ok(charger.bellStun > 0);
+  const bullet = { x: east + 20, y };
+  game.enemyBullets = [bullet];
 
-  game.spawnEnemy('dasher', bell.x - 70, bell.y);
-  const second = game.enemies[1];
-  second.dashActive = 0.4;
-  second.dashVx = 510;
-  game.updateEnemies(0.05);
-  assert.equal(second.bellStun, 0);
-  game.startWave(5);
-  assert.equal(game.courtyardBell.rung, false);
+  game.updateEnemies(0.14);
+
+  assert.ok(charger.x > east);
+  assert.ok(charger.dashActive > 0);
+  assert.deepEqual(game.enemyBullets, [bullet]);
 });
 
 test('recap attributes actual HP loss and effective weapon damage', () => {

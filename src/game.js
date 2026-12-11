@@ -87,7 +87,6 @@ export class GameEngine {
 
     this.enemies = [];
     this.spawnMarkers = [];
-    this.courtyardBell = null;
     this.hazards = []; // Anti-AFK telegraphed crimson ink-strike zones
     this.hazardTimer = 3.5;
     this.orbitalBlockCd = 0;
@@ -297,7 +296,6 @@ export class GameEngine {
     // Clear arena entities & roll fresh calligraphy paper
     this.enemies = [];
     this.spawnMarkers = [];
-    this.courtyardBell = null;
     this.hazards = [];
     this.hazardTimer = Math.min(3.0, cfg.hazardInterval * 0.85);
     this.orbitalBlockCd = 0;
@@ -341,9 +339,6 @@ export class GameEngine {
     this.waveKills = 0;
     this.waveDamageTaken.clear();
 
-    if (waveNum >= 4) {
-      this.courtyardBell = { x: ARENA_W - 226, y: ARENA_H * 0.55, radius: 36, rung: false };
-    }
     this.lifestealCd = 0;
     this.globalReactionCd = 0;
     this.blossomCd = 0;
@@ -380,7 +375,6 @@ export class GameEngine {
     this.cb.onPhaseChange?.('playing');
     this.cb.onHudDirty?.(true);
     if (openingLesson) this.cb.onBanner?.('精准闪避练习 · 等牛妖冲近，再向侧面闪');
-    if (waveNum === 4) this.cb.onBanner?.('东侧古钟 · 引牛妖冲撞，横闪避开朱线');
   }
 
   triggerDash() {
@@ -1355,7 +1349,6 @@ export class GameEngine {
       spin: rand(0, Math.PI * 2),
       faceDir: this.player.x < x ? -1 : 1,
       walkFrame: 0,
-      bellStun: 0,
       spiralAngle: 0,
       // Sumi-Ink Elemental Statuses (断墨流血 / 灼朱焚烧 / 缚魂迟缓)
       bleedStacks: 0,
@@ -1397,17 +1390,12 @@ export class GameEngine {
       e.spin += dt * 2.4;
 
       const charging = e.dashActive > 0;
-      const bellStunned = e.bellStun > 0;
       const practiceBull = e.lesson && this.dodgePracticeTime > 0;
       const ang = Math.atan2(p.y - e.y, p.x - e.x);
       const d = dist(e.x, e.y, p.x, p.y);
       const bSpdMult = this.waveCfg?.bulletSpeedMult || 1;
 
-      if (bellStunned) {
-        e.bellStun = Math.max(0, e.bellStun - dt);
-        e.vx = 0;
-        e.vy = 0;
-      } else if (e.kind === 'spitter') {
+      if (e.kind === 'spitter') {
         // Agile skirmishing ranged lantern: engages within playable range (175..285px) and strafes laterally so hunting them feels great!
         const moveFactor = d > 285 ? 1.0 : d < 175 ? -0.52 : 0.12;
         const strafeDir = (e.uid % 2 === 0 ? 1 : -1) * (d <= 320 ? 0.44 : 0.14);
@@ -1562,9 +1550,8 @@ export class GameEngine {
       const slowMult = e.bindTimer > 0 ? 0.68 : 1.0;
       const nextX = clamp(e.x + (e.vx * slowMult + e.kbx) * dt, 36, ARENA_W - 36);
       const nextY = clamp(e.y + (e.vy * slowMult + e.kby) * dt, 36, ARENA_H - 36);
-      if (charging && e.kind === 'dasher') this.tryRingCourtyardBell(e, nextX, nextY);
       const contactRadius = e.radius + p.radius - 3;
-      const contactCanHit = !e.bellStun && (!practiceBull || charging);
+      const contactCanHit = !practiceBull || charging;
       if (this.precisionDash && contactCanHit && (!lockedCharge || (charging && !e.chargeResolved))) {
         const precise = this.tryPrecisionDodge(e.x, e.y, nextX, nextY, contactRadius, !charging, practiceBull);
         if (charging && precise) e.chargeResolved = true;
@@ -1583,28 +1570,6 @@ export class GameEngine {
         if (this.state === 'gameover') return;
       }
     }
-  }
-
-  tryRingCourtyardBell(e, nextX, nextY) {
-    const bell = this.courtyardBell;
-    if (!bell || bell.rung) return;
-
-    // Intersect the swept path so a fast charge cannot skip over the bell.
-    if (!sweepTouchesPoint(e.x, e.y, nextX, nextY, bell.x, bell.y, bell.radius + e.radius)) return;
-
-    bell.rung = true;
-    e.dashActive = 0;
-    e.dashCd = Math.max(e.dashCd, 1.6);
-    e.bellStun = 1.1;
-    e.kbx = 0;
-    e.kby = 0;
-    const radius = 240;
-    this.enemyBullets = this.enemyBullets.filter((b) => dist(bell.x, bell.y, b.x, b.y) > radius);
-    this.slashes.push({ type: 'ring', x: bell.x, y: bell.y, maxRadius: radius, fromCenter: true, alpha: 1, color: '#F2CB72' });
-    this.spawnParticles(bell.x, bell.y, 14, '#EAB844', 150);
-    this.popups.push({ x: e.x, y: e.y - 34, text: '破绽', color: '#F2CB72', scale: 1.25, life: 0.8, vy: -32 });
-    sound.courtyardBell();
-    this.cb.onBanner?.('借势撞钟 · 清除近处敌弹，牛妖露出破绽');
   }
 
   spawnEnemyBullet(enemy, angle, speed, dmg, radius) {

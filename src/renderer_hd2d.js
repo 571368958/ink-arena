@@ -11,7 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
-import { drawChargeLine, drawCourtyardBell } from './courtyard.js';
+import { drawChargeLine } from './courtyard.js';
 import { drawPrecisionAura } from './precision_vfx.js';
 import {
   Q_HERO_SVGS,
@@ -2726,15 +2726,6 @@ export class HD2DRenderer {
       ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2 * progress);
       ctx.stroke();
       ctx.restore();
-    }
-
-    const bell = engine.courtyardBell;
-    if (bell) {
-      const x = this.toWorldX(bell.x);
-      const z = this.toWorldZ(bell.y);
-      const center = this.projectToScreen(x, 0.09, z);
-      const edge = this.projectToScreen(x + bell.radius * WORLD_SCALE, 0.09, z);
-      if (center.visible) drawCourtyardBell(ctx, center.x, center.y, Math.max(26, (edge.x - center.x) * 1.8), bell.rung);
     }
 
     // Charge telegraphs use the direction and distance of the actual dash.

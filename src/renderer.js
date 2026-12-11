@@ -3,7 +3,7 @@
 
 import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
-import { drawChargeLine, drawCourtyardBell } from './courtyard.js';
+import { drawChargeLine } from './courtyard.js';
 import { drawPrecisionAura } from './precision_vfx.js';
 import { loadQSpritePack, createCalligraphyEnsoCanvas, shouldFlipEnemySpriteX } from './q_sprites.js';
 
@@ -262,8 +262,6 @@ export class InkRenderer {
     // 2. Spawn Warning Runes & Anti-AFK Crimson Hazard Seals
     this.drawSpawnMarkers(ctx, engine);
     this.drawHazards(ctx, engine);
-    const bell = engine.courtyardBell;
-    if (bell) drawCourtyardBell(ctx, bell.x, bell.y, bell.radius * 1.4, bell.rung);
 
     // 3. Pickups
     this.drawPickups(ctx, engine);
