@@ -45,6 +45,16 @@ html, body {
   -webkit-touch-callout: none;
 }
 
+#game-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: var(--precision-vignette, 0);
+  background: radial-gradient(ellipse at 50% 52%, transparent 38%, rgba(22, 19, 28, 0.25) 72%, rgba(12, 10, 17, 0.76) 100%);
+}
+
 #game-canvas-3d,
 #game-canvas {
   position: absolute;

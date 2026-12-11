@@ -4,6 +4,7 @@
 import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
 import { drawChargeLine, drawCourtyardBell } from './courtyard.js';
+import { drawPrecisionAura } from './precision_vfx.js';
 import { loadQSpritePack, createCalligraphyEnsoCanvas, shouldFlipEnemySpriteX } from './q_sprites.js';
 
 export class InkRenderer {
@@ -232,7 +233,7 @@ export class InkRenderer {
     };
   }
 
-  render(engine) {
+  render(engine, precisionStrength = 0) {
     const ctx = this.ctx;
     ctx.save();
     ctx.scale(this.dpr, this.dpr);
@@ -290,6 +291,10 @@ export class InkRenderer {
 
     // 6. Hero + Pure Vermilion Brush Aura + Orbitals + 6 Weapons
     this.drawHeroAuraRing(ctx, engine);
+    if (precisionStrength > 0) {
+      const p = engine.player;
+      drawPrecisionAura(ctx, p.x, p.y + p.radius * 0.55, p.radius * 2.75, p.radius * 1.04, precisionStrength);
+    }
     this.drawPlayer(ctx, engine);
     this.drawOrbitals(ctx, engine);
     this.drawWeapons(ctx, engine);

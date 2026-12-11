@@ -12,6 +12,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
 import { drawChargeLine, drawCourtyardBell } from './courtyard.js';
+import { drawPrecisionAura } from './precision_vfx.js';
 import {
   Q_HERO_SVGS,
   Q_ENEMY_SVGS,
@@ -2024,7 +2025,7 @@ export class HD2DRenderer {
   }
 
   // ==================== MAIN RENDER TICK ====================
-  render(engine) {
+  render(engine, precisionStrength = 0) {
     // Sync auto wave atmosphere unless manually overridden
     if (!this.manualMood && engine.state === 'playing') {
       const desired = engine.wave >= 7 ? 'night' : engine.wave >= 4 ? 'dusk' : 'noon';
@@ -2148,7 +2149,7 @@ export class HD2DRenderer {
     this.composer.render();
 
     // 3. Render Crisp 2D Projected Calligraphy VFX Overlay (slashes, beams, HP bars, popups, reticle)
-    this.renderCalligraphyOverlay(engine, isTitle);
+    this.renderCalligraphyOverlay(engine, isTitle, precisionStrength);
   }
 
   hideAllPools() {
@@ -2676,7 +2677,7 @@ export class HD2DRenderer {
     ctx.fill();
   }
 
-  renderCalligraphyOverlay(engine, isTitle) {
+  renderCalligraphyOverlay(engine, isTitle, precisionStrength) {
     const ctx = this.fxCtx;
     ctx.save();
     const fxDpr = this.fxDpr || this.dpr;
@@ -2686,6 +2687,21 @@ export class HD2DRenderer {
     if (isTitle) {
       ctx.restore();
       return;
+    }
+
+    if (precisionStrength > 0 && engine.player) {
+      const p = engine.player;
+      const x = this.toWorldX(p.x);
+      const z = this.toWorldZ(p.y);
+      const radius = p.radius * 2.75 * WORLD_SCALE;
+      const center = this.projectToScreen(x, 0.05, z);
+      if (center.visible) {
+        const right = this.projectToScreen(x + radius, 0.05, z);
+        const near = this.projectToScreen(x, 0.05, z + radius);
+        const rx = Math.abs(right.x - center.x);
+        const ry = Math.abs(near.y - center.y);
+        drawPrecisionAura(ctx, center.x, center.y, rx, ry, precisionStrength);
+      }
     }
 
     // 1. Spawn Warning Runes ('X') projected on ground

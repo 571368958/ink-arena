@@ -9,6 +9,7 @@ import { sound } from './audio.js';
 const canvas3d = document.getElementById('game-canvas-3d');
 const canvas2d = document.getElementById('game-canvas');
 const fxCanvas = document.getElementById('fx-overlay');
+const gameShell = document.getElementById('game-shell');
 
 const renderer2d = new InkRenderer(canvas2d);
 let rendererHd2d = null;
@@ -386,6 +387,7 @@ if (btnTouchDash) {
 
 // ==================== ANIMATION LOOP ====================
 let lastTs = performance.now();
+let precisionVignette = 0;
 
 function frame(ts) {
   requestAnimationFrame(frame);
@@ -400,7 +402,14 @@ function frame(ts) {
     engine.mouse.y = wPos.y;
 
     engine.update(dt);
-    active.render(engine);
+
+    // Hold the cue while time is slow, then fade over the final quarter second.
+    const precisionStrength = engine.state === 'playing' ? Math.min(1, engine.precisionSlowTime / 0.25) : 0;
+    if (precisionStrength !== precisionVignette) {
+      precisionVignette = precisionStrength;
+      gameShell.style.setProperty('--precision-vignette', precisionStrength);
+    }
+    active.render(engine, precisionStrength);
 
     // Keep mood button label synced when wave auto-transitions time of day
     if (viewMode === 'hd2d' && rendererHd2d) {
