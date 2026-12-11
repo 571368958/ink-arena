@@ -236,3 +236,58 @@ test('recap attributes actual HP loss and effective weapon damage', () => {
   assert.equal(game.defeatSource, '鬼面赤灯笼 · 弹幕');
   assert.equal(game.waveDamageTaken.get(game.defeatSource), 5);
 });
+
+test('character skills respect cooldowns and resolve their distinct effects', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer');
+  game.player.facing = 0;
+  game.spawnEnemy('brute', game.player.x + 90, game.player.y);
+  game.spawnEnemy('brute', game.player.x - 90, game.player.y);
+  const [front, behind] = game.enemies;
+  assert.equal(game.triggerSkill(), true);
+  assert.ok(front.hp < front.maxHp);
+  assert.equal(behind.hp, behind.maxHp);
+  assert.equal(game.triggerSkill(), false);
+
+  game.startNewRun('mystic');
+  assert.equal(game.triggerSkill(), true);
+  const ward = game.skillWard;
+  game.player.y += 205;
+  game.spawnEnemyBullet({ x: ward.x - 155, y: ward.y, name: '灯笼' }, 0, 400, 12, 8);
+  game.spawnEnemyBullet({ x: ward.x - 155, y: ward.y + 180, name: '灯笼' }, 0, 400, 12, 8);
+  game.updateEnemyBullets(0.06);
+  assert.equal(game.enemyBullets.length, 1);
+  assert.equal(game.enemyBullets[0].y, ward.y + 180);
+  game.startWave(2);
+  assert.equal(game.skillWard, null);
+  assert.ok(game.skillCooldown > 0);
+
+  game.startNewRun('zealot');
+  const cost = game.getSkillHpCost();
+  game.player.hp = cost;
+  assert.equal(game.triggerSkill(), false);
+  assert.equal(game.skillCooldown, 0);
+  game.player.hp = cost + 15;
+  game.spawnEnemy('brute', game.player.x + 90, game.player.y);
+  const enemy = game.enemies[0];
+  assert.equal(game.triggerSkill(), true);
+  assert.equal(game.player.hp, 15);
+  assert.ok(enemy.hp < enemy.maxHp);
+});
+
+test('blessing preview matches applied stats and shield without mutating the current build', () => {
+  const game = new GameEngine();
+  game.startNewRun('mystic');
+  game.player.hp = 20;
+  const current = { ...game.computedStats };
+  const priorHp = game.player.hp;
+  const blessing = { effects: { maxHp: 24, shield: 15, attackSpeedPct: 88 }, healNow: 24 };
+  const preview = game.previewBlessing(blessing);
+  assert.deepEqual(game.computedStats, current);
+  assert.equal(game.player.hp, priorHp);
+  game.applyStatDelta(blessing.effects, blessing.healNow);
+  assert.equal(game.computedStats.maxHp, preview.maxHp);
+  assert.equal(game.computedStats.attackSpeedPct, preview.attackSpeedPct);
+  assert.equal(game.player.hp, preview.hp);
+  assert.equal(game.player.shield, preview.shield);
+});

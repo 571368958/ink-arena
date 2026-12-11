@@ -178,7 +178,7 @@ window.addEventListener('resize', () => {
 });
 
 window.addEventListener('keydown', (ev) => {
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(ev.code)) {
+  if (engine.state === 'playing' && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(ev.code)) {
     ev.preventDefault();
   }
   engine.keys.add(ev.code);
@@ -186,6 +186,8 @@ window.addEventListener('keydown', (ev) => {
   if (ev.code === 'Space' || ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') {
     engine.triggerDash();
   }
+  if (ev.code === 'KeyQ' && !ev.repeat) engine.triggerSkill();
+
   if (ev.code === 'Escape') {
     if (engine.state === 'playing' || engine.state === 'paused') {
       ui.togglePause();
@@ -388,6 +390,7 @@ if (btnTouchDash) {
 // ==================== ANIMATION LOOP ====================
 let lastTs = performance.now();
 let precisionVignette = 0;
+let firstFrame = true;
 
 function frame(ts) {
   requestAnimationFrame(frame);
@@ -410,6 +413,10 @@ function frame(ts) {
       gameShell.style.setProperty('--precision-vignette', precisionStrength);
     }
     active.render(engine, precisionStrength);
+    if (firstFrame) {
+      firstFrame = false;
+      ui.finishLoading();
+    }
 
     // Keep mood button label synced when wave auto-transitions time of day
     if (viewMode === 'hd2d' && rendererHd2d) {

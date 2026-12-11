@@ -13,6 +13,7 @@ import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
 import { drawChargeLine } from './courtyard.js';
 import { drawPrecisionAura } from './precision_vfx.js';
+import { drawSkillWard } from './skill_vfx.js';
 import {
   Q_HERO_SVGS,
   Q_ENEMY_SVGS,
@@ -2677,6 +2678,18 @@ export class HD2DRenderer {
     ctx.fill();
   }
 
+  projectGroundEllipse(gameX, gameY, gameRadius) {
+    const x = this.toWorldX(gameX);
+    const z = this.toWorldZ(gameY);
+    const r = gameRadius * WORLD_SCALE;
+    const center = this.projectToScreen(x, 0.05, z);
+    if (!center.visible) return null;
+
+    const right = this.projectToScreen(x + r, 0.05, z);
+    const near = this.projectToScreen(x, 0.05, z + r);
+    return { x: center.x, y: center.y, rx: Math.abs(right.x - center.x), ry: Math.abs(near.y - center.y) };
+  }
+
   renderCalligraphyOverlay(engine, isTitle, precisionStrength) {
     const ctx = this.fxCtx;
     ctx.save();
@@ -2689,19 +2702,15 @@ export class HD2DRenderer {
       return;
     }
 
+    const ward = engine.skillWard;
+    if (ward) {
+      const ellipse = this.projectGroundEllipse(ward.x, ward.y, ward.radius);
+      if (ellipse) drawSkillWard(ctx, ellipse.x, ellipse.y, ellipse.rx, ellipse.ry, ward.remaining);
+    }
     if (precisionStrength > 0 && engine.player) {
       const p = engine.player;
-      const x = this.toWorldX(p.x);
-      const z = this.toWorldZ(p.y);
-      const radius = p.radius * 2.75 * WORLD_SCALE;
-      const center = this.projectToScreen(x, 0.05, z);
-      if (center.visible) {
-        const right = this.projectToScreen(x + radius, 0.05, z);
-        const near = this.projectToScreen(x, 0.05, z + radius);
-        const rx = Math.abs(right.x - center.x);
-        const ry = Math.abs(near.y - center.y);
-        drawPrecisionAura(ctx, center.x, center.y, rx, ry, precisionStrength);
-      }
+      const ellipse = this.projectGroundEllipse(p.x, p.y, p.radius * 2.75);
+      if (ellipse) drawPrecisionAura(ctx, ellipse.x, ellipse.y, ellipse.rx, ellipse.ry, precisionStrength);
     }
 
     // 1. Spawn Warning Runes ('X') projected on ground

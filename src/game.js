@@ -79,6 +79,8 @@ export class GameEngine {
     this.midWaveSurgeDone = false;
 
     this.player = null;
+    this.skillCooldown = 0;
+    this.skillWard = null;
     this.weapons = []; // [{ uid, id, tier, cd, maxCd, angle, kick, swingT }]
     this.mutations = new Set();
     this.ownedItems = [];
@@ -211,9 +213,8 @@ export class GameEngine {
     return true;
   }
 
-  recalcStats(syncHp = false) {
-    if (!this.player) return;
-    const base = { ...this.player.baseStats };
+  calculateBuildStats(baseStats) {
+    const base = { ...baseStats };
 
     // Apply synergy tag bonuses
     const tagCounts = { '利刃': 0, '火器': 0, '玄术': 0, '近战': 0 };
@@ -253,8 +254,12 @@ export class GameEngine {
     base.lifesteal = clamp(base.lifesteal, 0, 0.55);
 
     // Apply diminishing returns past soft-cap (~4 upgrades) so endless scaling never breaks!
-    const eff = applyDiminishingStats(base);
+    return { stats: applyDiminishingStats(base), synergies: synState };
+  }
 
+  recalcStats(syncHp = false) {
+    if (!this.player) return;
+    const { stats: eff, synergies: synState } = this.calculateBuildStats(this.player.baseStats);
     this.synergyState = synState;
     this.computedStats = eff;
     this.player.maxHp = eff.maxHp;
@@ -266,16 +271,28 @@ export class GameEngine {
     }
   }
 
-  applyStatDelta(effects, healNow = 0) {
-    const b = this.player.baseStats;
-    const prevMax = b.maxHp;
-    for (const [k, v] of Object.entries(effects || {})) {
-      if (k === 'shield') {
-        this.player.shield += v;
-      } else if (b[k] !== undefined) {
-        b[k] += v;
-      }
+  statsWithEffects(effects) {
+    const base = { ...this.player.baseStats };
+    for (const [key, value] of Object.entries(effects || {})) {
+      if (key !== 'shield' && base[key] !== undefined) base[key] += value;
     }
+    return base;
+  }
+
+  previewBlessing(blessing) {
+    const p = this.player;
+    const { stats } = this.calculateBuildStats(this.statsWithEffects(blessing.effects));
+    return {
+      ...stats,
+      shield: p.shield + (blessing.effects?.shield || 0),
+      hp: clamp(Math.min(p.hp, stats.maxHp) + Math.max(0, stats.maxHp - p.baseStats.maxHp) + (blessing.healNow || 0), 1, stats.maxHp),
+    };
+  }
+
+  applyStatDelta(effects, healNow = 0) {
+    const prevMax = this.player.baseStats.maxHp;
+    Object.assign(this.player.baseStats, this.statsWithEffects(effects));
+    this.player.shield += effects?.shield || 0;
     this.recalcStats(false);
     const maxDiff = this.player.maxHp - prevMax;
     if (maxDiff > 0) this.player.hp = Math.min(this.player.maxHp, this.player.hp + maxDiff);
@@ -319,6 +336,7 @@ export class GameEngine {
     this.player.invuln = 0.8;
     this.player.dashCd = 0;
     this.player.dashTime = 0;
+    this.skillWard = null;
 
     // Wanderer passive wave heal (other characters must build Regen/Lifesteal like Brotato!)
     if (waveNum > 1 && this.charDef.id === 'wanderer') {
@@ -375,6 +393,46 @@ export class GameEngine {
     this.cb.onPhaseChange?.('playing');
     this.cb.onHudDirty?.(true);
     if (openingLesson) this.cb.onBanner?.('精准闪避练习 · 等牛妖冲近，再向侧面闪');
+  }
+
+  getSkillHpCost() {
+    const rate = this.charDef?.skill.hpCost;
+    return rate && this.player ? Math.ceil(this.player.maxHp * rate) : 0;
+  }
+
+  triggerSkill() {
+    if (this.state !== 'playing' || this.skillCooldown > 0) return false;
+    const p = this.player;
+    const skill = this.charDef.skill;
+    const cost = this.getSkillHpCost();
+    if (p.hp <= cost) {
+      this.cb.onBanner?.('生命不足，暂时无法施展焚血震衣');
+      return false;
+    }
+
+    this.skillCooldown = skill.cooldown;
+    if (this.charDef.id === 'wanderer') {
+      const aim = this.manualAim || this.mouse.down
+        ? Math.atan2(this.mouse.y - p.y, this.mouse.x - p.x)
+        : p.facing;
+      this.performMeleeThrust({ wx: p.x, wy: p.y, angle: aim, tier: 1, visualTier: 3 },
+        { baseDamage: skill.damage, critBonus: 0.04, knockback: skill.knockback }, skill.range);
+      sound.slash();
+    } else if (this.charDef.id === 'mystic') {
+      this.skillWard = { x: p.x, y: p.y, radius: skill.radius, remaining: skill.duration };
+      this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: skill.radius, fromCenter: true, alpha: 1, color: '#8DE1C5' });
+      sound.stamp();
+    } else if (this.charDef.id === 'zealot') {
+      p.hp -= cost;
+      const missingHp = 1 - p.hp / p.maxHp;
+      const { dmg } = this.calcDamage(skill.damage * (1 + missingHp * 0.75), 1);
+      this.triggerExplosion(p.x, p.y, skill.radius, dmg);
+    }
+
+    const color = this.charDef.id === 'mystic' ? '#8DE1C5' : this.charDef.id === 'zealot' ? '#FF896D' : '#F2CB72';
+    this.popups.push({ x: p.x, y: p.y - 31, text: skill.name, color, scale: 1.2, life: 0.65, vy: -42 });
+    this.cb.onHudDirty?.(false);
+    return true;
   }
 
   triggerDash() {
@@ -466,6 +524,11 @@ export class GameEngine {
     this.precisionSlowTime = Math.max(0, this.precisionSlowTime - dt);
     const simDt = dt * (comebackSlow ? 0.28 : precisionSlow ? 0.32 : 1);
     const playerDt = precisionSlow && !comebackSlow ? dt : simDt;
+    this.skillCooldown = Math.max(0, this.skillCooldown - playerDt);
+    if (this.skillWard) {
+      this.skillWard.remaining -= simDt;
+      if (this.skillWard.remaining <= 0) this.skillWard = null;
+    }
     if (this.desperatePendingDelay > 0) {
       this.desperatePendingDelay -= dt;
       if (this.desperatePendingDelay <= 0) {
@@ -872,7 +935,7 @@ export class GameEngine {
       x2: ex,
       y2: ey,
       alpha: 1,
-      tier: w.tier,
+      tier: w.visualTier || w.tier,
       seed: Math.random() * 100,
     });
     this.spawnParticles(ex, ey, 6, '#F7C12D', 180, w.angle, true);
@@ -1597,6 +1660,12 @@ export class GameEngine {
       b.life -= dt;
 
       if (b.life <= 0 || b.x < 16 || b.x > ARENA_W - 16 || b.y < 16 || b.y > ARENA_H - 16) {
+        this.enemyBullets.splice(i, 1);
+        continue;
+      }
+
+      const ward = this.skillWard;
+      if (ward && sweepTouchesPoint(x, y, b.x, b.y, ward.x, ward.y, ward.radius + b.radius)) {
         this.enemyBullets.splice(i, 1);
         continue;
       }

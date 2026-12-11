@@ -18,6 +18,25 @@ import { sound } from './audio.js';
 import { Q_HERO_SVGS, PIXEL_SPRITE_URLS } from './q_sprites.js';
 
 const INTRO_COMPLETE_KEY = 'ink-sanctum-precision-intro-complete';
+const ATTRIBUTE_FORMAT = {
+  damagePct: ['伤害加成', 1, '%'],
+  attackSpeedPct: ['攻速加成', 1, '%'],
+  maxHp: ['生命上限', 1, ''],
+  hp: ['当前生命', 1, ''],
+  critChance: ['暴击率', 100, '%'],
+  critMult: ['暴击伤害', 100, '%'],
+  moveSpeed: ['移动速度', 1, ''],
+  dodge: ['闪避率', 100, '%'],
+  armor: ['护甲', 1, ''],
+  shield: ['护盾', 1, ''],
+  lifesteal: ['吸血', 100, '%'],
+  hpRegen: ['自然回血', 1, '/秒'],
+  goldBonusPct: ['魂印加成', 1, '%'],
+  pickupRange: ['拾取范围', 1, ''],
+  bleedChance: ['流血几率', 100, '%'],
+  burnChance: ['焚烧几率', 100, '%'],
+  bindChance: ['迟缓几率', 100, '%'],
+};
 
 export class UIController {
   constructor(engine) {
@@ -38,6 +57,13 @@ export class UIController {
   bindElements() {
     this.el = {
       hud: document.getElementById('hud'),
+      loadingScreen: document.getElementById('loading-screen'),
+      loadingSeal: document.getElementById('loading-seal'),
+      loadingLabel: document.getElementById('loading-label'),
+      btnSkill: document.getElementById('btn-skill'),
+      skillSeal: document.getElementById('skill-seal'),
+      skillName: document.getElementById('skill-name'),
+      skillStatus: document.getElementById('skill-status'),
       mingSeal: document.getElementById('ming-seal'),
       hpFill: document.getElementById('hp-fill-rect'),
       hpTrail: document.getElementById('hp-trail-rect'),
@@ -121,10 +147,8 @@ export class UIController {
   }
 
   bindEvents() {
-    this.el.btnStartGame.addEventListener('click', () => {
-      sound.stamp();
-      this.engine.startNewRun(this.engine.selectedCharId, { intro: !this.introComplete });
-    });
+    this.el.btnStartGame.addEventListener('click', () => this.startFromTitle());
+    this.el.btnSkill.addEventListener('click', () => this.engine.triggerSkill());
 
     this.el.btnAimMode.addEventListener('click', () => {
       this.engine.manualAim = !this.engine.manualAim;
@@ -330,32 +354,72 @@ export class UIController {
     }
   }
 
+  finishLoading() {
+    this.el.loadingScreen.classList.add('is-ready');
+    this.el.loadingScreen.setAttribute('aria-hidden', 'true');
+  }
+
+  async startFromTitle() {
+    const { btnStartGame, loadingScreen, loadingSeal, loadingLabel } = this.el;
+    if (btnStartGame.disabled) return;
+    btnStartGame.disabled = true;
+    const char = CHARACTERS.find((entry) => entry.id === this.engine.selectedCharId) || CHARACTERS[0];
+    sound.stamp();
+    loadingSeal.textContent = char.emblem;
+    loadingLabel.textContent = `${char.name} · 正在入刹`;
+    loadingScreen.classList.remove('is-ready');
+    loadingScreen.removeAttribute('aria-hidden');
+    try {
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (!reduceMotion && loadingSeal.animate) {
+        const stamp = loadingSeal.animate([
+          { transform: 'translateY(-14px) rotate(-9deg) scale(1.25)', opacity: 0 },
+          { transform: 'translateY(1px) rotate(-3deg) scale(1)', opacity: 1, offset: 0.66 },
+          { transform: 'translateY(0) rotate(-4deg) scale(1)', opacity: 1 },
+        ], { duration: 410, easing: 'cubic-bezier(.18,.72,.31,1)' });
+        await stamp.finished.catch(() => {});
+      }
+      this.engine.startNewRun(char.id, { intro: !this.introComplete });
+    } finally {
+      this.finishLoading();
+      btnStartGame.disabled = false;
+    }
+  }
+
   renderCharacterSelect() {
     this.el.charGrid.innerHTML = '';
     for (const c of CHARACTERS) {
-      const card = document.createElement('div');
-      card.className = `char-card ${this.engine.selectedCharId === c.id ? 'selected' : ''}`;
+      const card = document.createElement('button');
+      const selected = this.engine.selectedCharId === c.id;
+      card.type = 'button';
+      card.className = `char-card ${selected ? 'selected' : ''}`;
+      card.dataset.character = c.id;
+      card.title = c.desc;
+      card.setAttribute('aria-pressed', String(selected));
       const pixelUrl = PIXEL_SPRITE_URLS[`hero_${c.id}`];
       const avatarHtml = pixelUrl
         ? `<img src="${pixelUrl}" alt="${c.name}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;" />`
         : (Q_HERO_SVGS[c.id] || c.emblem);
       card.innerHTML = `
-        <div class="char-top">
-          <div class="char-avatar">${avatarHtml}</div>
-          <div>
-            <div class="char-name">${c.name}</div>
-            <div class="char-role">${c.role}</div>
-          </div>
-        </div>
-        <div class="char-desc">${c.desc}</div>
-        <div class="char-traits">
-          ${c.traits.map((t) => `<span class="trait-${t.type}">• ${t.text}</span>`).join('')}
-        </div>
+        <span class="char-top">
+          <span class="char-avatar">${avatarHtml}</span>
+          <span>
+            <strong class="char-name">${c.name}</strong>
+            <span class="char-role">${c.role}</span>
+            <span class="char-basics">生命 ${c.stats.maxHp}${c.stats.shield ? ` · 护盾 ${c.stats.shield}` : ''}</span>
+          </span>
+        </span>
+        <span class="char-ability">
+          <span class="char-skill-name"><strong>${c.skill.name}</strong><span>${c.skill.cooldown} 秒冷却</span></span>
+          <span class="char-desc">${c.skill.desc}</span>
+        </span>
       `;
       card.addEventListener('click', () => {
+        if (selected) return;
         this.engine.selectedCharId = c.id;
         sound.stamp();
         this.renderCharacterSelect();
+        this.el.charGrid.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
       });
       this.el.charGrid.appendChild(card);
     }
@@ -448,6 +512,18 @@ export class UIController {
       this.el.touchDashLabel.textContent = isCooling ? `${p.dashCd.toFixed(1)}` : '闪';
     }
 
+    const skill = e.charDef.skill;
+    const skillStatus = e.skillCooldown > 0 ? `${Math.ceil(e.skillCooldown)} 秒` : p.hp <= e.getSkillHpCost() ? '生命不足' : '就绪';
+    if (this.el.btnSkill.dataset.character !== e.charDef.id) {
+      this.el.btnSkill.dataset.character = e.charDef.id;
+      this.el.skillSeal.textContent = skill.seal;
+      this.el.skillName.textContent = skill.name;
+      this.el.btnSkill.title = skill.desc;
+      this.el.btnSkill.setAttribute('aria-label', `施展${skill.name}`);
+    }
+    if (this.el.skillStatus.textContent !== skillStatus) this.el.skillStatus.textContent = skillStatus;
+    this.el.btnSkill.classList.toggle('is-ready', skillStatus === '就绪');
+
     // 3. Enso Brush Ring Wave Timer
     const ratio = e.waveDuration > 0 ? e.waveTimeLeft / e.waveDuration : 0;
     const circum = 245;
@@ -515,24 +591,34 @@ export class UIController {
     this.el.levelupPanel?.classList.toggle('is-desperate', isDesp);
     this.el.levelupDespBadge?.classList.toggle('hidden', !isDesp);
     if (this.el.levelupSeal) this.el.levelupSeal.textContent = isDesp ? '莲' : '悟';
-    if (this.el.levelupTitle) this.el.levelupTitle.textContent = isDesp ? '绝境逢生 · 墨莲护主' : '境界突破';
+    if (this.el.levelupTitle) this.el.levelupTitle.textContent = isDesp ? '墨莲护主' : '择一墨印';
     this.el.levelupSub.textContent = isDesp
-      ? '抵挡致命一击并回血（本局仅限 1 次）· 择一道双倍补短板赐福'
-      : `择一道墨韵赐福（剩余 ${e.pendingLevelUps} 次 · 卡色按当前构筑实时收益定品）`;
+      ? '已抵住致命一击。选择一项双倍赐福。'
+      : `${e.charDef.name} · 境界 ${e.level} · 可选 ${e.pendingLevelUps} 次`;
     const choices = e.getLevelUpChoices();
     this.el.levelupCards.innerHTML = '';
 
+    const before = { ...e.computedStats, hp: e.player.hp, shield: e.player.shield };
     for (const ch of choices) {
-      const dyn = ch.dynamic || { tier: 'blue', tierLabel: ch.rarity, gainPct: 8 };
-      const card = document.createElement('div');
+      const dyn = ch.dynamic;
+      const after = e.previewBlessing(ch);
+      const attributes = [...Object.keys(ch.effects), ...(ch.healNow ? ['hp'] : [])];
+      const rows = attributes.map((key) => {
+        const [label, multiplier, unit] = ATTRIBUTE_FORMAT[key];
+        const display = (value) => `${Math.round(value * multiplier * 10) / 10}${unit}`;
+        return `<span class="lvl-change"><span>${label}</span><span>${display(before[key])} <span aria-hidden="true">→</span> <strong>${display(after[key])}</strong></span></span>`;
+      }).join('');
+      const card = document.createElement('button');
+      card.type = 'button';
       card.className = `lvl-card tier-${dyn.tier}`;
       card.innerHTML = `
-        <div class="lvl-card-top-row">
-          <div class="lvl-card-rarity">${dyn.tierLabel}</div>
-          <div class="lvl-card-gain">+${dyn.gainPct}% 战力</div>
-        </div>
-        <div class="lvl-card-name">${ch.name}</div>
-        <div class="lvl-card-desc">${ch.desc}</div>
+        <span class="lvl-card-top-row">
+          <span class="lvl-card-rarity">${dyn.tierLabel}</span>
+          <span class="lvl-card-gain" title="根据当前构筑估算">收益约 +${dyn.gainPct}%</span>
+        </span>
+        <strong class="lvl-card-name">${ch.name.replace('【绝境双倍】', '')}</strong>
+        <span class="lvl-changes">${rows}</span>
+        <span class="lvl-card-choice">选择此印 <span aria-hidden="true">↗</span></span>
       `;
       card.addEventListener('click', () => e.chooseLevelUp(ch));
       this.el.levelupCards.appendChild(card);

@@ -15,3 +15,10 @@
 - **朱砂夜祭**。保留月灰色地面的亮度与对比，石砖偏冷蓝灰，廊下局部暖烛光和褪色朱漆。殿顶偏墨蓝，避免整个画面泛红。
 - **墨莲护主**。参考角色稿中上方中间的歪斗笠墨客与实机小人，保留朱砂围巾、墨黑短袍、旧金腰带与剑。人物和脚下展开的朱砂莲集中在中间，两侧留渐淡的宣纸。横幅比例 2.5:1，无文字、界面和水印。
 - **白砂贴图**。参考淡墨概念图的庭院白砂。由正上方拍摄的方形无缝平铺材质，色调均匀，细小矿物砂粒和不连续淡耙痕。仅绘制地表，无阴影和大范围渐变。
+
+
+## 秋山入刹
+
+[游戏用 WebP](../assets/autumn-gate.webp)，由内置 ImageGen 生成，用于选角横幅和启动动画。
+
+> Use case: illustration-story. Create one original wide 16:9 title and launch illustration for a Chinese ink-wuxia action roguelike set in an autumn temple. A small ancient monastery courtyard and timber gate in the center-right, worn flagstones leading upward, deep vermilion maple branches at far right, pale mountain ridges dissolving in fog. The left third opens into luminous warm ivory xuan paper mist for real UI text. Ink-wash and woodblock texture with restrained vermilion, soot black, pale tea paper, and a few warm lantern glows. Refined painted book frontispiece, crisp architecture in the focal area, subdued contrast at the periphery, subtly layered depth. Full bleed, no lettering, no characters, no swords, no stamps or watermarks, no borders, no UI. The monastery and vermilion leaves should still read when used as a narrow horizontal crop.

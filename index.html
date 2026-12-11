@@ -31,6 +31,16 @@
     <!-- Crisp 2D Projected Calligraphy VFX Overlay (used in HD-2D mode) -->
     <canvas id="fx-overlay"></canvas>
 
+    <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
+      <div class="loading-copy">
+        <div id="loading-seal" class="loading-seal" aria-hidden="true">墨</div>
+        <div class="loading-name">墨刹</div>
+        <div class="loading-stroke" aria-hidden="true"></div>
+        <p id="loading-label">正在开启山门</p>
+      </div>
+    </div>
+    <noscript><style>#loading-screen { display: none; }</style><p class="noscript-notice">请启用 JavaScript 游玩《墨刹》。</p></noscript>
+
     <!-- Stylized HUD Overlay (Visible during gameplay) -->
     <div id="hud" class="hidden">
       <!-- Top Left: Stylized Vermilion Brushstroke HP Bar + EXP -->
@@ -164,6 +174,15 @@
         <span>左键 集火方向</span>
       </div>
 
+      <button id="btn-skill" class="skill-control" type="button" aria-label="施展绝艺">
+        <span id="skill-seal" class="skill-control-seal">术</span>
+        <span class="skill-control-copy">
+          <strong id="skill-name">绝艺</strong>
+          <span id="skill-status">就绪</span>
+        </span>
+        <kbd>Q</kbd>
+      </button>
+
       <!-- Mobile Touch Controls (Auto-shown on touch devices / narrow mobile viewports) -->
       <div id="touch-controls" class="touch-controls hidden">
         <div id="touch-joy-zone" class="touch-joy-zone" aria-label="虚拟摇杆">
@@ -189,7 +208,8 @@
           <div class="title-seal-badge">墨</div>
           <div>
             <h1 class="game-title">墨刹</h1>
-            <p class="game-subtitle">INK SANCTUM — 秋刹六器 · 弹幕异变 · 血祭斩妖</p>
+            <p class="game-subtitle">INK SANCTUM</p>
+            <p class="game-hook">秋深锁刹，执六器闯妖阵。</p>
           </div>
         </div>
 
@@ -199,29 +219,22 @@
           <a href="./" class="demo-switch-link">切换标准版</a>
         </div>
 
-        <div class="feature-strip">
-          <span>六把环绕兵器 · 同阶二合一升阶</span>
-          <span>兵器标签羁绊</span>
-          <span>以撒式弹幕形态质变</span>
-          <span>血祭祭坛 · 扣命换神装</span>
-        </div>
-
-        <h2 class="section-heading">择一墨魂入局</h2>
+        <h2 class="section-heading">择一墨魂</h2>
         <div id="char-grid" class="char-grid"></div>
 
         <div class="diff-row">
-          <span class="diff-label">劫难难度：</span>
+          <span class="diff-label">难度</span>
           <div id="diff-grid" class="diff-grid"></div>
         </div>
 
         <div class="title-footer">
           <div class="title-cta-row">
-            <button id="btn-start-game" class="vermilion-cta">挥墨开战</button>
+            <button id="btn-start-game" class="vermilion-cta">推门入刹</button>
             <button id="btn-open-guides-title" class="ink-btn">流派秘籍</button>
             <button id="btn-title-fullscreen" class="ink-btn">全屏横屏</button>
           </div>
           <div id="title-active-guide" class="active-guide-note hidden"></div>
-          <p class="controls-note">操作：<code>WASD / 方向键</code> 走位 · <code>SPACE / SHIFT</code> 冲刺（攻击命中前闪避可触发子弹时间）· 武器自动索敌（按住鼠标左键可手动集火）</p>
+          <p class="controls-note"><code>WASD</code> 走位 · <code>空格</code> 闪避 · <code>Q</code> 绝艺 · 按住左键集火</p>
         </div>
       </div>
     </div>
@@ -233,10 +246,10 @@
           <div class="modal-seal" id="levelup-seal">悟</div>
           <div class="modal-head-text">
             <div class="modal-title-row">
-              <h2 class="modal-title" id="levelup-title">境界突破</h2>
+              <h2 class="modal-title" id="levelup-title">择一墨印</h2>
               <span id="levelup-desp-badge" class="desp-badge hidden">墨莲免死 · 仅限 1 次</span>
             </div>
-            <p class="modal-sub" id="levelup-sub">择一道墨韵赐福（剩余 1 次）</p>
+            <p class="modal-sub" id="levelup-sub">从三项属性中选择一项</p>
           </div>
         </div>
         <div id="levelup-cards" class="levelup-cards"></div>

@@ -5,6 +5,7 @@ import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
 import { drawChargeLine } from './courtyard.js';
 import { drawPrecisionAura } from './precision_vfx.js';
+import { drawSkillWard } from './skill_vfx.js';
 import { loadQSpritePack, createCalligraphyEnsoCanvas, shouldFlipEnemySpriteX } from './q_sprites.js';
 
 export class InkRenderer {
@@ -262,6 +263,9 @@ export class InkRenderer {
     // 2. Spawn Warning Runes & Anti-AFK Crimson Hazard Seals
     this.drawSpawnMarkers(ctx, engine);
     this.drawHazards(ctx, engine);
+
+    const ward = engine.skillWard;
+    if (ward) drawSkillWard(ctx, ward.x, ward.y, ward.radius, ward.radius, ward.remaining);
 
     // 3. Pickups
     this.drawPickups(ctx, engine);

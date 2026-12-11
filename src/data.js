@@ -17,7 +17,9 @@ export const CHARACTERS = [
     name: '墨客',
     emblem: '墨',
     role: '均衡剑铳 · 稳健构筑',
-    desc: '携刀配铳的游方墨者，攻守兼备，极易凑出利刃或火器羁绊。',
+    desc: '刀弩并行，适合第一次闯刹。',
+    skill: { name: '踏叶回锋', seal: '锋', cooldown: 10, range: 236, damage: 35, knockback: 250,
+      desc: '朝面向刺出金色刀气，击退直线上的敌人。' },
     startWeapons: ['katana', 'flintlock'],
     startMutations: [],
     stats: {
@@ -52,7 +54,9 @@ export const CHARACTERS = [
     name: '符师',
     emblem: '符',
     role: '玄术弹幕 · 异变狂潮',
-    desc: '专精追魂符箓与弹幕异变，天生穿透并自带鎏金护盾，但肉身脆弱。',
+    desc: '符弹天生穿透，开局自带护盾。',
+    skill: { name: '落符封庭', seal: '符', cooldown: 13, radius: 140, duration: 2.4,
+      desc: '在原地布符阵，持续 2.4 秒拦截穿入阵内的敌弹。' },
     startWeapons: ['talisman', 'talisman'],
     startMutations: ['piercing'],
     stats: {
@@ -87,7 +91,9 @@ export const CHARACTERS = [
     name: '血修',
     emblem: '血',
     role: '献祭狂战 · 越伤越狂',
-    desc: '以血养刃的禁术行者，血祭代价减半，生命越低伤害越恐怖。',
+    desc: '血量越低，出手越重。可用吸血换取持续作战。',
+    skill: { name: '焚血震衣', seal: '焚', cooldown: 12, radius: 152, hpCost: 0.08, damage: 44,
+      desc: '耗去相当于 8% 生命上限的血量，震退近敌。血越少，震波越强。' },
     startWeapons: ['katana', 'spear'],
     startMutations: [],
     stats: {
@@ -645,7 +651,7 @@ export const DIFFICULTIES = {
   normal: {
     id: 'normal',
     name: '入墨·标准',
-    desc: '土豆兄弟式高压曲线：须持续走位吃钱、避开咒印与弹幕',
+    desc: '走位拾印，波间整备。适合熟悉兵器与妖阵。',
     hpMult: 0.96,
     dmgMult: 0.91,
     speedMult: 1.01,
@@ -656,7 +662,7 @@ export const DIFFICULTIES = {
   asura: {
     id: 'asura',
     name: '血劫·修罗',
-    desc: '怪量 +18%、血量 +22%、弹幕狂暴加速，硬核刀尖起舞（魂印 +18%）',
+    desc: '刷怪更密，敌人更耐打，弹幕更快。魂印奖励更高。',
     hpMult: 1.22,
     dmgMult: 1.06,
     speedMult: 1.09,
