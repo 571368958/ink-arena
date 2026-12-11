@@ -127,6 +127,38 @@ test('a detonating curse ring can be precisely dodged by leaving its area', () =
   assert.ok(game.precisionSlowTime > 0);
 });
 
+test('combat charge and curse warnings use the shorter timing, while practice stays generous', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer', { intro: true });
+  game.spawnEnemy('dasher', game.player.x - 150, game.player.y, true);
+  const [trainer] = game.enemies;
+  trainer.dashCd = 0;
+  game.updateEnemies(0.01);
+  assert.equal(trainer.telegraph, 0.86);
+
+  const modes = [
+    { difficulty: 'normal', dasher: 0.40, elite: 0.55, boss: 0.50, curse: 0.98 },
+    { difficulty: 'asura', dasher: 0.37, elite: 0.52, boss: 0.47, curse: 0.94 },
+  ];
+  for (const mode of modes) {
+    game.difficulty = mode.difficulty;
+    game.startWave(5);
+    for (const kind of ['dasher', 'elite', 'boss']) {
+      game.spawnEnemy(kind, game.player.x - 170, game.player.y);
+      const enemy = game.enemies.at(-1);
+      enemy.dashCd = 0;
+      game.updateEnemies(0.01);
+      assert.equal(enemy.telegraph, mode[kind]);
+      assert.equal(enemy.dashDuration, kind === 'boss' ? 0.50 : 0.40);
+    }
+
+    game.hazardTimer = 0;
+    game.updateHazards(0.01);
+    assert.equal(game.hazards[0].maxTimer, mode.curse);
+    assert.ok(Math.abs(game.hazards[0].timer - (mode.curse - 0.01)) < 1e-8);
+  }
+});
+
 test('charge facing stays locked when the player crosses behind the enemy', () => {
   const game = new GameEngine();
   game.startNewRun();
@@ -134,7 +166,7 @@ test('charge facing stays locked when the player crosses behind the enemy', () =
   const [charger] = game.enemies;
   charger.dashCd = 0;
   game.updateEnemies(0.02);
-  assert.ok(charger.telegraph > 0);
+  assert.equal(charger.telegraph, 0.40);
   assert.equal(charger.faceDir, 1);
 
   game.player.x = charger.x - 140;

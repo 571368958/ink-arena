@@ -27,6 +27,10 @@ export const ARENA_H = 920;
 const PRECISION_DODGE_WINDOW = 0.22;
 const PRECISION_SLOW_DURATION = 0.85;
 const DODGE_PRACTICE_DURATION = 14;
+const ENEMY_WINDUP = {
+  normal: { dasher: 0.40, elite: 0.55, boss: 0.50, curse: 0.98 },
+  asura: { dasher: 0.37, elite: 0.52, boss: 0.47, curse: 0.94 },
+};
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
@@ -284,6 +288,7 @@ export class GameEngine {
     this.wave = waveNum;
     const cfg = getWaveConfig(waveNum, this.difficulty);
     this.waveCfg = cfg;
+    this.enemyWindup = ENEMY_WINDUP[this.difficulty] ?? ENEMY_WINDUP.normal;
     this.waveDuration = cfg.duration;
     this.waveTimeLeft = cfg.duration;
     this.spawnTimer = 0.35;
@@ -1212,8 +1217,8 @@ export class GameEngine {
           x: clamp(p.x + ox, 70, ARENA_W - 70),
           y: clamp(p.y + oy, 70, ARENA_H - 70),
           r: 58,
-          timer: 1.05,
-          maxTimer: 1.05,
+          timer: this.enemyWindup.curse,
+          maxTimer: this.enemyWindup.curse,
           dmg: Math.round(16 * cfg.dmgMult),
         });
       }
@@ -1441,7 +1446,7 @@ export class GameEngine {
           const inChargeRange = practiceBull ? d >= 122 && d < 220 : d < 420;
           if (e.dashCd <= 0 && inChargeRange) {
             e.dashCd = practiceBull ? 3.2 : rand(1.9, 2.8);
-            e.telegraph = practiceBull ? 0.86 : 0.46;
+            e.telegraph = practiceBull ? 0.86 : this.enemyWindup.dasher;
             e.chargeResolved = false;
             if (practiceBull) this.cb.onBanner?.('等牛妖冲到身前，再横移按空格或点「闪」');
             e.dashVx = Math.cos(ang) * 510 * (this.waveCfg?.speedMult || 1);
@@ -1469,7 +1474,7 @@ export class GameEngine {
           if (e.dashCd <= 0 && e.telegraph <= 0 && e.dashActive <= 0 && d < 540) {
             const rage = e.hp < e.maxHp * 0.5;
             e.dashCd = e.kind === 'boss' ? (rage ? 3.2 : 4.4) : (rage ? 4.6 : 5.8);
-            e.telegraph = e.kind === 'boss' ? 0.58 : 0.62;
+            e.telegraph = this.enemyWindup[e.kind];
             e.chargeResolved = false;
             const dashSpd = e.kind === 'boss' ? 520 : 440;
             e.dashVx = Math.cos(ang) * dashSpd;
