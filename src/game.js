@@ -27,6 +27,7 @@ export const ARENA_H = 920;
 const PRECISION_DODGE_WINDOW = 0.22;
 const PRECISION_SLOW_DURATION = 0.85;
 const DODGE_PRACTICE_DURATION = 14;
+export const SHRINE_AWAKENING_COUNT = 5;
 const ENEMY_WINDUP = {
   normal: { dasher: 0.40, elite: 0.55, boss: 0.50, curse: 0.98 },
   asura: { dasher: 0.37, elite: 0.52, boss: 0.47, curse: 0.94 },
@@ -76,6 +77,8 @@ export class GameEngine {
     this.hitstopCd = 0;
     this.attackCounter = 0;
     this.altarSacrifices = 0;
+    this.shrineTrial = 'inactive';
+    this.shrineEnding = null;
     this.midWaveSurgeDone = false;
 
     this.player = null;
@@ -302,7 +305,17 @@ export class GameEngine {
 
   startWave(waveNum) {
     this.wave = waveNum;
+    if (this.endless) this.shrineTrial = 'inactive';
+    const shrineFight = waveNum === 10 && !this.endless && this.altarSacrifices >= SHRINE_AWAKENING_COUNT;
+    if (shrineFight) this.shrineTrial = 'active';
     const cfg = getWaveConfig(waveNum, this.difficulty);
+    if (shrineFight) {
+      // Give the new attack room to read: no elite escorts and fewer incidental mobs.
+      cfg.startElites = 0;
+      cfg.midElites = 0;
+      cfg.isElite = false;
+      cfg.spawnInterval = Math.max(1.05, cfg.spawnInterval);
+    }
     this.waveCfg = cfg;
     this.enemyWindup = ENEMY_WINDUP[this.difficulty] ?? ENEMY_WINDUP.normal;
     this.waveDuration = cfg.duration;
@@ -367,7 +380,7 @@ export class GameEngine {
       this.dodgePracticeTime = DODGE_PRACTICE_DURATION;
       this.queueEnemySpawn('dasher', this.player.x + 175, this.player.y, true);
     } else {
-      const initCount = Math.min(11, 5 + waveNum);
+      const initCount = shrineFight ? 4 : Math.min(11, 5 + waveNum);
       for (let i = 0; i < initCount; i++) {
         this.queueEnemySpawn(pick(cfg.pool));
       }
@@ -384,7 +397,7 @@ export class GameEngine {
     const bossCount = cfg.bossCount || 0;
     for (let i = 0; i < bossCount; i++) {
       const bx = bossCount === 1 ? ARENA_W * 0.5 : ARENA_W * (0.35 + i * 0.30);
-      this.queueEnemySpawn('boss', bx, 185);
+      this.queueEnemySpawn('boss', shrineFight ? ARENA_W * .33 : bx, shrineFight ? 232 : 185);
     }
 
     this.state = 'playing';
@@ -393,6 +406,7 @@ export class GameEngine {
     this.cb.onPhaseChange?.('playing');
     this.cb.onHudDirty?.(true);
     if (openingLesson) this.cb.onBanner?.('精准闪避练习 · 等牛妖冲近，再向侧面闪');
+    if (shrineFight) this.cb.onBanner?.('无相睁眼 · 击破古佛，方能归来');
   }
 
   getSkillHpCost() {
@@ -510,6 +524,11 @@ export class GameEngine {
   update(dt) {
     if (this.state !== 'playing') return;
 
+    // A skill can land between ticks. Resolve a final blow before any new attack or pending level-up.
+    if (this.shrineWonThisWave()) {
+      this.finishWave();
+      return;
+    }
     // Hitstop freeze frames for crisp impact feel
     if (this.hitstop > 0) {
       this.hitstop = Math.max(0, this.hitstop - dt);
@@ -564,12 +583,20 @@ export class GameEngine {
     this.updatePlayer(playerDt);
     this.updateWeapons(playerDt);
     this.updateOrbitals(simDt);
+    if (this.shrineWonThisWave()) {
+      this.finishWave();
+      return;
+    }
     this.updateSpawning(simDt);
     this.updateHazards(simDt);
     if (this.state === 'gameover') return;
     this.updateEnemies(simDt);
     if (this.state === 'gameover') return;
-    this.updateProjectiles(simDt);
+    if (!this.shrineWonThisWave()) this.updateProjectiles(simDt);
+    if (this.shrineWonThisWave()) {
+      this.finishWave();
+      return;
+    }
     this.updateEnemyBullets(simDt);
     if (this.state === 'gameover') return;
 
@@ -597,7 +624,7 @@ export class GameEngine {
     this.blossomCd = Math.max(0, (this.blossomCd || 0) - simDt);
 
     // Mid-wave Ink Beast Surge at 50% wave time (Wave 2+)
-    if (!this.midWaveSurgeDone && this.wave >= 2 && this.waveTimeLeft <= this.waveDuration * 0.5) {
+    if (this.shrineTrial !== 'active' && !this.midWaveSurgeDone && this.wave >= 2 && this.waveTimeLeft <= this.waveDuration * 0.5) {
       this.midWaveSurgeDone = true;
       this.triggerMidWaveSurge();
     }
@@ -616,7 +643,7 @@ export class GameEngine {
 
     // Check wave completion (wait for ALL living or spawning Bosses & Elites!)
     const majorPending = this.spawnMarkers.some((m) => m.kind === 'boss' || m.kind === 'elite');
-    if (this.waveTimeLeft <= 0 && !this.bossRef && !majorPending) {
+    if (this.shrineTrial !== 'active' && this.waveTimeLeft <= 0 && !this.bossRef && !majorPending) {
       this.finishWave();
     }
 
@@ -1263,7 +1290,7 @@ export class GameEngine {
     if (!cfg || this.wave < 2) return;
 
     this.hazardTimer -= dt;
-    if (this.hazardTimer <= 0 && this.waveTimeLeft > 1.5) {
+    if (this.shrineTrial !== 'active' && this.hazardTimer <= 0 && this.waveTimeLeft > 1.5) {
       this.hazardTimer = cfg.hazardInterval;
       const p = this.player;
       const count = this.wave >= 7 ? 3 : this.wave >= 4 ? 2 : 1;
@@ -1292,7 +1319,7 @@ export class GameEngine {
         const radius = h.r + this.player.radius - 6;
         this.tryPrecisionDodge(h.x, h.y, h.x, h.y, radius);
         if (dist(h.x, h.y, this.player.x, this.player.y) <= radius) {
-          this.damagePlayer(h.dmg, '朱砂咒阵');
+          this.damagePlayer(h.dmg, h.source || '朱砂咒阵');
           if (this.state === 'gameover') return;
         }
         this.hazards.splice(i, 1);
@@ -1310,7 +1337,7 @@ export class GameEngine {
     const totalActive = this.enemies.length + this.spawnMarkers.length;
     if (this.dodgePracticeTime <= 0 && this.spawnTimer <= 0 && this.waveTimeLeft > 1.5 && totalActive < maxCap) {
       this.spawnTimer = Math.max(0.36, cfg.spawnInterval);
-      const rawBatch = dm.rhythm === 'breather'
+      const rawBatch = this.shrineTrial === 'active' || dm.rhythm === 'breather'
         ? 1
         : (this.wave >= 8 ? 3 : this.wave >= 3 ? 2 : 1);
       const batch = Math.min(rawBatch, Math.max(1, maxCap - totalActive));
@@ -1368,7 +1395,10 @@ export class GameEngine {
       boss:    { name: this.wave < 10 ? '无面墨尊·分身' : '无面墨尊', hp: 3300, speed: 110, radius: 46, dmg: 32, gold: 80, xp: 120, shape: 'boss', shootCd: 1.35, dashCd: 4.8, phase: 0 },
     };
 
-    const t = templates[kind] || templates.imp;
+    const shrineBoss = kind === 'boss' && this.wave === 10 && this.shrineTrial === 'active';
+    const t = shrineBoss
+      ? { ...templates.boss, name: '古佛·无相', hp: 3700, speed: 101, shootCd: 1.8 }
+      : templates[kind] || templates.imp;
     const dm = this.director?.lastMetrics || { hpScale: 1, speedMult: 1 };
     // Boss & Elite normalize cleanly to 1.0x at baseline hpScale=1.0, scaling up against snowballed builds!
     const dirHpMult = (kind === 'boss' || kind === 'elite')
@@ -1380,6 +1410,8 @@ export class GameEngine {
       uid: this.nextUid++,
       kind,
       name: t.name,
+      shrineBoss,
+      shrineCastCount: 0,
       x,
       y,
       vx: 0,
@@ -1424,7 +1456,7 @@ export class GameEngine {
     };
 
     this.enemies.push(e);
-    if (kind === 'boss' || kind === 'elite') {
+    if (kind === 'boss' || (kind === 'elite' && this.bossRef?.kind !== 'boss')) {
       this.bossRef = e;
     }
   }
@@ -1542,6 +1574,30 @@ export class GameEngine {
             for (let k = -span; k <= span; k++) {
               this.spawnEnemyBullet(e, ang + k * 0.25, (rage ? 265 : 248) * bSpdMult, e.dmg, 8.5);
             }
+          } else if (e.shrineBoss) {
+            // Alternate a breathing volley and a visible "eye" that marks where the player was.
+            // No homing once set. Side circles are spaced apart and skipped at the boundary.
+            if (e.shrineCastCount++ % 2 === 0) {
+              const spokes = rage ? 10 : 8;
+              e.spiralAngle += 0.54;
+              for (let k = 0; k < spokes; k++) {
+                this.spawnEnemyBullet(e, e.spiralAngle + k / spokes * Math.PI * 2, 222 * bSpdMult, e.dmg, 8.5);
+              }
+              e.shootCd = 1.55;
+            } else {
+              const strikeAxis = ang + Math.PI / 2;
+              const timer = 1.1;
+              for (const offset of [-182, 0, 182]) {
+                const x = p.x + Math.cos(strikeAxis) * offset;
+                const y = p.y + Math.sin(strikeAxis) * offset;
+                if (x < 0 || x > ARENA_W || y < 0 || y > ARENA_H) continue;
+                this.hazards.push({ x, y, r: offset === 0 ? 74 : 61, timer,
+                  maxTimer: timer, dmg: Math.round(e.dmg * 0.88), source: '无相佛眼' });
+              }
+              this.spawnKanjiBurst(e.x + (e.x > ARENA_W / 2 ? -94 : 94), e.y - 58, '照', '#AE701C', 24);
+              sound.taiko(false);
+              e.shootCd = rage ? 1.70 : 2.0;
+            }
           } else {
             // Boss multi-phase spiral + aimed sniper triad in rage phase!
             e.shootCd = rage ? 0.92 : 1.22;
@@ -1604,6 +1660,7 @@ export class GameEngine {
           this.director.recordDamage(dotDmg);
           if (e.hp <= 0) {
             this.killEnemy(e, true, Math.atan2(e.y - p.y, e.x - p.x));
+            if (e.shrineBoss) return;
             continue;
           }
         }
@@ -1785,6 +1842,11 @@ export class GameEngine {
     const idx = this.enemies.indexOf(e);
     if (idx !== -1) this.enemies.splice(idx, 1);
     this.totalKills++;
+    if (e.shrineBoss && idx !== -1 && this.shrineTrial === 'active') {
+      this.shrineTrial = 'cleared';
+      this.hazards = [];
+      this.enemyBullets = [];
+    }
 
     const isBossOrElite = e.kind === 'boss' || e.kind === 'elite';
     const isHeavy = isBossOrElite || e.kind === 'brute';
@@ -2056,6 +2118,7 @@ export class GameEngine {
 
     if (p.hp <= 0) {
       this.defeatSource = source;
+      if (this.shrineTrial === 'active') this.shrineTrial = 'failed';
       this.state = 'gameover';
       sound.taiko(true);
       sound.setBgmMode('calm');
@@ -2272,7 +2335,12 @@ export class GameEngine {
   }
 
   // ==================== WAVE COMPLETION, LEVEL-UP & SHOP ====================
+  shrineWonThisWave() {
+    return this.wave === 10 && !this.endless && this.shrineTrial === 'cleared';
+  }
+
   finishWave() {
+    if (this.shrineTrial === 'active' || this.shrineTrial === 'failed') return;
     // Brotato-faithful Salvage Bag: uncollected coins go into goldBag (cashed out 2x on active pickups next wave — zero free passive inflation!)
     const bonus = 1 + this.computedStats.goldBonusPct / 100;
     let bagged = 0;
@@ -2289,6 +2357,7 @@ export class GameEngine {
 
     // Victory check at Wave 10 (unless already in endless mode)
     if (this.wave === 10 && !this.endless) {
+      this.shrineEnding = this.shrineTrial === 'cleared' ? 'unbound' : this.altarSacrifices > 0 ? 'keeper' : 'mortal';
       this.state = 'victory';
       sound.fanfare();
       sound.setBgmMode('calm');
@@ -2562,7 +2631,7 @@ export class GameEngine {
     }
 
     if (slot.kind === 'mutation') {
-      if (this.mutations.has(slot.mutationId)) return { ok: false, reason: '已掌握此异变' };
+      if (this.mutations.has(slot.mutationId)) return { ok: false, reason: '已掌握此禁术' };
       this.gold -= slot.cost;
       this.mutations.add(slot.mutationId);
       slot.sold = true;
@@ -2592,13 +2661,14 @@ export class GameEngine {
   }
 
   claimBloodAltar(index) {
+    if (this.state !== 'shop' || !this.player) return { ok: false };
     const offer = this.altarSlots[index];
     if (!offer || offer.claimed) return { ok: false };
     if (this.player.maxHp - offer.hpCost < 25) {
       return { ok: false, reason: '生命上限不可低于 25' };
     }
     if (offer.kind === 'mutation' && this.mutations.has(offer.mutationId)) {
-      return { ok: false, reason: '已掌握此异变' };
+      return { ok: false, reason: '已掌握此禁术' };
     }
 
     this.player.baseStats.maxHp -= offer.hpCost;

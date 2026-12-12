@@ -53,7 +53,7 @@ export const CHARACTERS = [
     id: 'mystic',
     name: '符师',
     emblem: '符',
-    role: '玄术弹幕 · 异变狂潮',
+    role: '玄术弹幕 · 禁术狂潮',
     desc: '符弹天生穿透，开局自带护盾。',
     skill: { name: '落符封庭', seal: '符', cooldown: 13, radius: 140, duration: 2.4,
       desc: '在原地布符阵，持续 2.4 秒拦截穿入阵内的敌弹。' },
@@ -81,7 +81,7 @@ export const CHARACTERS = [
       bindChance: 0.07,
     },
     traits: [
-      { text: '初始佩器：追魂符笔 ×2 + 天生异变【穿心长虹】', type: 'gold' },
+      { text: '初始佩器：追魂符笔 ×2 + 天生禁术【穿心长虹】', type: 'gold' },
       { text: '+12% 攻速，+20 鎏金护盾，+15% 射程', type: 'pos' },
       { text: '-25 初始最大生命，0 初始护甲', type: 'neg' },
     ],
@@ -90,7 +90,7 @@ export const CHARACTERS = [
     id: 'zealot',
     name: '血修',
     emblem: '血',
-    role: '献祭狂战 · 越伤越狂',
+    role: '舍身狂战 · 越伤越狂',
     desc: '血量越低，出手越重。可用吸血换取持续作战。',
     skill: { name: '焚血震衣', seal: '焚', cooldown: 12, radius: 152, hpCost: 0.08, damage: 44,
       desc: '耗去相当于 8% 生命上限的血量，震退近敌。血越少，震波越强。' },
@@ -119,7 +119,7 @@ export const CHARACTERS = [
     },
     traits: [
       { text: '初始佩器：断水刀 + 破军枪，125 高额血量', type: 'gold' },
-      { text: '+12% 吸血，血祭祭坛耗血 -35%，残血最高 +65% 伤害', type: 'pos' },
+      { text: '+12% 吸血，佛龛折寿 -35%，残血最高 +65% 伤害', type: 'pos' },
       { text: '0 自然回血（需靠吸血维持状态）', type: 'neg' },
     ],
   },
@@ -345,7 +345,7 @@ export const MUTATIONS = {
     short: '分裂',
     shopCost: 42,
     hpCost: 20,
-    desc: '所有弹幕命中或消散时，炸裂为 2 枚四散的小型墨滴（可连锁触发其余异变！）。',
+    desc: '所有弹幕命中或消散时，炸裂为 2 枚四散的小型墨滴（可连锁触发其余禁术！）。',
   },
   ricochet: {
     id: 'ricochet',
@@ -603,7 +603,7 @@ export const BUILD_GUIDES = [
     synergyNote: '4~6 玄术（远程 +1/+2 弹体）',
     mutationIds: ['split_ink', 'homing', 'double_shot', 'ricochet', 'piercing'],
     itemIds: ['mad_ink_pill', 'long_scroll', 'gold_shield_charm'],
-    tip: '开局符师自带穿透，前期速凑 4 玄术；血祭优先拿「墨滴分裂」，分裂墨滴会继承穿透/追踪/弹墙，后期满屏自动索敌清场。',
+    tip: '开局符师自带穿透，前期速凑 4 玄术；佛龛优先求取「墨滴分裂」，分裂墨滴会继承穿透/追踪/弹墙，后期满屏自动索敌清场。',
   },
   {
     id: 'double_chakram',
@@ -620,7 +620,7 @@ export const BUILD_GUIDES = [
   },
   {
     id: 'blood_berserker',
-    name: '血祭狂刃战神',
+    name: '舍身狂刃战神',
     seal: '血',
     badge: '越伤越狂 · 吸血硬刚妖皇',
     charId: 'zealot',
@@ -629,7 +629,7 @@ export const BUILD_GUIDES = [
     synergyNote: '4~6 近战（高护甲+吸血）+ 利刃',
     mutationIds: ['double_shot', 'orbitals', 'crimson_blossom'],
     itemIds: ['heavy_inkstone', 'blood_seal', 'gold_shield_charm'],
-    tip: '血修血祭耗血 -35%，优先献祭拿「双生墨影」（让近战挥砍附带穿透飞墨剑气）与「护身金珠」挡弹幕，堆高护甲配合吸血站撸精英。',
+    tip: '血修佛龛折寿 -35%，优先求取「双生墨影」（让近战挥砍附带穿透飞墨剑气）与「护身金珠」挡弹幕，堆高护甲配合吸血站撸精英。',
   },
   {
     id: 'brimstone_laser',

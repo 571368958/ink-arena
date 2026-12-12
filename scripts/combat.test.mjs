@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ARENA_W, ARENA_H, GameEngine } from '../src/game.js';
+import { ARENA_W, ARENA_H, GameEngine, SHRINE_AWAKENING_COUNT } from '../src/game.js';
+import { MUTATIONS } from '../src/data.js';
 import { shouldFlipEnemySpriteX } from '../src/q_sprites.js';
 
 globalThis.window = {}; // The browser audio context is optional in headless tests.
@@ -290,4 +291,139 @@ test('blessing preview matches applied stats and shield without mutating the cur
   assert.equal(game.computedStats.attackSpeedPct, preview.attackSpeedPct);
   assert.equal(game.player.hp, preview.hp);
   assert.equal(game.player.shield, preview.shield);
+});
+
+test('shrine preserves mutation names, discount, escalation, and minimum max health', () => {
+  const game = new GameEngine();
+  game.startNewRun('zealot');
+  game.rollBloodAltar();
+  const offer = game.altarSlots[0];
+  const original = MUTATIONS[offer.mutationId];
+  assert.equal(offer.name, original.name);
+  assert.equal(offer.hpCost, Math.max(12, Math.round(original.hpCost * 0.65)));
+  assert.equal(game.claimBloodAltar(0).ok, false, 'not available outside shop');
+
+  game.state = 'shop';
+  const maxHp = game.player.maxHp;
+  game.altarSlots.push({ ...offer });
+  assert.equal(game.claimBloodAltar(0).ok, true);
+  assert.equal(game.player.maxHp, maxHp - offer.hpCost);
+  assert.ok(game.mutations.has(offer.mutationId));
+  assert.equal(game.altarSacrifices, 1);
+  assert.equal(game.claimBloodAltar(0).ok, false, 'cannot take a claimed offer twice');
+  assert.equal(game.claimBloodAltar(1).ok, false, 'cannot take an already-owned mutation');
+
+  game.startWave(3);
+  game.finishWave();
+  assert.equal(game.altarSlots.length, 2, 'elite wave still rolls two');
+  for (const off of game.altarSlots) {
+    assert.equal(off.hpCost, Math.max(12, Math.round((MUTATIONS[off.mutationId].hpCost + 8) * 0.65)));
+  }
+  const expensive = game.altarSlots[0];
+  const tooLow = 24 + expensive.hpCost;
+  game.applyStatDelta({ maxHp: tooLow - game.player.maxHp });
+  assert.equal(game.claimBloodAltar(0).ok, false);
+  assert.equal(game.altarSacrifices, 1);
+  assert.equal(game.player.maxHp, tooLow);
+  game.applyStatDelta({ maxHp: 1 });
+  assert.equal(game.claimBloodAltar(0).ok, true);
+  assert.equal(game.player.maxHp, 25);
+});
+
+test('mortal and keeper victories retain the ordinary final boss and allow endless', () => {
+  for (const [purchases, ending] of [[0, 'mortal'], [1, 'keeper'], [4, 'keeper']]) {
+    const game = new GameEngine();
+    game.startNewRun('wanderer');
+    game.altarSacrifices = purchases;
+    game.startWave(10);
+    game.updateSpawning(1.2);
+    assert.equal(game.bossRef.name, '无面墨尊');
+    assert.equal(game.bossRef.shrineBoss, false);
+    assert.equal(game.shrineTrial, 'inactive');
+    game.finishWave();
+    assert.equal(game.state, 'victory');
+    assert.equal(game.shrineEnding, ending);
+    game.endless = true;
+    game.startWave(11);
+    game.finishWave();
+    assert.equal(game.state, 'shop');
+  }
+});
+
+test('five shrine trades earn a hidden final boss that survives the wave timer', () => {
+  const game = new GameEngine();
+  game.startNewRun('zealot');
+  game.applyStatDelta({ maxHp: 125 });
+  for (let wave = 5; wave < 10; wave++) {
+    game.startWave(wave);
+    game.finishWave();
+    assert.ok(game.claimBloodAltar(0).ok);
+  }
+  assert.equal(game.altarSacrifices, SHRINE_AWAKENING_COUNT);
+  game.startWave(10);
+  assert.equal(game.shrineTrial, 'active');
+  assert.equal(game.spawnMarkers.filter((m) => m.kind === 'boss').length, 1);
+  assert.ok(game.spawnMarkers.every((m) => m.kind !== 'elite'));
+  game.waveTimeLeft = 0;
+  game.update(1 / 60);
+  assert.equal(game.state, 'playing', 'does not skip the hidden boss during the spawn warning');
+  game.updateSpawning(1.2);
+  const boss = game.bossRef;
+  assert.equal(boss.name, '古佛·无相');
+  assert.equal(boss.shrineBoss, true);
+  assert.ok(boss.hp > 0);
+  game.update(1 / 60);
+  game.finishWave();
+  assert.equal(game.state, 'playing', 'overtime until the boss is defeated');
+  game.damageEnemy(boss, boss.hp, false);
+  game.hitstop = 0;
+  game.update(1 / 60);
+  assert.equal(game.state, 'victory');
+  assert.equal(game.shrineTrial, 'cleared');
+  assert.equal(game.shrineEnding, 'unbound');
+  game.endless = true;
+  game.startWave(12);
+  game.updateSpawning(1.2);
+  assert.equal(game.bossRef.shrineBoss, false, 'does not recur during endless');
+
+  game.startNewRun();
+  assert.equal(game.altarSacrifices, 0);
+  assert.equal(game.shrineEnding, null);
+  assert.equal(game.shrineTrial, 'inactive');
+});
+
+test('the hidden boss marks fixed curse circles and records a real defeat', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer');
+  game.altarSacrifices = SHRINE_AWAKENING_COUNT;
+  game.startWave(10);
+  game.updateSpawning(1.2);
+  const boss = game.bossRef;
+  game.enemies = [boss];
+  const p = game.player;
+  boss.x = p.x + 250;
+  boss.y = p.y;
+  boss.shrineCastCount = 1;
+  boss.shootCd = 0;
+  game.updateEnemies(1 / 60);
+  assert.equal(game.hazards.length, 3);
+  const mark = game.hazards.find((h) => h.r === 74);
+  assert.equal(mark.x, p.x);
+  assert.equal(mark.y, p.y);
+  assert.equal(mark.maxTimer, 1.1);
+  assert.equal(mark.source, '无相佛眼');
+  p.x += 125;
+  game.updateHazards(0.8);
+  assert.equal(game.player.hp, game.player.maxHp, 'no damage before the warning ends');
+  assert.notEqual(mark.x, p.x, 'marks do not track the player');
+  game.updateHazards(0.4);
+  assert.equal(game.player.hp, game.player.maxHp, 'walking out avoids the hit');
+  assert.equal(game.hazards.length, 0);
+  game.desperateCount = 1;
+  p.invuln = 0;
+  p.hp = 1;
+  game.damagePlayer(10, '古佛·无相');
+  assert.equal(game.state, 'gameover');
+  assert.equal(game.shrineTrial, 'failed');
+  assert.equal(game.shrineEnding, null);
 });

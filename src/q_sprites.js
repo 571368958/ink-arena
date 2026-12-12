@@ -545,6 +545,7 @@ export const PIXEL_SPRITE_URLS = {
   brute: pxUrl('brute'),
   elite: pxUrl('brute'),
   boss: pxUrl('boss'),
+  shrine_avatar: pxUrl('shrine_avatar'),
   imp_anim: pxUrl('imp_anim'),
   mini_anim: pxUrl('imp_anim'),
   dasher_anim: pxUrl('dasher_anim'),
@@ -582,7 +583,7 @@ export function loadQSpritePack(onEntryLoaded) {
     'hero_wanderer', 'hero_mystic', 'hero_zealot',
     'hero_wanderer_anim', 'hero_mystic_anim', 'hero_zealot_anim',
     'hero_wanderer_idle', 'hero_mystic_idle', 'hero_zealot_idle',
-    'imp', 'mini', 'dasher', 'spitter', 'mitosis', 'brute', 'elite', 'boss',
+    'imp', 'mini', 'dasher', 'spitter', 'mitosis', 'brute', 'elite', 'boss', 'shrine_avatar',
     'imp_anim', 'mini_anim', 'dasher_anim', 'spitter_anim', 'mitosis_anim', 'brute_anim', 'elite_anim', 'boss_anim',
   ]);
   const byPixelUrl = new Map();

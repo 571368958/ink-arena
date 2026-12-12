@@ -215,7 +215,7 @@
 
         <div id="demo-mode-banner" class="demo-mode-banner hidden">
           <span class="demo-pill">满配神兵演示版</span>
-          <span>开局即享 1~4 阶全部 6 把国风神兵动效 + 双发/穿透弹幕异变 + 160 魂印</span>
+          <span>开局即享 1~4 阶全部 6 把国风神兵动效 + 双发/穿透弹幕禁术 + 160 魂印</span>
           <a href="./" class="demo-switch-link">切换标准版</a>
         </div>
 
@@ -256,7 +256,7 @@
       </div>
     </div>
 
-    <!-- Between-Wave Rice-Paper Shop + Blood Altar -->
+    <!-- Between-Wave Rice-Paper Shop + Shrine -->
     <div id="screen-shop" class="overlay-screen hidden">
       <div class="scroll-panel shop-panel">
         <div class="shop-header">
@@ -264,7 +264,7 @@
             <div class="modal-seal">肆</div>
             <div>
               <h2 class="modal-title" id="shop-wave-title">第 1 波告捷 · 墨肆休整</h2>
-              <p class="modal-sub">购器升阶、构筑羁绊，或向血祭祭坛献出最大生命换取弹幕质变</p>
+              <p class="modal-sub">购器升阶，或在无相佛龛折寿求法。</p>
             </div>
           </div>
           <div class="shop-header-right">
@@ -279,25 +279,27 @@
         </div>
 
         <div class="shop-body">
-          <!-- Left Main Column: Shop Shelf + Blood Altar -->
+          <!-- Left Main Column: Shop Shelf + Shrine -->
           <div class="shop-main">
             <div class="shelf-header">
               <span class="shelf-title">宣纸货架（点击「锁」印可保留至下波）</span>
             </div>
             <div id="shop-cards" class="shop-cards"></div>
 
-            <!-- Blood Altar Section (Isaac Devil Deal) -->
-            <div class="altar-box">
-              <div class="altar-header">
-                <div class="altar-title-row">
-                  <span class="altar-seal">祭</span>
-                  <span class="altar-title">血祭祭坛 · 舍命换异变</span>
-                  <span class="altar-hint">（以最大生命上限献祭，直接获得改变弹幕形态的稀有异变）</span>
-                </div>
-                <span class="altar-hp-note" id="altar-hp-note">当前生命上限：100</span>
+            <section class="shrine" aria-labelledby="shrine-name">
+              <div class="shrine-header">
+                <h3 id="shrine-name">无相佛龛</h3>
+                <span class="shrine-verse">佛不收香火，只收阳寿。</span>
+                <span id="altar-hp-note"></span>
               </div>
               <div id="altar-cards" class="altar-cards"></div>
-            </div>
+              <figure class="shrine-icon">
+                <canvas width="360" height="360" aria-hidden="true"></canvas>
+                <i class="shrine-lamp" aria-hidden="true"></i>
+                <figcaption id="shrine-phase" aria-live="polite"></figcaption>
+              </figure>
+              <div class="shrine-hint" id="shrine-hint"></div>
+            </section>
           </div>
 
           <!-- Right Sidebar: Owned Weapons (Merge/Sell) + Stats + Synergies -->
@@ -312,7 +314,7 @@
             </div>
 
             <div class="side-section">
-              <div class="side-heading"><span>当前异变</span></div>
+              <div class="side-heading"><span>已掌握的禁术</span></div>
               <div id="shop-mutations" class="shop-mutations-list"></div>
             </div>
 
@@ -333,7 +335,7 @@
             <div class="modal-seal">谱</div>
             <div>
               <h2 class="modal-title">墨刹流派秘籍</h2>
-              <p class="modal-sub">择一推荐流派开启「追踪」，商店与血祭祭坛刷出核心兵器、异变、奇物时将自动标星高亮</p>
+              <p class="modal-sub">择一推荐流派开启「追踪」，商店与无相佛龛出现核心兵器、禁术、奇物时将自动标星高亮</p>
             </div>
           </div>
           <div class="guides-header-actions">

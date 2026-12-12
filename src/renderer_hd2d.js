@@ -13,6 +13,8 @@ import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
 import { drawChargeLine } from './courtyard.js';
 import { drawPrecisionAura } from './precision_vfx.js';
+import { shrineStage } from './shrine.js';
+import { ShrineVista } from './shrine_hd2d.js';
 import { drawSkillWard } from './skill_vfx.js';
 import {
   Q_HERO_SVGS,
@@ -718,6 +720,7 @@ export class HD2DRenderer {
     }
 
     // --- 3. LOAD REAL 3D .GLB ARCHITECTURE, AUTUMN FOREST & PHOTOGRAMMETRY PROPS VIA GLTFLOADER! ---
+    this.shrine = new ShrineVista(this.scene, HALF_W * 2, HALF_H * 2, matStoneUnit);
     this.gateLamps = [];
     this.windTrees = [];
     const painted = { vertexColors: true, aoIntensity: 0.4, normalScale: 0.74 };
@@ -927,6 +930,8 @@ export class HD2DRenderer {
     ]);
 
     // --- 4. DISTANT LAYERED AUTUMN MOUNTAIN RIDGE (DEEP ATMOSPHERIC DEPTH!) ---
+    this.distantPeaks = new THREE.Group();
+    this.scene.add(this.distantPeaks);
     const addMountain = (x, z, r, h, col) => {
       const m = new THREE.Mesh(
         new THREE.ConeGeometry(r, h, 9),
@@ -934,7 +939,7 @@ export class HD2DRenderer {
       );
       m.position.set(x, h * 0.40, z);
       m.scale.set(1.8, 1.0, 0.55);
-      this.scene.add(m);
+      this.distantPeaks.add(m);
     };
     addMountain(-22, northZ - 20, 14, 15, '#594C3F');
     addMountain(4,   northZ - 24, 18, 19, '#4D4844');
@@ -1347,6 +1352,8 @@ export class HD2DRenderer {
       const frames = PIXEL_SPRITE_URLS[`${id}_anim`] ? 8 : 1;
       makePixelCutout(id, animUrl, true, this.cutoutMats, false, frames);
     }
+    makePixelCutout('shrine_avatar', PIXEL_SPRITE_URLS.shrine_avatar, true, this.cutoutMats, false, 1);
+    this.cutoutMats.shrine_avatar.emissiveIntensity = .39;
     // Reuse imp & brute materials cleanly for mini & elite
     this.cutoutMats.mini = this.cutoutMats.imp;
     this.flashMats.mini = this.flashMats.imp;
@@ -2049,7 +2056,8 @@ export class HD2DRenderer {
     const aspect = this.viewW / Math.max(1, this.viewH);
     this.camera.aspect = aspect;
     // Widen FOV gracefully on narrow portrait phones so the courtyard arena stays comfortably readable!
-    this.camera.fov = aspect < 1.0 ? Math.min(46, 30 / Math.pow(aspect, 0.54)) : 30;
+    this.baseFov = aspect < 1.0 ? Math.min(46, 30 / Math.pow(aspect, 0.54)) : 30;
+    this.camera.fov = this.baseFov;
     this.camera.updateProjectionMatrix();
 
     this.renderer.setPixelRatio(this.dpr);
@@ -2079,6 +2087,15 @@ export class HD2DRenderer {
     const t = engine.elapsed || performance.now() * 0.001;
     const isTitle = !engine.player || engine.state === 'title';
 
+    const stage = shrineStage(engine);
+    this.distantPeaks.visible = !stage;
+    this.shrine.update(stage, this.activeMood, t, engine.shrineTrial === 'active', this.toWorldZ(engine.camera.y));
+    // Reveal the skyline without taking control away from the player.
+    const fov = stage ? Math.max(37, this.baseFov) : this.baseFov;
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
+    }
     // 1. Update Camera & Sun Shadow Frustum
     if (isTitle) {
       this.titleShowcase.visible = true;
@@ -2110,7 +2127,8 @@ export class HD2DRenderer {
       const camTargetX = Math.max(-HALF_W + 4.5, Math.min(HALF_W - 4.5, px));
       const camTargetZ = Math.max(-HALF_H + 3.2, Math.min(HALF_H - 2.6, pz));
       const distScale = 1 / Math.max(0.85, zoom);
-      const gateLift = 1.12 * THREE.MathUtils.smoothstep(-camTargetZ, 0, HALF_H - 3.2);
+      const gateLift = 1.12 * THREE.MathUtils.smoothstep(-camTargetZ, 0, HALF_H - 3.2)
+        + (stage ? 1.55 : 0);
 
       // Cinematic ~26.5 deg Octopath miniature-stage camera angle revealing temple architecture, autumn maples & crisp combat readability!
       this.camera.position.set(
@@ -2186,21 +2204,22 @@ export class HD2DRenderer {
       lamp.rotation.z = 0.075 * breeze + 0.04 * Math.sin(t * 2.34 + lamp.position.x);
       lamp.rotation.x = 0.028 * Math.cos(t * 1.4 + lamp.position.x);
     }
+    const rising = stage >= 3;
     for (const lf of this.mapleLeaves || []) {
       const sway = Math.sin(t * 2.1 + lf.phase);
       lf.m.position.x += (lf.vx + sway * 0.45 - breeze * 0.24) * dt;
-      lf.m.position.y += (lf.vy + Math.cos(t * 2.1 + lf.phase) * 0.08) * dt;
+      lf.m.position.y += (lf.vy + Math.cos(t * 2.1 + lf.phase) * 0.08) * dt * (rising ? -1 : 1);
       lf.m.position.z += (lf.vz + Math.cos(t * 1.5 + lf.phase) * 0.22) * dt;
       // Natural aerodynamic autumn-leaf glide & gentle flip (not frantic spin!)
       lf.m.rotation.x = -0.9 + Math.sin(t * lf.spinSpd + lf.phase) * 0.75;
       lf.m.rotation.y = t * (lf.spinSpd * 0.65) + lf.phase;
       lf.m.rotation.z = sway * 0.65;
-      if (lf.m.position.y < 0.08) {
+      if (rising ? lf.m.position.y > 8.5 : lf.m.position.y < 0.08) {
         if (lf.atGate) {
-          lf.m.position.set(-10 + Math.random() * 12, 6 + Math.random(), -HALF_H + Math.random());
+          lf.m.position.set(-10 + Math.random() * 12, rising ? .16 : 6 + Math.random(), -HALF_H + Math.random());
           continue;
         }
-        lf.m.position.y = 8.2 + Math.random() * 1.5;
+        lf.m.position.y = rising ? .16 : 8.2 + Math.random() * 1.5;
         lf.m.position.x = (Math.random() - 0.5) * 38;
         lf.m.position.z = (Math.random() - 0.5) * 28;
       }
@@ -2462,13 +2481,14 @@ export class HD2DRenderer {
         const jz = jMag > 0 ? (Math.random() - 0.5) * 2 * jMag : 0;
         slot.g.position.set(this.toWorldX(e.x) + jx, 0, this.toWorldZ(e.y) + jz);
 
-        const mat = this.cutoutMats[e.kind] || this.cutoutMats.imp;
-        const fmat = this.flashMats[e.kind] || this.flashMats.imp;
+        const awakened = e.shrineBoss && this.cutoutMats.shrine_avatar.map.image.width > 2;
+        const mat = awakened ? this.cutoutMats.shrine_avatar : this.cutoutMats[e.kind] || this.cutoutMats.imp;
+        const fmat = awakened ? this.flashMats.shrine_avatar : this.flashMats[e.kind] || this.flashMats.imp;
         if (slot.body.material !== mat) slot.body.material = mat;
         if (slot.flash.material !== fmat) slot.flash.material = fmat;
 
-        const h = sizeTable[e.kind] || 1.4;
-        const flipX = shouldFlipEnemySpriteX(e.kind, e.faceDir);
+        const h = awakened ? 3.03 : sizeTable[e.kind] || 1.4;
+        const flipX = !awakened && shouldFlipEnemySpriteX(e.kind, e.faceDir);
         const sq = e.squash || 1;
         const isFloat = e.kind === 'spitter' || e.kind === 'mitosis' || e.kind === 'boss';
         const efc = mat.userData.frameCount || 1;
@@ -2476,7 +2496,7 @@ export class HD2DRenderer {
         const eFrame = Math.floor(framePhase) % efc;
 
         // PixelLab v3 frames already bake natural stride bob/hover -> keep grounded monsters planted cleanly on AO shadow!
-        const bob = isFloat ? (0.14 + Math.sin(e.spin * 2.0) * 0.07) : 0;
+        const bob = awakened ? .26 + .14 * Math.sin(t * 2.6) : isFloat ? (0.14 + Math.sin(e.spin * 2.0) * 0.07) : 0;
         const wob = 0;
 
         const sx = sq * h;
@@ -2508,7 +2528,7 @@ export class HD2DRenderer {
 
         if (e.kind === 'elite' || e.kind === 'boss') {
           slot.wrath.visible = true;
-          slot.wrath.material = e.kind === 'boss' ? this._bossRingMat : this._eliteRingMat;
+          slot.wrath.material = !awakened && e.kind === 'boss' ? this._bossRingMat : this._eliteRingMat;
           const wr = e.radius * WORLD_SCALE * 1.45;
           slot.wrath.scale.set(wr, wr, 1);
           slot.wrath.rotation.z = e.spin * 0.7;

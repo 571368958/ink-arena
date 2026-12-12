@@ -1296,7 +1296,7 @@ html, body {
 }
 
 
-/* ==================== SHOP + BLOOD ALTAR ==================== */
+/* ==================== SHOP + SHRINE ==================== */
 .shop-panel {
   width: min(1160px, 96vw);
   padding: 20px 24px;
@@ -1492,122 +1492,165 @@ html, body {
   border-color: var(--vermilion-dark);
 }
 
-/* Blood Altar (Isaac Devil Deal) */
-.altar-box {
-  background: #1C1615;
-  color: var(--paper-card);
-  border: 2.5px solid var(--vermilion);
-  border-radius: 2px;
-  padding: 13px 16px;
-  box-shadow: 4px 4px 0 rgba(158, 31, 20, 0.7);
-}
-
-.altar-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.altar-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.altar-seal {
-  width: 26px;
-  height: 26px;
-  background: var(--vermilion);
-  color: var(--paper-card);
-  font-family: var(--font-serif);
-  font-weight: 900;
-  font-size: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid var(--gold);
-}
-
-.altar-title {
-  font-family: var(--font-serif);
-  font-size: 16px;
-  font-weight: 900;
-  color: var(--gold-bright);
-  letter-spacing: 1.5px;
-}
-
-.altar-hint {
-  font-size: 11.5px;
-  color: #BBAFA1;
-}
-
-.altar-hp-note {
-  font-size: 12px;
-  font-weight: 700;
-  color: #F08A7E;
-}
-
-.altar-cards {
+/* Shrine: the stone and cost preview share one shop surface. */
+.shrine {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) 174px;
+  gap: 8px 12px;
+  padding: 14px 16px 12px;
+  color: #fff1d9;
+  background:
+    radial-gradient(ellipse at 89% 64%, #3d645b 0%, transparent 35%),
+    linear-gradient(112deg, #101c20, #16282b 66%, #101819);
+  border: 2px solid #172021;
+  box-shadow: inset 0 0 0 1px #9b814d, 3px 3px 0 #5e4c33;
+  isolation: isolate;
 }
-
+.shrine-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.shrine-header h3 {
+  color: #f6d28a;
+  font: 900 20px/1.45 var(--font-serif);
+  letter-spacing: .12em;
+}
+.shrine-verse { font: 13px var(--font-serif); color: #d9c6a6; }
+#altar-hp-note { margin-left: auto; color: #ffb098; font-size: 12px; font-weight: 700; }
+.shrine-hint { color: #c3c6b8; font-size: 12px; line-height: 1.5; }
+.shrine.awakened .shrine-hint { color: #ffcb67; }
+.shrine-icon {
+  grid-area: 1 / 2 / 4 / 3;
+  position: relative;
+  min-height: 163px;
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  background: radial-gradient(ellipse at center, #284444, transparent 72%);
+}
+.shrine-icon canvas { width: 164px; height: 164px; display: block; }
+.shrine-icon::before {
+  position: absolute;
+  content: '';
+  top: 1%;
+  left: 10%;
+  width: 80%;
+  aspect-ratio: 1;
+  border: 1px solid #c19d55ab;
+  border-bottom-color: #93723f33;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #b7a25818;
+}
+.shrine-icon figcaption {
+  color: #f6d28a;
+  font: 700 13px var(--font-serif);
+  text-shadow: 0 2px 3px black;
+  margin-top: -4px;
+  letter-spacing: .08em;
+}
+.shrine-lamp {
+  position: absolute;
+  bottom: 25px;
+  width: 29px;
+  height: 8px;
+  border-radius: 0 0 50% 50%;
+  border-top: 2px solid #ffc970;
+  background: #9d5a1b;
+  box-shadow: 0 -6px 14px #ea641d9c;
+}
+.shrine-lamp::before {
+  content: '';
+  display: block;
+  position: absolute;
+  bottom: 9px;
+  left: 9px;
+  width: 10px;
+  height: 15px;
+  background: linear-gradient(145deg, #ff8c21, #ffffbf);
+  box-shadow: 0 0 8px #ffb73d, 0 0 18px #ff6639;
+  border-radius: 85% 8% 70% 50%;
+  animation: wick 1.2s ease-in-out infinite alternate;
+  transform-origin: 50% 95%;
+}
+@keyframes wick {
+  from { transform: rotate(-15deg) scaleY(.83); }
+  to { transform: rotate(4deg); }
+}
+.altar-cards { display: grid; gap: 7px; }
 .altar-card {
-  background: #271E1D;
-  border: 1.5px solid rgba(214, 51, 36, 0.65);
-  padding: 11px 13px;
-  border-radius: 2px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  padding: 9px 12px;
+  gap: 9px;
+  border: 1px solid #ab865a91;
+  background: #070f13a6;
 }
-
-.altar-card.claimed {
-  opacity: 0.4;
-}
-
-.altar-card-name {
-  font-family: var(--font-serif);
-  font-size: 15px;
-  font-weight: 900;
-  color: var(--gold-bright);
-  margin-bottom: 3px;
-}
-
-.altar-card-desc {
-  font-size: 12px;
-  color: #E2D8C8;
-  line-height: 1.4;
-}
-
+.altar-card.claimed { border-color: #8b907368; color: #c7b78e; }
+.shrine-copy strong { color: #ffe1a1; font: 900 17px var(--font-serif); letter-spacing: .07em; }
+.shrine-copy .guide-star-badge { margin: 0 0 0 6px; vertical-align: 2px; }
+.shrine-copy p { color: #e1ded0; margin-top: 5px; font-size: 13px; line-height: 1.55; }
+.shrine-deal { min-width: 120px; display: grid; gap: 6px; flex: none; }
+.shrine-cost { color: #ffb098; text-align: center; font: 700 12px var(--font-sans); }
 .btn-sacrifice {
-  background: var(--vermilion);
-  color: var(--paper-card);
-  border: 1.5px solid var(--gold);
-  font-family: var(--font-serif);
-  font-size: 12.5px;
-  font-weight: 900;
+  color: #fff3d7;
+  background: linear-gradient(#ba3926, #881d12);
+  border: 1px solid #ddaa5b;
+  font: 900 15px var(--font-serif);
+  letter-spacing: .12em;
   padding: 8px 12px;
-  border-radius: 2px;
   cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: transform 0.08s, background 0.12s;
 }
-
-.btn-sacrifice:hover:not(:disabled) {
-  background: #EC3E2E;
-  transform: scale(1.03);
+.btn-sacrifice:hover:enabled { background: #cf402b; }
+.btn-sacrifice:disabled { border-color: #676356; color: #ccc5af; background: #373a35; cursor: default; }
+.vow-mote {
+  pointer-events: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  background: #ff5c38;
+  border-radius: 50%;
+  box-shadow: 0 0 8px 3px #ff392e, 0 0 18px #ffa448;
+  width: 8px;
+  height: 8px;
 }
-
-.btn-sacrifice:disabled {
-  opacity: 0.38;
-  cursor: not-allowed;
+.vow-mote.is-gold {
+  width: 27px;
+  height: 27px;
+  color: #fff1bd;
+  border-radius: 2px;
+  border: 2px solid #fff1bd;
+  background: #9d5005;
+  font: 900 18px/23px var(--font-serif);
+  text-align: center;
+  box-shadow: 0 0 16px #fc0;
+}
+@media (max-width: 1160px) {
+  .shrine-verse { display: none; }
+  .shrine { grid-template-columns: minmax(0,1fr) 134px; }
+  .shrine-icon canvas { width: 132px; height: 132px; }
+}
+@media (max-width: 640px) {
+  .shrine { grid-template-columns: 1fr 104px; padding: 10px; gap: 6px; }
+  .shrine-header { align-content: center; }
+  .shrine-verse { display: block; }
+  #altar-hp-note { margin: 4px 0; }
+  .shrine-icon { grid-area: 1 / 2; min-height: 0; }
+  .shrine-icon canvas { width: 98px; height: 98px; }
+  .shrine-icon figcaption { font-size: 11px; }
+  .shrine-lamp { bottom: 16px; transform: scale(.7); }
+  .altar-cards, .shrine-hint { grid-column: 1 / -1; }
+  .altar-card { flex-direction: column; align-items: stretch; }
+  .shrine-deal { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+  .btn-sacrifice { padding: 9px 12px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shrine-lamp::before { animation: none; }
 }
 
 /* Sidebar */

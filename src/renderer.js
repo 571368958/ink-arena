@@ -5,6 +5,7 @@ import { ARENA_W, ARENA_H } from './game.js';
 import { WEAPONS } from './data.js';
 import { drawChargeLine } from './courtyard.js';
 import { drawPrecisionAura } from './precision_vfx.js';
+import { drawInkShrine } from './shrine.js';
 import { drawSkillWard } from './skill_vfx.js';
 import { loadQSpritePack, createCalligraphyEnsoCanvas, shouldFlipEnemySpriteX } from './q_sprites.js';
 
@@ -253,6 +254,7 @@ export class InkRenderer {
 
     // 1. Arena Paper + Persistent Ink Decals
     ctx.drawImage(this.bgCanvas, 0, 0);
+    drawInkShrine(ctx, engine, ARENA_W, ARENA_H);
     ctx.drawImage(this.decalCanvas, 0, 0);
 
     if (!engine.player) {
@@ -661,10 +663,11 @@ export class InkRenderer {
       const runBob = isFloating ? Math.sin(e.spin * 2.0) * 2.6 : 0;
       const wobble = 0;
 
-      const animSp = this.sprites[`${e.kind}_anim`];
+      const awakened = e.shrineBoss && this.sprites.shrine_avatar;
+      const animSp = !awakened && this.sprites[`${e.kind}_anim`];
       const animFsp = this.flashSprites[`${e.kind}_anim`];
-      const sp = animSp || this.sprites[e.kind];
-      const fsp = animSp ? animFsp : this.flashSprites[e.kind];
+      const sp = awakened || animSp || this.sprites[e.kind];
+      const fsp = awakened ? this.flashSprites.shrine_avatar : (animSp ? animFsp : this.flashSprites[e.kind]);
       if (sp) {
         // Rotating sacred wrath ring behind Elite / Boss sprites!
         if (e.kind === 'elite' || e.kind === 'boss') {
@@ -689,11 +692,11 @@ export class InkRenderer {
           elite: 112,
           boss: 142,
         };
-        const th = heightTable[e.kind] || 62;
+        const th = awakened ? 119 : heightTable[e.kind] || 62;
 
         ctx.translate(0, runBob - th * 0.14);
         ctx.rotate(wobble);
-        const spriteDir = shouldFlipEnemySpriteX(e.kind, faceDir) ? -1 : 1;
+        const spriteDir = !awakened && shouldFlipEnemySpriteX(e.kind, faceDir) ? -1 : 1;
         ctx.scale(spriteDir * sq, Math.max(0.54, 2 - sq));
         if (animSp) {
           const frames = Math.max(1, Math.round(animSp.width / animSp.height));

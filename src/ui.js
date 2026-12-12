@@ -14,6 +14,7 @@ import {
   getWeaponTierCost,
   scaleItemForTier,
 } from './data.js';
+import { paintShrine, playVow, SHRINE_PHASES, shrineStage } from './shrine.js';
 import { sound } from './audio.js';
 import { Q_HERO_SVGS, PIXEL_SPRITE_URLS } from './q_sprites.js';
 
@@ -124,6 +125,9 @@ export class UIController {
       btnNextWave: document.getElementById('btn-next-wave'),
       nextWaveNum: document.getElementById('next-wave-num'),
       shopCards: document.getElementById('shop-cards'),
+      shrine: document.querySelector('.shrine'),
+      shrinePhase: document.getElementById('shrine-phase'),
+      shrineHint: document.getElementById('shrine-hint'),
       altarHpNote: document.getElementById('altar-hp-note'),
       altarCards: document.getElementById('altar-cards'),
       weaponCount: document.getElementById('weapon-count'),
@@ -228,7 +232,7 @@ export class UIController {
     const g = this.getActiveGuide();
     if (this.el.titleActiveGuide) {
       if (g) {
-        this.el.titleActiveGuide.textContent = `★ 当前追踪流派：${g.name}（商店与血祭祭坛将自动标星核心件）`;
+        this.el.titleActiveGuide.textContent = `★ 当前追踪流派：${g.name}（商店与无相佛龛将自动标星核心件）`;
         this.el.titleActiveGuide.classList.remove('hidden');
       } else {
         this.el.titleActiveGuide.classList.add('hidden');
@@ -283,7 +287,7 @@ export class UIController {
         </div>
         <div class="guide-row"><span class="guide-row-label">核心兵器：</span>${weaponChips}</div>
         <div class="guide-row"><span class="guide-row-label">目标羁绊：</span><span class="trait-gold" style="font-weight:800;">${g.synergyNote}</span></div>
-        <div class="guide-row"><span class="guide-row-label">必拿异变：</span>${mutChips}</div>
+        <div class="guide-row"><span class="guide-row-label">核心禁术：</span>${mutChips}</div>
         <div class="guide-row"><span class="guide-row-label">推荐奇物：</span>${itemChips}</div>
         <div class="guide-tip">${g.tip}</div>
         <div class="guide-actions">
@@ -455,6 +459,7 @@ export class UIController {
     } else if (phase === 'shop') {
       this.el.hud.classList.remove('hidden');
       this.el.screenShop.classList.remove('hidden');
+      this.el.screenShop.querySelector('.shop-panel').scrollTop = 0;
       this.renderShop();
     } else if (phase === 'paused') {
       this.el.screenPause.classList.remove('hidden');
@@ -530,7 +535,8 @@ export class UIController {
     this.el.ensoRing.setAttribute('stroke-dashoffset', (circum * (1 - ratio)).toFixed(1));
     this.el.ensoRing.classList.toggle('urgent', e.waveTimeLeft <= 5 && e.waveTimeLeft > 0);
     this.el.waveLabel.textContent = `第 ${toChineseNum(e.wave)} 波`;
-    this.el.waveTime.textContent = `${Math.ceil(e.waveTimeLeft)}`;
+    this.el.waveTime.textContent = e.shrineTrial === 'active' && e.waveTimeLeft <= 0
+      ? '决' : `${Math.ceil(e.waveTimeLeft)}`;
 
     // 4. Boss / Elite Banner
     if (e.bossRef && e.bossRef.hp > 0) {
@@ -556,7 +562,7 @@ export class UIController {
     const e = this.engine;
     // Active mutations chips
     this.el.hudMutations.innerHTML = [...e.mutations]
-      .map((id) => `<span class="mut-chip">异·${MUTATIONS[id].name}</span>`)
+      .map((id) => `<span class="mut-chip">禁·${MUTATIONS[id].name}</span>`)
       .join('');
 
     // Active synergies
@@ -625,7 +631,53 @@ export class UIController {
     }
   }
 
-  // ==================== SHOP & BLOOD ALTAR ====================
+  // ==================== SHOP & SHRINE ====================
+  renderShrine(guide) {
+    const e = this.engine;
+    const { shrine, shrinePhase, shrineHint, altarCards, altarHpNote } = this.el;
+    const stage = shrineStage(e);
+    const hp = e.player.maxHp;
+    altarHpNote.textContent = `生命上限 ${hp} · 至少保留 25`;
+    shrinePhase.textContent = `${SHRINE_PHASES[stage]} · ${e.altarSacrifices} 次`;
+    shrineHint.textContent = e.endless
+      ? '无尽墨劫 · 仍可折寿求法，不再触发终局。'
+      : stage === 5 ? '封印已破 · 第十波须击败「古佛·无相」。'
+      : stage === 4 ? '再求一次，古佛苏醒 · 第十波将改为讨伐古佛。'
+      : '折寿会永久降低本局生命上限。求法五次，古佛苏醒。';
+    shrine.classList.toggle('awakened', stage >= 4);
+    paintShrine(shrine.querySelector('canvas'), stage);
+    altarCards.replaceChildren();
+    e.altarSlots.forEach((offer, idx) => {
+      const card = document.createElement('article');
+      const known = offer.kind === 'mutation' && e.mutations.has(offer.mutationId);
+      const match = guide && !known && guide.mutationIds.includes(offer.mutationId);
+      const after = hp - offer.hpCost;
+      const reason = offer.claimed ? '已求得' : known ? '已掌握' : after < 25 ? '寿元不足' : '';
+      const cost = offer.claimed ? `已折寿 ${offer.hpCost}` : known ? '无需重复求法'
+        : after < 25 ? `需折寿 ${offer.hpCost} · 至少保留 25` : `生命上限 ${hp} → ${after}`;
+      card.className = 'altar-card' + (offer.claimed || known ? ' claimed' : match ? ' guide-match' : '');
+      card.innerHTML = `
+        <div class="shrine-copy">
+          <strong>${offer.name}</strong>
+          ${match ? '<span class="guide-star-badge">★ 流派核心</span>' : ''}
+          <p>${offer.desc}</p>
+        </div>
+        <div class="shrine-deal">
+          <span class="shrine-cost">${cost}</span>
+          <button class="btn-sacrifice" ${reason ? 'disabled' : ''}
+            aria-label="${offer.name}，${cost}，${reason || '舍身求法'}">${reason || '舍身求法'}</button>
+        </div>`;
+      card.querySelector('button').addEventListener('click', () => {
+        if (e.state !== 'shop' || e.altarSlots[idx] !== offer || !e.claimBloodAltar(idx).ok) return;
+        this.renderShop();
+        this.updateHud(true);
+        const seal = this.el.shopMutations.querySelector(`[data-mutation="${offer.mutationId}"]`);
+        playVow(shrine, altarCards.children[idx], seal);
+      });
+      altarCards.append(card);
+    });
+  }
+
   renderShop() {
     const e = this.engine;
     const guide = this.getActiveGuide();
@@ -638,7 +690,6 @@ export class UIController {
     this.el.rerollCost.textContent = `${rrCost}`;
     this.el.btnReroll.disabled = e.gold < rrCost;
     this.el.nextWaveNum.textContent = `${e.wave + 1}`;
-    this.el.altarHpNote.textContent = `当前生命上限：${e.player.maxHp}（最低保留 25）`;
 
     // 4 Shop Shelf Cards
     this.el.shopCards.innerHTML = '';
@@ -695,7 +746,11 @@ export class UIController {
         }
       } else if (slot.kind === 'mutation') {
         const mut = MUTATIONS[slot.mutationId];
-        headerHtml = `<span class="trait-gold">稀有 · 弹幕异变</span>`;
+        headerHtml = `<span class="trait-gold">稀有 · 禁术</span>`;
+        if (e.mutations.has(slot.mutationId)) {
+          canAfford = false;
+          buyLabel = '已掌握';
+        }
         nameHtml = mut.name;
         bodyHtml = `<div class="trait-gold">${mut.desc}</div>`;
       } else {
@@ -742,32 +797,7 @@ export class UIController {
       this.el.shopCards.appendChild(card);
     });
 
-    // Blood Altar (Isaac Devil Deal)
-    this.el.altarCards.innerHTML = '';
-    e.altarSlots.forEach((offer, idx) => {
-      const div = document.createElement('div');
-      const isAltarMatch = Boolean(guide && !offer.claimed && offer.kind === 'mutation' && guide.mutationIds.includes(offer.mutationId));
-      div.className = `altar-card ${offer.claimed ? 'claimed' : ''} ${isAltarMatch ? 'guide-match' : ''}`;
-      const canPay = !offer.claimed && (e.player.maxHp - offer.hpCost >= 25) && !(offer.kind === 'mutation' && e.mutations.has(offer.mutationId));
-      div.innerHTML = `
-        <div>
-          ${isAltarMatch ? `<div class="guide-star-badge">★ ${guide.name}核心异变</div>` : ''}
-          <div class="altar-card-name">${offer.name}</div>
-          <div class="altar-card-desc">${offer.desc}</div>
-        </div>
-        <button class="btn-sacrifice" ${canPay ? '' : 'disabled'}>
-          ${offer.claimed ? '已献祭' : `献祭 -${offer.hpCost} 命上限`}
-        </button>
-      `;
-      div.querySelector('.btn-sacrifice').addEventListener('click', () => {
-        const res = e.claimBloodAltar(idx);
-        if (res.ok) {
-          this.renderShop();
-          this.updateHud(true);
-        }
-      });
-      this.el.altarCards.appendChild(div);
-    });
+    this.renderShrine(guide);
 
     // Sidebar: 6 Owned Weapons (Merge & Sell)
     this.el.weaponCount.textContent = `${e.weapons.length}`;
@@ -823,8 +853,8 @@ export class UIController {
 
     // Sidebar: Owned Mutations
     this.el.shopMutations.innerHTML = e.mutations.size === 0
-      ? '<span>尚未获得弹幕异变（可在下方血祭祭坛获取）</span>'
-      : [...e.mutations].map((id) => `<span class="mut-chip" title="${MUTATIONS[id].desc}">${MUTATIONS[id].name}</span>`).join('');
+      ? '<span>尚无禁术 · 可在商店或佛龛获取</span>'
+      : [...e.mutations].map((id) => `<span class="mut-chip" data-mutation="${id}" title="${MUTATIONS[id].desc}">${MUTATIONS[id].name}</span>`).join('');
 
     // Sidebar: Stats Summary
     const s = e.computedStats;
@@ -848,11 +878,18 @@ export class UIController {
   // ==================== END SCREEN ====================
   renderEndScreen(isVictory) {
     const e = this.engine;
-    this.el.endSeal.textContent = isVictory ? '胜' : '陨';
-    this.el.endTitle.textContent = isVictory ? '千墨伏诛 · 飞升成神' : '墨尽刃折';
-    this.el.endSub.textContent = isVictory
-      ? '你已击破第 10 波妖皇！可开启无尽墨劫继续爽割。'
-      : `止步于第 ${e.wave} 波`;
+    const endings = {
+      mortal: ['凡', '不求佛 · 凡躯破劫', '山门已静。你从未折寿，凭一身凡骨走出了古刹。'],
+      keeper: ['守', '借佛力 · 新任守刹人', '妖皇伏诛。你留在山门前，守着那尊还未醒来的佛。'],
+      unbound: ['破', '神佛不渡 · 弑佛破局', '金泪落尽，古佛崩解。最后一缕香火熄灭，你终于走出画卷。'],
+    };
+    const defeat = e.shrineTrial === 'failed'
+      ? ['陨', '无相劫 · 困于画中', '古佛收走了最后一缕阳寿。山门前，又多了一尊石像。']
+      : ['陨', '墨尽刃折', `止步于第 ${e.wave} 波`];
+    const [seal, title, story] = isVictory ? endings[e.shrineEnding] : defeat;
+    this.el.endSeal.textContent = seal;
+    this.el.endTitle.textContent = title;
+    this.el.endSub.textContent = story;
 
     this.el.btnEndless.classList.toggle('hidden', !isVictory);
     const [topWeaponId, topWeaponDamage] = [...e.weaponDamage].sort((a, b) => b[1] - a[1])[0] || [];
@@ -864,7 +901,8 @@ export class UIController {
       <div>到达波次：<strong>第 ${e.wave} 波</strong></div>
       <div>击破敌数：<strong>${e.totalKills}</strong></div>
       <div>累计伤害：<strong>${e.totalDamage.toLocaleString()}</strong></div>
-      <div>掌握异变：<strong>${e.mutations.size} 种</strong></div>
+      <div>掌握禁术：<strong>${e.mutations.size} 种</strong></div>
+      <div>佛龛求法：<strong>${e.altarSacrifices} 次 · ${SHRINE_PHASES[shrineStage(e)]}</strong></div>
       <div>当前境界：<strong>Lv.${e.level}</strong></div>
       ${topWeaponId ? `<div title="按兵器直击、弹体与溅射的有效伤害统计">输出最高兵器：<strong>${WEAPONS[topWeaponId].name} · ${topWeaponDamage.toLocaleString()}</strong></div>` : ''}
       ${!isVictory && e.defeatSource ? `<div>最后一击：<strong>${e.defeatSource}</strong></div>` : ''}
