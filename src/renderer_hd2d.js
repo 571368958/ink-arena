@@ -66,7 +66,9 @@ const TiltShiftShader = {
       float cornerDist = max(0.0, length(cornerDv) - 0.50);
       float cornerBlur = clamp(cornerDist * 2.5, 0.0, 1.0) * 0.52;
       float blurNorm = clamp(max(dist * 3.1, cornerBlur), 0.0, 1.0);
-      float blur = blurNorm * blurNorm * uStrength;
+      // Keep the north facade legible; retain full foreground depth of field.
+      float backdrop = 1.0 - 0.84 * smoothstep(0.64, 0.93, vUv.y);
+      float blur = blurNorm * blurNorm * uStrength * backdrop;
 
       vec3 col;
       if (blur < 0.06) {
@@ -464,9 +466,18 @@ export class HD2DRenderer {
     const texLoader = new THREE.TextureLoader();
     const gltfLoader = new GLTFLoader();
 
+    // Each surface needs independent UV tiling, not a second copy of the same image.
+    const pbrSources = new Map();
+    const loadPbrTexture = (url, apply) => {
+      if (!pbrSources.has(url)) pbrSources.set(url, texLoader.loadAsync(url));
+      pbrSources.get(url).then((texture) => apply(texture.clone()))
+        .catch((err) => console.warn('Courtyard texture unavailable:', url, err));
+    };
+
     // Helper: create authentic photogrammetry PBR MeshStandardMaterial (Diffuse + NormalGL + ARM [AO/Rough/Metal])
     const makePbrMat = (prefix, repX, repY, opts = {}) => {
       const mat = new THREE.MeshStandardMaterial({
+        vertexColors: !!opts.vertexColors,
         color: opts.color || '#FFFFFF',
         roughness: opts.roughness ?? 0.92,
         metalness: opts.metalness ?? 0.0,
@@ -484,17 +495,17 @@ export class HD2DRenderer {
         tex.anisotropy = maxAniso;
       };
       const base = `../assets/pbr/${prefix}`;
-      texLoader.load(new URL(`${base}_diff.webp`, import.meta.url).href, (t) => {
+      loadPbrTexture(new URL(`${base}_diff.webp`, import.meta.url).href, (t) => {
         setupTex(t, true);
         mat.map = t;
         mat.needsUpdate = true;
       });
-      texLoader.load(new URL(`${base}_nor.webp`, import.meta.url).href, (t) => {
+      loadPbrTexture(new URL(`${base}_nor.webp`, import.meta.url).href, (t) => {
         setupTex(t, false);
         mat.normalMap = t;
         mat.needsUpdate = true;
       });
-      texLoader.load(new URL(`${base}_arm.webp`, import.meta.url).href, (t) => {
+      loadPbrTexture(new URL(`${base}_arm.webp`, import.meta.url).href, (t) => {
         setupTex(t, false);
         mat.roughnessMap = t;
         mat.aoMap = t;
@@ -707,7 +718,22 @@ export class HD2DRenderer {
     }
 
     // --- 3. LOAD REAL 3D .GLB ARCHITECTURE, AUTUMN FOREST & PHOTOGRAMMETRY PROPS VIA GLTFLOADER! ---
+    this.gateLamps = [];
+    this.windTrees = [];
+    const painted = { vertexColors: true, aoIntensity: 0.4, normalScale: 0.74 };
     const pbrNameMap = {
+      gate_granite: makePbrMat('damaged_plaster', 1.1, 1.1, {
+        ...painted, color: new THREE.Color(1.28, 1.42, 1.62),
+      }),
+      gate_lacquer: makePbrMat('oak_wood_planks', 0.85, 0.65, {
+        ...painted, roughness: 0.86, color: new THREE.Color(2.35, 1.62, 1.32),
+      }),
+      gate_slate: makePbrMat('clay_roof_tiles_02', 1.2, 1.2, {
+        ...painted, color: new THREE.Color(0.76, 1.39, 2.12),
+      }),
+      gate_bronze: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.43, metalness: 0.27 }),
+      gate_paper: new THREE.MeshBasicMaterial({ vertexColors: true }),
+      gate_silk: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.22, 1, 1) }),
       mat_stone: matStoneUnit,
       mat_plaster: matPlaster,
       mat_roof: matRoof,
@@ -755,12 +781,27 @@ export class HD2DRenderer {
       });
     };
 
-    // A) Grand Sculpted Double-Tier Curved-Eave Wuxia Temple Hall (古刹正殿 · 飞檐翘角!)
+    // A) Retain the original hall as a smaller side shrine.
     loadGlbInstances('../assets/models/temple_hall.glb', [
-      { x: 0, y: 0.0, z: northZ - 3.6, s: 1.28 },
       // Companion side shrine pavilion resting straight & flush on the upper north-west terrace (no overhanging stairs, no skew!)
       { x: -13.2, y: 0.36, z: northZ - 5.4, s: 0.78, ry: 0.0 },
     ]);
+
+    // The two linked Blender lamp meshes pivot independently from the eaves.
+    loadGlbInstances('../assets/models/vermilion_gate.glb', [{ x: 0, z: northZ }], (gate) => {
+      for (const name of ['SilkLeft', 'SilkRight']) {
+        const lamp = gate.getObjectByName(name);
+        lamp.matrixAutoUpdate = true;
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: this.warmHaloTex, color: '#FF5121', opacity: 0.34,
+          transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        }));
+        halo.scale.set(2.7, 2.7, 1);
+        halo.position.set(0, -1.13, 0.67);
+        lamp.add(halo);
+        this.gateLamps.push(lamp);
+      }
+    });
 
     // Performance-engineered PointLight budget:
     // Every lantern keeps its glowing sprite halo + emissive firebox, while 1 wide porch PointLight +
@@ -772,13 +813,9 @@ export class HD2DRenderer {
       return pos;
     };
     const porchLight = new THREE.PointLight('#FF9E3D', 2.6, 20, 1.55);
-    porchLight.position.set(0, 4.2, northZ - 1.5);
+    porchLight.position.set(0, 3.05, northZ + 0.36);
     this.scene.add(porchLight);
     this.lanternLights.push({ pl: porchLight, pos: porchLight.position, bulbMat: matHearth, isCandle: false, isPorch: true });
-    addVisualHaloSpot(-5.4, 3.8, northZ - 1.6, false);
-    addVisualHaloSpot( 5.4, 3.8, northZ - 1.6, false);
-    addVisualHaloSpot(-3.2, 1.0, northZ + 0.9, true);
-    addVisualHaloSpot( 3.2, 1.0, northZ + 0.9, true);
 
     // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) with warm glowing fireboxes!
     const lanternSpots = [
@@ -811,9 +848,6 @@ export class HD2DRenderer {
 
     // C) Real Poly Haven Photogrammetry CC0 Props: Bronze Temple Urns & Forest Ferns!
     loadGlbInstances('../assets/models/brass_urn.glb', [
-      { x: -3.65, y: 1.52, z: northZ + 0.25, s: 3.4 },
-      { x:  3.65, y: 1.52, z: northZ + 0.25, s: 3.4 },
-      { x:  0.0,  y: 1.62, z: northZ - 1.35, s: 4.0 },
       { x: -wallX, y: 1.42, z: southWallZ, s: 3.1, ry: 0.4 },
       { x:  wallX, y: 1.42, z: southWallZ, s: 3.1, ry: 1.1 },
       { x: -wallX - 2.2, y: 0.92, z: -2.0, s: 3.2, ry: 0.4 },
@@ -858,6 +892,12 @@ export class HD2DRenderer {
       { x:  wallX + 5.2, y: 0.92, z: southWallZ - 0.9, s: 1.08, ry: -0.05 },
     ]);
 
+    // Rotate the actual shadow-casting maple meshes around their planted bases.
+    const registerMaple = (tree, inst) => {
+      tree.matrixAutoUpdate = true;
+      tree.rotation.order = 'ZXY';
+      this.windTrees.push({ tree, phase: inst.x * 0.31 + inst.z * 0.17 });
+    };
     // E) Lush Realistic Autumn Forest Framing (north + far outer flanks -> lush SW/SE sides with ZERO camera occlusion!)
     loadGlbInstances('../assets/models/autumn_maple_red.glb', [
       { x: -7.4,  y: 1.42, z: northZ - 1.4, s: 1.42, ry: 2.4 },
@@ -866,7 +906,7 @@ export class HD2DRenderer {
       { x:  wallX + 4.8, y: 0.92, z: -0.6, s: 1.52, ry: 1.8 },
       { x: -wallX - 7.6, y: 0.92, z:  5.4, s: 1.55, ry: 1.1 }, // Far outer SW crimson maple (zero arena occlusion!)
       { x:  wallX + 7.6, y: 0.92, z:  5.8, s: 1.55, ry: 2.9 }, // Far outer SE crimson maple (zero arena occlusion!)
-    ]);
+    ], registerMaple);
     loadGlbInstances('../assets/models/autumn_maple_gold.glb', [
       { x:  11.4, y: 1.42, z: northZ - 1.8, s: 1.52, ry: 1.7 },
       { x: -14.8, y: 1.42, z: northZ - 2.4, s: 1.55, ry: 0.7 },
@@ -874,7 +914,7 @@ export class HD2DRenderer {
       { x: -wallX - 4.8, y: 0.92, z: -0.8, s: 1.52, ry: 4.1 },
       { x: -wallX - 8.4, y: 0.92, z: 10.2, s: 1.48, ry: 3.4 }, // Far outer SW golden maple
       { x:  wallX + 8.4, y: 0.92, z: 10.0, s: 1.48, ry: 0.6 }, // Far outer SE golden maple
-    ]);
+    ], registerMaple);
     loadGlbInstances('../assets/models/ancient_pine.glb', [
       { x:  10.2, y: 1.42, z: northZ - 3.6, s: 1.45, ry: 0.5 },
       { x: -10.0, y: 1.42, z: northZ - 5.2, s: 1.50, ry: 2.1 },
@@ -970,12 +1010,15 @@ export class HD2DRenderer {
     this.mapleLeaves = [];
     for (let i = 0; i < 24; i++) {
       const m = new THREE.Mesh(leafGeo, mapleMats[i % mapleMats.length]);
-      const sc = 0.82 + Math.random() * 0.42;
+      const atGate = i < 7;
+      const sc = (atGate ? 0.38 : 0.66) + Math.random() * 0.36;
       m.scale.set(sc, sc, sc);
       m.position.set((Math.random() - 0.5) * 38, 0.6 + Math.random() * 8.5, (Math.random() - 0.5) * 28);
+      if (atGate) m.position.set(-7 + Math.random() * 12, Math.random() * 6, northZ + 1.2);
       m.castShadow = false;
       this.scene.add(m);
       this.mapleLeaves.push({
+        atGate,
         m,
         vx: 0.42 + Math.random() * 0.52,
         vy: -(0.32 + Math.random() * 0.32),
@@ -2067,6 +2110,7 @@ export class HD2DRenderer {
       const camTargetX = Math.max(-HALF_W + 4.5, Math.min(HALF_W - 4.5, px));
       const camTargetZ = Math.max(-HALF_H + 3.2, Math.min(HALF_H - 2.6, pz));
       const distScale = 1 / Math.max(0.85, zoom);
+      const gateLift = 1.12 * THREE.MathUtils.smoothstep(-camTargetZ, 0, HALF_H - 3.2);
 
       // Cinematic ~26.5 deg Octopath miniature-stage camera angle revealing temple architecture, autumn maples & crisp combat readability!
       this.camera.position.set(
@@ -2074,7 +2118,7 @@ export class HD2DRenderer {
         10.6 * distScale,
         camTargetZ + 20.6 * distScale + shakeZ
       );
-      this.camera.lookAt(camTargetX + shakeX * 0.5, 1.05, camTargetZ - 1.65);
+      this.camera.lookAt(camTargetX + shakeX * 0.5, 1.05 + gateLift, camTargetZ - 1.65);
 
       // World-locked sun/moon directional lighting & shadow frustum (NEVER shifts or slides when player moves!)
       this.sunLight.position.set(this.sunOffset.x, this.sunOffset.y, this.sunOffset.z);
@@ -2119,7 +2163,7 @@ export class HD2DRenderer {
       bk.sp.position.y = bk.baseY + Math.sin(t * 0.7 + bk.phase) * 0.10;
     }
     for (const sh of this.lightShafts || []) {
-      sh.mat.uniforms.uOpacity.value = sh.baseOpacity * (0.84 + 0.16 * Math.sin(t * 0.72 + sh.phase));
+      sh.mat.uniforms.uOpacity.value = sh.baseOpacity * (0.37 + 0.09 * Math.sin(t * 0.72 + sh.phase));
       sh.mat.uniforms.uTime.value = t;
     }
     if (this.heroLanternHalo && this.heroLight) {
@@ -2130,16 +2174,32 @@ export class HD2DRenderer {
     // Gentle floating sunlit dust / night fireflies + fluttering autumn crimson maple leaves!
     this.dustPoints.rotation.y = t * 0.022;
     this.dustPoints.position.y = Math.sin(t * 0.6) * 0.22;
+    // A shared breeze, timed in simulation seconds so a perfect dodge slows the garden too.
+    const dt = Math.min(0.08, Math.max(0, t - (this.lastWindTime ?? t)));
+    this.lastWindTime = t;
+    const breeze = Math.sin(t * 0.82) + 0.42 * Math.sin(t * 1.71);
+    for (const { tree, phase } of this.windTrees) {
+      tree.rotation.z = 0.015 * breeze + 0.009 * Math.sin(t * 1.3 + phase);
+      tree.rotation.x = 0.007 * Math.sin(t * 0.85 + phase);
+    }
+    for (const lamp of this.gateLamps) {
+      lamp.rotation.z = 0.075 * breeze + 0.04 * Math.sin(t * 2.34 + lamp.position.x);
+      lamp.rotation.x = 0.028 * Math.cos(t * 1.4 + lamp.position.x);
+    }
     for (const lf of this.mapleLeaves || []) {
       const sway = Math.sin(t * 2.1 + lf.phase);
-      lf.m.position.x += (lf.vx + sway * 0.45) * 0.016;
-      lf.m.position.y += (lf.vy + Math.cos(t * 2.1 + lf.phase) * 0.08) * 0.016;
-      lf.m.position.z += (lf.vz + Math.cos(t * 1.5 + lf.phase) * 0.22) * 0.016;
+      lf.m.position.x += (lf.vx + sway * 0.45 - breeze * 0.24) * dt;
+      lf.m.position.y += (lf.vy + Math.cos(t * 2.1 + lf.phase) * 0.08) * dt;
+      lf.m.position.z += (lf.vz + Math.cos(t * 1.5 + lf.phase) * 0.22) * dt;
       // Natural aerodynamic autumn-leaf glide & gentle flip (not frantic spin!)
       lf.m.rotation.x = -0.9 + Math.sin(t * lf.spinSpd + lf.phase) * 0.75;
       lf.m.rotation.y = t * (lf.spinSpd * 0.65) + lf.phase;
       lf.m.rotation.z = sway * 0.65;
       if (lf.m.position.y < 0.08) {
+        if (lf.atGate) {
+          lf.m.position.set(-10 + Math.random() * 12, 6 + Math.random(), -HALF_H + Math.random());
+          continue;
+        }
         lf.m.position.y = 8.2 + Math.random() * 1.5;
         lf.m.position.x = (Math.random() - 0.5) * 38;
         lf.m.position.z = (Math.random() - 0.5) * 28;

@@ -1,5 +1,15 @@
 # 红枫古刹美术预览
 
+## 朱砂山门 · HD-2D 实机
+
+[昼景](gate-noon.jpg) · [黄昏](gate-dusk.jpg) · [夜景](gate-night.jpg)。实机取景时隐藏界面，进入战斗往北走可见。
+
+- [Blender 源模型](../assets/models/vermilion_gate.blend) 和 [运行时 GLB](../assets/models/vermilion_gate.glb)。源模型含顶点着色和 UV；木材、瓦面和石材的 PBR 贴图、光晕及风动由游戏渲染器补上。
+- 从仓库根目录运行 `blender -b --factory-startup --python scripts/build_gate.py` 重建 GLB。追加 ` -- --blend-copy` 会同时重建源模型；如已手工编辑，请先另存。
+- 保留灯笼节点名称 SilkLeft / SilkRight、檐下悬点及 gate_ 材质名，供渲染器绑定。
+
+## 历史概念图
+
 两张概念图以同一张游戏截图为底稿。分支中的实机将淡墨枯山水用于昼景，将朱砂夜祭的冷地暖灯用于夜景。
 
 | 淡墨枯山水 | 朱砂夜祭 |
