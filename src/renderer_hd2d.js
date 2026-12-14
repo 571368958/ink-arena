@@ -15,6 +15,7 @@ import { drawChargeLine } from './courtyard.js';
 import { drawPrecisionAura } from './precision_vfx.js';
 import { shrineStage } from './shrine.js';
 import { ShrineVista } from './shrine_hd2d.js';
+import { CinemaAtmosphere } from './cinema_atmosphere.js';
 import { drawSkillWard } from './skill_vfx.js';
 import {
   Q_HERO_SVGS,
@@ -34,12 +35,16 @@ const TiltShiftShader = {
   uniforms: {
     tDiffuse: { value: null },
     uDir: { value: new THREE.Vector2(1 / 1280, 0) },
-    uFocusY: { value: 0.49 },
+    uFocusY: { value: 0.48 },
     uSharpBand: { value: 0.20 },
     uStrength: { value: 3.4 },
     uBokehBoost: { value: 0.72 },
     uVignette: { value: 0.0 },
     uInk: { value: 0 },
+    uKurosawa: { value: 0 },
+    uCinemaContrast: { value: 0.0 },
+    uFilmGrain: { value: 0.0 },
+    uTime: { value: 0.0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -57,29 +62,35 @@ const TiltShiftShader = {
     uniform float uBokehBoost;
     uniform float uVignette;
     uniform float uInk;
+    uniform float uKurosawa;
+    uniform float uCinemaContrast;
+    uniform float uFilmGrain;
+    uniform float uTime;
     varying vec2 vUv;
 
     float luma(vec3 c) {
       return dot(c, vec3(0.299, 0.587, 0.114));
     }
 
+    float filmNoise(vec2 p, float t) {
+      return fract(sin(dot(p + fract(t * 23.7), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+    }
+
     void main() {
       float dist = max(0.0, abs(vUv.y - uFocusY) - uSharpBand);
-      // Restrained Octopath f/1.4 cinema-lens 4-corner radial softness (keeps left/right horizontal combat lanes 100% sharp!)
+      // Restrained f/1.4 cinema-lens 4-corner radial softness (keeps combat lanes crisp!)
       vec2 cornerDv = (vUv - vec2(0.5, uFocusY)) * vec2(1.0, 1.12);
       float cornerDist = max(0.0, length(cornerDv) - 0.50);
       float cornerBlur = clamp(cornerDist * 2.5, 0.0, 1.0) * 0.52;
       float blurNorm = clamp(max(dist * 3.1, cornerBlur), 0.0, 1.0);
-      // Keep the north facade legible; retain full foreground depth of field.
-      float backdrop = 1.0 - 0.84 * smoothstep(0.64, 0.93, vUv.y);
+      // Keep the north temple & open misty vista sharp; retain lush foreground out-of-focus bokeh.
+      float backdrop = 1.0 - 0.86 * smoothstep(0.62, 0.92, vUv.y);
       float blur = blurNorm * blurNorm * uStrength * backdrop;
 
       vec3 col;
       if (blur < 0.06) {
-        // Zero-cost early-out inside the crisp center focus band (~45% less GPU texture bandwidth, 100% identical pixels!)
         col = texture2D(tDiffuse, vUv).rgb;
       } else {
-        // Highlight-weighted photographic bokeh blur: bright lanterns & background orbs bloom into creamy discs!
         float weights[9];
         weights[0] = 0.065; weights[1] = 0.095; weights[2] = 0.120; weights[3] = 0.145;
         weights[4] = 0.150;
@@ -97,20 +108,59 @@ const TiltShiftShader = {
         col = accum / max(0.0001, wSum);
       }
 
+      // 1. Filmic S-Curve Chiaroscuro Value Separation (rich shadows without burying playable characters!)
+      if (uCinemaContrast > 0.001) {
+        vec3 clamped = clamp(col, 0.0, 1.0);
+        vec3 scurve = clamped * clamped * (3.0 - 2.0 * clamped);
+        vec3 graded = mix(col, scurve * 1.06, uCinemaContrast * 0.28);
+        float lv = luma(graded);
+        graded *= mix(0.95, 1.05, smoothstep(0.05, 0.42, lv));
+        col = graded;
+      }
+
+      // 2. Boss Battle Kurosawa Selective-Crimson Cinema Mode (黑白水墨高反差 + 唯留刺眼朱红!)
+      if (uKurosawa > 0.001) {
+        float lum = max(0.0, luma(col));
+        // Photographic Kurosawa silver-halide tone curve: deep velvety shadows that STILL keep hero & boss legible!
+        float lifted = pow(clamp(lum * 1.48 + 0.012, 0.0, 1.0), 0.84);
+        float kLum = mix(lifted, smoothstep(0.015, 0.95, lifted), 0.62);
+        vec3 mono = vec3(kLum * 0.98, kLum * 0.99, kLum * 1.03);
+
+        // Strict Selective Vermilion Detector: preserves vivid crimson (scarf, maple, boss blood-ring, fireballs)
+        // while keeping warm brown wood/earth/gold cleanly monochrome!
+        float maxGB = max(col.g, col.b);
+        float redEx = col.r - maxGB;
+        float redRatio = col.r / (0.025 + maxGB);
+        float crimsonMask = smoothstep(0.08, 0.25, redEx) * smoothstep(1.48, 2.25, redRatio);
+        vec3 vividCrimson = vec3(
+          min(1.0, col.r * 1.42 + 0.08),
+          col.g * 0.36,
+          col.b * 0.32
+        );
+        vec3 kurosawaCol = mix(mono, vividCrimson, crimsonMask);
+        col = mix(col, kurosawaCol, uKurosawa);
+      }
+
+      // 3. Precision-Dodge Xuan-Paper Ink Slow-Mo (layered cleanly alongside normal/boss look)
+      if (uInk > 0.001) {
+        float l = max(0.0, luma(col));
+        float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5;
+        float tone = smoothstep(0.018, 0.29, sqrt(l) + grain * 0.028);
+        float stroke = smoothstep(0.12, 0.8, length(vec2(dFdx(l), dFdy(l))) / (0.03 + l));
+        vec3 paper = mix(vec3(0.008, 0.006, 0.005), vec3(0.77, 0.64, 0.44), tone * (1.0 - stroke * 0.72));
+        float red = smoothstep(0.075, 0.32, col.r) * smoothstep(1.8, 4.3, col.r / (0.012 + max(col.g, col.b)));
+        col = mix(col, paper, uInk * 0.92 * (1.0 - red));
+      }
+
+      // 4. Organic 35mm Cinema Film Grain + Soft Lens Vignette
+      if (uFilmGrain > 0.001) {
+        float g = filmNoise(gl_FragCoord.xy * 0.75, uTime);
+        col += g * uFilmGrain;
+      }
       if (uVignette > 0.001) {
         vec2 dv = (vUv - vec2(0.5, 0.48)) * vec2(1.18, 1.05);
         float vig = smoothstep(0.38, 0.96, length(dv));
         col *= 1.0 - vig * uVignette;
-      }
-      // Leave vermilion warnings in color; map the rest onto warm paper and broken ink.
-      if (uInk > 0.001) {
-        float l = max(.0, luma(col));
-        float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584)))) - .5;
-        float tone = smoothstep(.018, .29, sqrt(l) + grain * .028);
-        float stroke = smoothstep(.12, .8, length(vec2(dFdx(l), dFdy(l))) / (.03 + l));
-        vec3 paper = mix(vec3(.008,.006,.005), vec3(.77,.64,.44), tone * (1. - stroke * .72));
-        float red = smoothstep(.075,.32,col.r) * smoothstep(1.8,4.3,col.r/(.012 + max(col.g,col.b)));
-        col = mix(col, paper, uInk * .92 * (1. - red));
       }
       gl_FragColor = vec4(col, 1.0);
     }
@@ -150,6 +200,12 @@ export class HD2DRenderer {
     this.manualMood = null; // null = auto by wave, or 'noon' | 'dusk' | 'night'
     this.activeMood = 'noon';
     this.dofEnabled = true;
+    this.kurosawaOverride = 'auto'; // 'auto' (active during Boss fights) | 'on' | 'off'
+    this.bossCinemaMix = 0;
+    this._lastBossKey = null;
+    this._bossIntroTimer = 0;
+    this._bossStampEl = document.getElementById('boss-kurosawa-stamp');
+    this._cinemaBarsEl = document.getElementById('cinema-bars');
 
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -219,13 +275,14 @@ export class HD2DRenderer {
     this.renderer.toneMappingExposure = 1.05;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#B8D2EC');
-    this.scene.fog = new THREE.Fog('#C9D8E6', 38, 82);
+    this.scene.background = new THREE.Color('#7B9ABA');
+    this.scene.fog = new THREE.Fog('#9DB4C9', 28, 72);
 
-    // Cinematic Octopath HD-2D lens (~30 deg FOV, ~26.5 deg diorama pitch showing temple eaves & autumn maples!)
-    this.camera = new THREE.PerspectiveCamera(30, this.viewW / this.viewH, 0.5, 140);
-    this.camera.position.set(0, 10.6, 20.6);
-    this.camera.lookAt(0, 1.05, -1.65);
+    // Sweeping Ghost of Tsushima / Octopath HD-2D lens: opens top ~18% for luminous sky & layered mountain ridges
+    // while keeping 100% crisp tactical courtyard readability!
+    this.camera = new THREE.PerspectiveCamera(30, this.viewW / this.viewH, 0.5, 165);
+    this.camera.position.set(0, 9.2, 21.5);
+    this.camera.lookAt(0, 1.85, -1.85);
 
     // Directional sunlit shadows + cool hemisphere fill
     this.hemiLight = new THREE.HemisphereLight('#9BC3F2', '#7E6B58', 0.94);
@@ -263,9 +320,12 @@ export class HD2DRenderer {
 
     this.hBlur = new ShaderPass(TiltShiftShader);
     this.hBlur.uniforms.uVignette.value = 0.0;
+    this.hBlur.uniforms.uCinemaContrast.value = 0.0;
     this.vBlur = new ShaderPass(TiltShiftShader);
     this.vBlur.uniforms.uDir.value.set(0, 1 / Math.max(1, this.viewH));
-    this.vBlur.uniforms.uVignette.value = 0.24;
+    this.vBlur.uniforms.uVignette.value = 0.28;
+    this.vBlur.uniforms.uCinemaContrast.value = 0.72;
+    this.vBlur.uniforms.uFilmGrain.value = 0.022;
     this.composer.addPass(this.hBlur);
     this.composer.addPass(this.vBlur);
     this.composer.addPass(new OutputPass());
@@ -274,91 +334,104 @@ export class HD2DRenderer {
   setMood(mode) {
     this.activeMood = mode;
     if (mode === 'noon') {
-      // Rich Octopath Traveler II Deep-Autumn Golden Sun: warm raking sunlight + luminous atmospheric shadows!
-      this.scene.background.set('#586B82');
-      this.scene.fog.color.set('#6E7886');
-      this.sunLight.color.set('#FFD086');
-      this.sunLight.intensity = 3.15;
-      this.sunOffset = new THREE.Vector3(22, 19, 12);
-      this.hemiLight.color.set('#88A6CC');
-      this.hemiLight.groundColor.set('#523E2D');
-      this.hemiLight.intensity = 0.94;
-      if (this.bloomPass) { this.bloomPass.strength = 0.20; this.bloomPass.threshold = 0.80; }
-      if (this.vBlur) this.vBlur.uniforms.uVignette.value = 0.24;
-      if (this.matWindow) this.matWindow.emissiveIntensity = 1.15;
-      if (this.heroLight) this.heroLight.intensity = 1.15;
-      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.16;
-      if (this.dustPoints) { this.dustPoints.material.color.set('#FFE4A0'); this.dustPoints.material.opacity = 0.68; this.dustPoints.material.size = 0.26; }
+      // 苍山流岚 (Ghost of Yōtei cool pearl-ice sky + diagonal side-raking sun keeping center combat crisp & luminous!)
+      this.scene.background.set('#7D9BB8');
+      this.scene.fog.color.set('#A7BED4');
+      this.sunLight.color.set('#F5F8FF');
+      this.sunLight.intensity = 3.25;
+      // High diagonal side-raking sun from East-North-East -> long dramatic side shadows WITHOUT burying center under gate!
+      this.sunOffset = new THREE.Vector3(26, 22, -7);
+      this.hemiLight.color.set('#B4D0EC');
+      this.hemiLight.groundColor.set('#566270');
+      this.hemiLight.intensity = 1.34;
+      if (this.bloomPass) { this.bloomPass.strength = 0.24; this.bloomPass.threshold = 0.80; }
+      if (this.vBlur) {
+        this.vBlur.uniforms.uVignette.value = 0.22;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.64;
+      }
+      if (this.matWindow) this.matWindow.emissiveIntensity = 1.05;
+      if (this.heroLight) this.heroLight.intensity = 1.45;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.14;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#EEF6FF'); this.dustPoints.material.opacity = 0.54; this.dustPoints.material.size = 0.22; }
       for (const l of this.lanternLights || []) {
-        if (l.pl) l.pl.intensity = l.isCandle ? 1.4 : (l.isPorch ? 2.6 : 2.1);
-        l.bulbMat.emissiveIntensity = 1.9;
-        if (l.halo) l.halo.material.opacity = 0.28;
+        if (l.pl) l.pl.intensity = l.isCandle ? 1.2 : (l.isPorch ? 2.4 : 1.9);
+        l.bulbMat.emissiveIntensity = 1.85;
+        if (l.halo) l.halo.material.opacity = 0.24;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.uniforms.uColor.value.set('#FFE09A');
-        sh.baseOpacity = 0.24;
-        sh.m.rotation.z = -0.42; // Matches real sun coming from upper-right (+22, +19, +12) -> slants top-right to bottom-left!
+        sh.mat.uniforms.uColor.value.set('#EBF4FF');
+        sh.baseOpacity = 0.22;
+        sh.m.rotation.z = -0.44;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = 0.08;
+        bk.baseOpacity = 0.05;
       }
     } else if (mode === 'dusk') {
-      this.scene.background.set('#C97B5E');
-      this.scene.fog.color.set('#CC8A6E');
-      this.sunLight.color.set('#FFB06E');
-      this.sunLight.intensity = 2.5;
-      this.sunOffset = new THREE.Vector3(24, 14, 9);
-      this.hemiLight.color.set('#8476B8');
-      this.hemiLight.groundColor.set('#624438');
-      this.hemiLight.intensity = 0.82;
-      if (this.bloomPass) { this.bloomPass.strength = 0.28; this.bloomPass.threshold = 0.74; }
-      if (this.vBlur) this.vBlur.uniforms.uVignette.value = 0.34;
-      if (this.matWindow) this.matWindow.emissiveIntensity = 1.35;
-      if (this.heroLight) this.heroLight.intensity = 2.9;
-      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.42;
-      if (this.dustPoints) { this.dustPoints.material.color.set('#FFD47A'); this.dustPoints.material.opacity = 0.78; this.dustPoints.material.size = 0.32; }
+      // 血枫残阳 (Ghost of Tsushima backlit crimson autumn dusk + dramatic diagonal sunset shafts!)
+      this.scene.background.set('#7A564D');
+      this.scene.fog.color.set('#B88567');
+      this.sunLight.color.set('#FFC57E');
+      this.sunLight.intensity = 3.25;
+      // Diagonal sunset raking across the open eastern valley -> crisp warm rim light + long shadows across courtyard!
+      this.sunOffset = new THREE.Vector3(28, 17.5, -6);
+      this.hemiLight.color.set('#AE8A8E');
+      this.hemiLight.groundColor.set('#58413A');
+      this.hemiLight.intensity = 1.15;
+      if (this.bloomPass) { this.bloomPass.strength = 0.30; this.bloomPass.threshold = 0.74; }
+      if (this.vBlur) {
+        this.vBlur.uniforms.uVignette.value = 0.28;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.74;
+      }
+      if (this.matWindow) this.matWindow.emissiveIntensity = 1.45;
+      if (this.heroLight) this.heroLight.intensity = 2.6;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.34;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#FFD48A'); this.dustPoints.material.opacity = 0.70; this.dustPoints.material.size = 0.26; }
       for (const l of this.lanternLights || []) {
-        if (l.pl) l.pl.intensity = l.isPorch ? 4.2 : 3.8;
-        l.bulbMat.emissiveIntensity = 2.6;
-        if (l.halo) l.halo.material.opacity = 0.46;
+        if (l.pl) l.pl.intensity = l.isPorch ? 3.9 : 3.4;
+        l.bulbMat.emissiveIntensity = 2.5;
+        if (l.halo) l.halo.material.opacity = 0.40;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.uniforms.uColor.value.set('#FFB66E');
+        sh.mat.uniforms.uColor.value.set('#FFC47E');
         sh.baseOpacity = 0.26;
-        sh.m.rotation.z = -0.46; // Low golden-hour dusk sun from upper-right -> slants top-right to bottom-left!
+        sh.m.rotation.z = -0.46;
+      }
+      for (const bk of this.bokehOrbs || []) {
+        bk.baseOpacity = 0.10;
+      }
+    } else {
+      // 晦夜骤雨 (Near-monochrome silver-blue moonlit rainstorm + lone warm lantern anchors!)
+      this.scene.background.set('#0B1320');
+      this.scene.fog.color.set('#1E324A');
+      this.sunLight.color.set('#B4D4FA');
+      this.sunLight.intensity = 2.05;
+      // Diagonal moonbeams from East-North-East illuminating the wet stone & characters cleanly!
+      this.sunOffset = new THREE.Vector3(24, 21, -5);
+      this.hemiLight.color.set('#6A94C8');
+      this.hemiLight.groundColor.set('#28364A');
+      this.hemiLight.intensity = 0.96;
+      if (this.bloomPass) { this.bloomPass.strength = 0.26; this.bloomPass.threshold = 0.76; }
+      if (this.vBlur) {
+        this.vBlur.uniforms.uVignette.value = 0.36;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.80;
+      }
+      if (this.matWindow) this.matWindow.emissiveIntensity = 1.30;
+      if (this.heroLight) this.heroLight.intensity = 3.5;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.36;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#DCEEFF'); this.dustPoints.material.opacity = 0.66; this.dustPoints.material.size = 0.24; }
+      for (const l of this.lanternLights || []) {
+        const isCandle = l.isCandle;
+        if (l.pl) l.pl.intensity = isCandle ? 2.1 : (l.isPorch ? 4.2 : 3.4);
+        l.bulbMat.emissiveIntensity = isCandle ? 2.1 : 2.5;
+        if (l.halo) l.halo.material.opacity = isCandle ? 0.30 : 0.42;
+      }
+      for (const sh of this.lightShafts || []) {
+        sh.mat.uniforms.uColor.value.set('#9AC8FA');
+        sh.baseOpacity = 0.20;
+        sh.m.rotation.z = -0.38;
       }
       for (const bk of this.bokehOrbs || []) {
         bk.baseOpacity = 0.14;
-      }
-    } else {
-      // Signature Octopath Traveler II Moonlit Night: deep twilight indigo + crisp hero lantern + distinct upper bokeh orbs!
-      this.scene.background.set('#0A1326');
-      this.scene.fog.color.set('#0F1B33');
-      this.sunLight.color.set('#6E9BE8');
-      this.sunLight.intensity = 0.96;
-      this.sunOffset = new THREE.Vector3(-14, 22, 11);
-      this.hemiLight.color.set('#3E63A8');
-      this.hemiLight.groundColor.set('#1B1F36');
-      this.hemiLight.intensity = 0.62;
-      if (this.bloomPass) { this.bloomPass.strength = 0.24; this.bloomPass.threshold = 0.78; }
-      if (this.vBlur) this.vBlur.uniforms.uVignette.value = 0.42;
-      if (this.matWindow) this.matWindow.emissiveIntensity = 1.12;
-      if (this.heroLight) this.heroLight.intensity = 3.8;
-      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.42;
-      if (this.dustPoints) { this.dustPoints.material.color.set('#FFDF88'); this.dustPoints.material.opacity = 0.9; this.dustPoints.material.size = 0.34; }
-      for (const l of this.lanternLights || []) {
-        const isCandle = l.isCandle;
-        if (l.pl) l.pl.intensity = isCandle ? 2.1 : (l.isPorch ? 4.2 : 3.6);
-        l.bulbMat.emissiveIntensity = isCandle ? 2.1 : 2.5;
-        if (l.halo) l.halo.material.opacity = isCandle ? 0.32 : 0.44;
-      }
-      for (const sh of this.lightShafts || []) {
-        sh.mat.uniforms.uColor.value.set('#7EB8FF');
-        sh.baseOpacity = 0.24;
-        sh.m.rotation.z = 0.36; // Matches real moon coming from upper-left (-14, +22, +11) -> slants top-left to bottom-right!
-      }
-      for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = 0.22;
       }
     }
   }
@@ -529,15 +602,15 @@ export class HD2DRenderer {
       return mat;
     };
 
-    // 7 Real Poly Haven CC0 Photogrammetry PBR Material Sets (proportional UVs per surface -> zero stretching!)
-    const matCobble = makePbrMat('mossy_cobblestone', 9.5, 7.0, { color: '#E8DFD2', roughness: 0.88, normalScale: 1.35, aoIntensity: 0.85 });
-    const matForestFloor = makePbrMat('forest_leaves_02', 16, 12, { color: '#D2B598', roughness: 0.94, normalScale: 1.25 });
-    const matHillFloor = makePbrMat('forest_leaves_02', 3.4, 4.8, { color: '#CFAF90', roughness: 0.94, normalScale: 1.25 });
-    const matStoneWall = makePbrMat('japanese_stone_wall', 4.0, 0.72, { color: '#DCD4C6', roughness: 0.90, normalScale: 1.45 });
-    const matStoneWallZ = makePbrMat('japanese_stone_wall', 7.2, 0.58, { color: '#DCD4C6', roughness: 0.90, normalScale: 1.45 });
-    const matCopingX = makePbrMat('japanese_stone_wall', 4.2, 0.42, { color: '#CFC7B8', roughness: 0.90, normalScale: 1.30 });
-    const matCopingZ = makePbrMat('japanese_stone_wall', 0.42, 7.6, { color: '#CFC7B8', roughness: 0.90, normalScale: 1.30 });
-    const matStoneUnit = makePbrMat('japanese_stone_wall', 1.2, 1.2, { color: '#D4CCC0', roughness: 0.90, normalScale: 1.35 });
+    // 7 Real Poly Haven CC0 Photogrammetry PBR Material Sets — crisp slate flagstones with clear combat readability!
+    const matCobble = makePbrMat('mossy_cobblestone', 9.5, 7.0, { color: '#C6CBD2', roughness: 0.72, normalScale: 1.38, aoIntensity: 0.85 });
+    const matForestFloor = makePbrMat('forest_leaves_02', 16, 12, { color: '#9D958E', roughness: 0.92, normalScale: 1.25 });
+    const matHillFloor = makePbrMat('forest_leaves_02', 3.4, 4.8, { color: '#968E87', roughness: 0.92, normalScale: 1.25 });
+    const matStoneWall = makePbrMat('japanese_stone_wall', 4.0, 0.72, { color: '#B8BEC6', roughness: 0.84, normalScale: 1.45 });
+    const matStoneWallZ = makePbrMat('japanese_stone_wall', 7.2, 0.58, { color: '#B8BEC6', roughness: 0.84, normalScale: 1.45 });
+    const matCopingX = makePbrMat('japanese_stone_wall', 4.2, 0.42, { color: '#AEB4BC', roughness: 0.84, normalScale: 1.30 });
+    const matCopingZ = makePbrMat('japanese_stone_wall', 0.42, 7.6, { color: '#AEB4BC', roughness: 0.84, normalScale: 1.30 });
+    const matStoneUnit = makePbrMat('japanese_stone_wall', 1.2, 1.2, { color: '#B4BAC2', roughness: 0.85, normalScale: 1.35 });
     const matRoof = makePbrMat('clay_roof_tiles_02', 2.6, 1.8, { color: '#8A8D96', roughness: 0.78, normalScale: 1.35 });
     const matWood = makePbrMat('oak_wood_planks', 1.6, 1.6, { color: '#8F7158', roughness: 0.86, normalScale: 1.15 });
     const matRedWood = makePbrMat('oak_wood_planks', 1.2, 2.0, { color: '#7D3025', roughness: 0.72, normalScale: 1.05 });
@@ -666,14 +739,17 @@ export class HD2DRenderer {
     const ewSpanZ = southWallZ - (northZ - 0.3);
     const ewMidZ = (southWallZ + (northZ - 0.3)) * 0.5;
 
-    // North tiered stone retaining wall flanking the central temple stairway + stone cap coping!
+    // North-Left solid mossy retaining wall + North-Right stepped crumbling low ruin wall opening to the misty valley vista!
     addBox(13.6, 1.55, 1.15, matStoneWall, -11.0, 0.78, northZ - 0.3);
     addBox(14.0, 0.24, 1.38, matCopingX, -11.0, 1.62, northZ - 0.3);
-    addBox(13.6, 1.55, 1.15, matStoneWall, 11.0, 0.78, northZ - 0.3);
-    addBox(14.0, 0.24, 1.38, matCopingX, 11.0, 1.62, northZ - 0.3);
-    // Raised earthen woodland plateau behind the north retaining walls (proportional UVs -> zero stretching!)
-    addBox(18.0, 1.45, 14.0, matHillFloor, -15.5, 0.72, northZ - 7.6, false, true);
-    addBox(18.0, 1.45, 14.0, matHillFloor, 15.5, 0.72, northZ - 7.6, false, true);
+    // Stepped crumbling right ruin wall: lowers dramatically so misty horizon, pampas grass & layered mountains breathe!
+    addBox(4.8, 1.38, 1.15, matStoneWall, 6.6, 0.69, northZ - 0.3);
+    addBox(5.1, 0.22, 1.36, matCopingX, 6.6, 1.44, northZ - 0.3);
+    addBox(8.6, 0.74, 1.10, matStoneWall, 13.4, 0.37, northZ - 0.3);
+    addBox(4.2, 0.20, 1.28, matCopingX, 11.4, 0.82, northZ - 0.3);
+    // Raised earthen plateau only behind left shrine side; right valley stays open for cinematic negative space!
+    addBox(18.0, 1.45, 12.0, matHillFloor, -15.5, 0.72, northZ - 6.6, false, true);
+    addBox(12.0, 0.68, 7.0, matHillFloor, 15.8, 0.34, northZ - 4.2, false, true);
 
     // East & West weathered stone retaining walls joining cleanly from north wall to south bastion!
     addBox(1.15, 1.15, ewSpanZ, matStoneWallZ, -wallX, 0.56, ewMidZ);
@@ -913,47 +989,39 @@ export class HD2DRenderer {
       tree.rotation.order = 'ZXY';
       this.windTrees.push({ tree, phase: inst.x * 0.31 + inst.z * 0.17 });
     };
-    // E) Lush Realistic Autumn Forest Framing (north + far outer flanks -> lush SW/SE sides with ZERO camera occlusion!)
+    // E) Asymmetrical Ghost of Tsushima Framing: monumental crimson maples anchoring LEFT + open misty vista on RIGHT!
     loadGlbInstances('../assets/models/autumn_maple_red.glb', [
-      { x: -7.4,  y: 1.42, z: northZ - 1.4, s: 1.42, ry: 2.4 },
-      { x:  7.8,  y: 1.42, z: northZ - 1.3, s: 1.50, ry: 0.9 },
-      { x: -wallX - 2.8, y: 0.92, z: -6.8, s: 1.55, ry: 0.3 },
+      { x: -7.6,  y: 1.42, z: northZ - 1.2, s: 1.72, ry: 2.4 }, // Monumental hero crimson maple arching from north-left!
+      { x: -13.8, y: 1.42, z: northZ - 1.8, s: 1.62, ry: 0.7 },
+      { x: -wallX - 2.8, y: 0.92, z: -6.8, s: 1.60, ry: 0.3 },
       { x:  wallX + 4.8, y: 0.92, z: -0.6, s: 1.52, ry: 1.8 },
-      { x: -wallX - 7.6, y: 0.92, z:  5.4, s: 1.55, ry: 1.1 }, // Far outer SW crimson maple (zero arena occlusion!)
-      { x:  wallX + 7.6, y: 0.92, z:  5.8, s: 1.55, ry: 2.9 }, // Far outer SE crimson maple (zero arena occlusion!)
+      { x: -wallX - 7.6, y: 0.92, z:  5.4, s: 1.55, ry: 1.1 },
+      { x:  wallX + 7.6, y: 0.92, z:  5.8, s: 1.55, ry: 2.9 },
     ], registerMaple);
+    // Restrained secondary foliage tucked cleanly on far outer flanks (keeps right horizon sky 100% open & uncluttered!)
     loadGlbInstances('../assets/models/autumn_maple_gold.glb', [
-      { x:  11.4, y: 1.42, z: northZ - 1.8, s: 1.52, ry: 1.7 },
-      { x: -14.8, y: 1.42, z: northZ - 2.4, s: 1.55, ry: 0.7 },
-      { x:  wallX + 2.8, y: 0.92, z: -6.2, s: 1.55, ry: 2.2 },
-      { x: -wallX - 4.8, y: 0.92, z: -0.8, s: 1.52, ry: 4.1 },
-      { x: -wallX - 8.4, y: 0.92, z: 10.2, s: 1.48, ry: 3.4 }, // Far outer SW golden maple
-      { x:  wallX + 8.4, y: 0.92, z: 10.0, s: 1.48, ry: 0.6 }, // Far outer SE golden maple
+      { x: -wallX - 4.8, y: 0.92, z: -0.8, s: 1.48, ry: 4.1 },
+      { x:  wallX + 4.2, y: 0.92, z: -5.4, s: 1.42, ry: 2.2 },
+      { x: -wallX - 8.4, y: 0.92, z: 10.2, s: 1.45, ry: 3.4 },
+      { x:  wallX + 8.4, y: 0.92, z: 10.0, s: 1.45, ry: 0.6 },
     ], registerMaple);
     loadGlbInstances('../assets/models/ancient_pine.glb', [
-      { x:  10.2, y: 1.42, z: northZ - 3.6, s: 1.45, ry: 0.5 },
-      { x: -10.0, y: 1.42, z: northZ - 5.2, s: 1.50, ry: 2.1 },
-      { x:  wallX + 5.2, y: 0.92, z: -3.2, s: 1.50, ry: 1.7 },
+      { x: -10.8, y: 1.42, z: northZ - 5.4, s: 1.52, ry: 2.1 },
       { x: -wallX - 5.2, y: 0.92, z: -3.2, s: 1.48, ry: 2.9 },
+      { x:  wallX + 5.6, y: 0.92, z: -3.2, s: 1.48, ry: 1.7 },
       { x: -wallX - 6.8, y: 0.92, z:  2.2, s: 1.42, ry: 0.9 },
       { x:  wallX + 6.8, y: 0.92, z:  2.4, s: 1.42, ry: 2.6 },
-      { x: -6.4,  y: 1.42, z: northZ - 7.6, s: 1.65, ry: 1.1 },
-      { x:  7.2,  y: 1.42, z: northZ - 7.8, s: 1.68, ry: 3.8 },
     ]);
 
-    // --- 4. DISTANT LAYERED AUTUMN MOUNTAIN RIDGE (DEEP ATMOSPHERIC DEPTH!) ---
-    const addMountain = (x, z, r, h, col) => {
-      const m = new THREE.Mesh(
-        new THREE.ConeGeometry(r, h, 9),
-        new THREE.MeshStandardMaterial({ color: col, roughness: 0.98 })
-      );
-      m.position.set(x, h * 0.40, z);
-      m.scale.set(1.8, 1.0, 0.55);
-      this.scene.add(m);
-    };
-    addMountain(-22, northZ - 20, 14, 15, '#594C3F');
-    addMountain(4,   northZ - 24, 18, 19, '#4D4844');
-    addMountain(25,  northZ - 19, 15, 16, '#5D4D3D');
+    // --- 4. GHOST OF TSUSHIMA / YOTEI CINEMA ATMOSPHERE (SKY VISTA, 3-LAYER MOUNTAINS, BIRDS, PAMPAS GRASS, WIND & RAIN) ---
+    this.cinemaAtmo = new CinemaAtmosphere(this.scene, {
+      halfW: HALF_W,
+      halfH: HALF_H,
+      northZ,
+      southWallZ,
+      wallX,
+      isMobile: this.isMobileLike,
+    });
 
     // --- 17x18 PIXEL-ART MAPLE LEAVES (User Reference Style + Wuxia Ink-Vermilion Palettes) ---
     const MAPLE_GRID = [
@@ -977,14 +1045,14 @@ export class HD2DRenderer {
       '......SS.........',
     ];
     const MAPLE_PALS = [
-      // 朱砂赤枫 (Wuxia Vermilion)
-      { O: '#56362E', R: '#9D4836', M: '#B86040', A: '#C77B4C', Y: '#D19960', S: '#4A3025', B: '#78533A' },
+      // 朱砂赤枫 (Vivid Vermilion — pops fiercely in BOTH normal & Boss Kurosawa Selective-Red mode!)
+      { O: '#3B1110', R: '#D9261C', M: '#EE3B28', A: '#F55A38', Y: '#F78A4A', S: '#3A1A14', B: '#6E2A1E' },
       // 古刹丹枫 (Temple Deep Crimson)
-      { O: '#4D302B', R: '#834434', M: '#A25942', A: '#B96D4D', Y: '#CB9164', S: '#423027', B: '#6B4733' },
-      // 落日霜金 (Autumn Sunset Amber-Gold)
-      { O: '#5C3E2E', R: '#9E623D', M: '#B97A4C', A: '#C89259', Y: '#D7AE70', S: '#503628', B: '#7D5537' },
-      // 醉墨绛红 (Dusk Claret-Crimson)
-      { O: '#483136', R: '#7B4848', M: '#9B5851', A: '#B37358', Y: '#C58B60', S: '#3B2D2E', B: '#65453B' },
+      { O: '#340F10', R: '#BC1E19', M: '#D82E22', A: '#EB4C34', Y: '#F27C44', S: '#351814', B: '#5E241C' },
+      // 落日血枫 (Deep Blood Maple)
+      { O: '#2E0D12', R: '#B21B1B', M: '#CE2A24', A: '#E54434', Y: '#F06A42', S: '#331515', B: '#5A201E' },
+      // 醉墨绛红 (Dusk Claret-Vermilion)
+      { O: '#360F16', R: '#C42228', M: '#DC322A', A: '#EC523C', Y: '#F4824E', S: '#36161A', B: '#622224' },
     ];
 
     const makePixelMapleMat = (pal) => {
@@ -1278,7 +1346,7 @@ export class HD2DRenderer {
             map: dummyTex,
             emissive: new THREE.Color('#FFFFFF'),
             emissiveMap: dummyTex,
-            emissiveIntensity: 0.24,
+            emissiveIntensity: 0.38,
             alphaTest: 0.42,
             side: THREE.DoubleSide,
             roughness: 0.82,
@@ -2085,6 +2153,42 @@ export class HD2DRenderer {
     this.fxCanvas.height = Math.floor(this.viewH * this.fxDpr);
   }
 
+  setKurosawaOverride(mode) {
+    this.kurosawaOverride = mode;
+    if (mode === 'off') {
+      this._bossIntroTimer = 0;
+      this.syncCinemaDom(0, false);
+    }
+  }
+
+  triggerBossEntrance(bossName = '无面墨尊', isShrineBoss = false) {
+    this._bossIntroTimer = 2.8;
+    const stampEl = this._bossStampEl || document.getElementById('boss-kurosawa-stamp');
+    this._bossStampEl = stampEl;
+    if (!stampEl) return;
+    const titleEl = stampEl.querySelector('.boss-stamp-name');
+    const subEl = stampEl.querySelector('.boss-stamp-sub');
+    if (titleEl) titleEl.textContent = bossName;
+    if (subEl) subEl.textContent = isShrineBoss ? '古刹试炼 · 破妄' : '一骑讨 · 死斗';
+    stampEl.classList.remove('hidden', 'stamp-play');
+    // Force reflow so repeat Boss triggers cleanly replay the elastic ink-stamp punch!
+    void stampEl.offsetWidth;
+    stampEl.classList.add('stamp-play');
+  }
+
+  syncCinemaDom(bossMix, isIntro) {
+    const bars = this._cinemaBarsEl || document.getElementById('cinema-bars');
+    this._cinemaBarsEl = bars;
+    if (bars) {
+      bars.classList.toggle('is-active', bossMix > 0.08);
+      bars.classList.toggle('is-intro', isIntro && bossMix > 0.08);
+    }
+    if (this._bossStampEl && !isIntro) {
+      this._bossStampEl.classList.remove('stamp-play');
+      this._bossStampEl.classList.add('hidden');
+    }
+  }
+
   // ==================== MAIN RENDER TICK ====================
   render(engine, precisionStrength = 0) {
     // Sync auto wave atmosphere unless manually overridden
@@ -2094,11 +2198,49 @@ export class HD2DRenderer {
     }
 
     const t = engine.elapsed || performance.now() * 0.001;
+    const realDt = Math.min(0.08, Math.max(0.001, (performance.now() - (this._lastRealMs || performance.now())) * 0.001));
+    this._lastRealMs = performance.now();
     const isTitle = !engine.player || engine.state === 'title';
+
+    // Detect Boss Battle -> smoothly engage Akira Kurosawa Selective-Crimson Cinema Mode + Vermilion Stamp!
+    const liveBoss = (!isTitle && engine.bossRef && engine.bossRef.kind === 'boss') ? engine.bossRef : null;
+    const pendingBoss = !isTitle && (engine.spawnMarkers || []).some((m) => m.kind === 'boss');
+    const bossEncounterActive = Boolean(liveBoss || pendingBoss);
+
+    if (liveBoss) {
+      const key = `${liveBoss.uid || liveBoss.name}_${engine.wave}_${liveBoss.shrineBoss ? 1 : 0}`;
+      if (key !== this._lastBossKey) {
+        this._lastBossKey = key;
+        if (this.kurosawaOverride !== 'off') {
+          this.triggerBossEntrance(liveBoss.name || '无面墨尊', Boolean(liveBoss.shrineBoss));
+        }
+      }
+    } else if (!pendingBoss) {
+      this._lastBossKey = null;
+    }
+
+    if (this._bossIntroTimer > 0) {
+      this._bossIntroTimer = Math.max(0, this._bossIntroTimer - realDt);
+    }
+
+    const wantKurosawa = !isTitle && (
+      this.kurosawaOverride === 'on' ||
+      (this.kurosawaOverride === 'auto' && bossEncounterActive)
+    );
+    const targetBossMix = wantKurosawa ? 1.0 : 0.0;
+    const mixSpeed = wantKurosawa ? 1.65 : 1.15;
+    this.bossCinemaMix += (targetBossMix - this.bossCinemaMix) * Math.min(1, realDt * mixSpeed);
+    if (Math.abs(this.bossCinemaMix - targetBossMix) < 0.004) this.bossCinemaMix = targetBossMix;
+
+    this.syncCinemaDom(this.bossCinemaMix, this._bossIntroTimer > 0);
 
     const stage = shrineStage(engine);
     this.shrine.update(stage, this.activeMood, t);
     this.vBlur.uniforms.uInk.value = precisionStrength;
+    this.vBlur.uniforms.uKurosawa.value = this.bossCinemaMix;
+    this.vBlur.uniforms.uFilmGrain.value = 0.014 + this.bossCinemaMix * 0.024;
+    this.vBlur.uniforms.uTime.value = t;
+    let camAnchorX = 0;
     // 1. Update Camera & Sun Shadow Frustum
     if (isTitle) {
       this.titleShowcase.visible = true;
@@ -2111,8 +2253,9 @@ export class HD2DRenderer {
         if (mesh.geometry !== targetGeo) mesh.geometry = targetGeo;
       }
       const swayX = Math.sin(t * 0.25) * 2.2;
-      this.camera.position.set(swayX, 9.8, 18.8);
-      this.camera.lookAt(swayX * 0.5, 0.65, -0.8);
+      camAnchorX = swayX;
+      this.camera.position.set(swayX, 8.4, 19.8);
+      this.camera.lookAt(swayX * 0.5, 1.92, -1.6);
       this.sunLight.position.set(this.sunOffset.x, this.sunOffset.y, this.sunOffset.z);
       this.sunLight.target.position.set(0, 0, 0);
       this.hideAllPools();
@@ -2129,16 +2272,18 @@ export class HD2DRenderer {
       // Softly clamp camera so courtyard framing stays balanced near borders
       const camTargetX = Math.max(-HALF_W + 4.5, Math.min(HALF_W - 4.5, px));
       const camTargetZ = Math.max(-HALF_H + 3.2, Math.min(HALF_H - 2.6, pz));
+      camAnchorX = camTargetX;
       const distScale = 1 / Math.max(0.85, zoom);
-      const gateLift = 1.12 * THREE.MathUtils.smoothstep(-camTargetZ, 0, HALF_H - 3.2);
+      const gateLift = 0.85 * THREE.MathUtils.smoothstep(-camTargetZ, 0, HALF_H - 3.2);
 
-      // Cinematic ~26.5 deg Octopath miniature-stage camera angle revealing temple architecture, autumn maples & crisp combat readability!
+      // Sweeping Ghost of Tsushima / HD-2D camera angle: reveals luminous sky, layered mountains & birds at top ~18%
+      // while maintaining razor-sharp tactical combat clarity across the entire stone arena!
       this.camera.position.set(
         camTargetX + shakeX,
-        10.6 * distScale,
-        camTargetZ + 20.6 * distScale + shakeZ
+        9.2 * distScale,
+        camTargetZ + 21.5 * distScale + shakeZ
       );
-      this.camera.lookAt(camTargetX + shakeX * 0.5, 1.05 + gateLift, camTargetZ - 1.65);
+      this.camera.lookAt(camTargetX + shakeX * 0.5, 1.85 + gateLift, camTargetZ - 1.85);
 
       // World-locked sun/moon directional lighting & shadow frustum (NEVER shifts or slides when player moves!)
       this.sunLight.position.set(this.sunOffset.x, this.sunOffset.y, this.sunOffset.z);
@@ -2194,35 +2339,37 @@ export class HD2DRenderer {
     // Gentle floating sunlit dust / night fireflies + fluttering autumn crimson maple leaves!
     this.dustPoints.rotation.y = t * 0.022;
     this.dustPoints.position.y = Math.sin(t * 0.6) * 0.22;
-    // A shared breeze, timed in simulation seconds so a perfect dodge slows the garden too.
+    // A shared directional wind (left -> right), timed in simulation seconds so perfect dodge slows the world too.
     const dt = Math.min(0.08, Math.max(0, t - (this.lastWindTime ?? t)));
     this.lastWindTime = t;
-    const breeze = Math.sin(t * 0.82) + 0.42 * Math.sin(t * 1.71);
+    const windBoost = 1.0 + this.bossCinemaMix * 0.85;
+    const breeze = (Math.sin(t * 0.82) + 0.42 * Math.sin(t * 1.71)) * windBoost;
+    this.cinemaAtmo?.update(t, dt, this.activeMood, this.bossCinemaMix, camAnchorX, this.scene.fog.color);
     for (const { tree, phase } of this.windTrees) {
-      tree.rotation.z = 0.015 * breeze + 0.009 * Math.sin(t * 1.3 + phase);
+      tree.rotation.z = -0.024 * windBoost + 0.016 * breeze + 0.009 * Math.sin(t * 1.3 + phase);
       tree.rotation.x = 0.007 * Math.sin(t * 0.85 + phase);
     }
     for (const lamp of this.gateLamps) {
-      lamp.rotation.z = 0.075 * breeze + 0.04 * Math.sin(t * 2.34 + lamp.position.x);
+      lamp.rotation.z = 0.085 * breeze + 0.04 * Math.sin(t * 2.34 + lamp.position.x);
       lamp.rotation.x = 0.028 * Math.cos(t * 1.4 + lamp.position.x);
     }
     const rising = stage >= 3;
     for (const lf of this.mapleLeaves || []) {
       const sway = Math.sin(t * 2.1 + lf.phase);
-      lf.m.position.x += (lf.vx + sway * 0.45 - breeze * 0.24) * dt;
+      // Unified Ghost of Tsushima wind sweeping crimson maple leaves briskly left -> right!
+      lf.m.position.x += ((lf.vx * 1.85 + 0.85) * windBoost + sway * 0.45) * dt;
       lf.m.position.y += (lf.vy + Math.cos(t * 2.1 + lf.phase) * 0.08) * dt * (rising ? -1 : 1);
       lf.m.position.z += (lf.vz + Math.cos(t * 1.5 + lf.phase) * 0.22) * dt;
-      // Natural aerodynamic autumn-leaf glide & gentle flip (not frantic spin!)
       lf.m.rotation.x = -0.9 + Math.sin(t * lf.spinSpd + lf.phase) * 0.75;
       lf.m.rotation.y = t * (lf.spinSpd * 0.65) + lf.phase;
       lf.m.rotation.z = sway * 0.65;
-      if (rising ? lf.m.position.y > 8.5 : lf.m.position.y < 0.08) {
+      if ((rising ? lf.m.position.y > 8.5 : lf.m.position.y < 0.08) || lf.m.position.x > 22) {
         if (lf.atGate) {
-          lf.m.position.set(-10 + Math.random() * 12, rising ? .16 : 6 + Math.random(), -HALF_H + Math.random());
+          lf.m.position.set(-14 + Math.random() * 14, rising ? 0.16 : 6 + Math.random(), -HALF_H + Math.random());
           continue;
         }
-        lf.m.position.y = rising ? .16 : 8.2 + Math.random() * 1.5;
-        lf.m.position.x = (Math.random() - 0.5) * 38;
+        lf.m.position.y = rising ? 0.16 : 7.8 + Math.random() * 1.8;
+        lf.m.position.x = -21 + Math.random() * 24;
         lf.m.position.z = (Math.random() - 0.5) * 28;
       }
     }
@@ -2832,8 +2979,9 @@ export class HD2DRenderer {
       }
     }
 
-    // 4. Grand Wild Calligraphic Sword-Qi (狂草剑气 · 破空斩), Piercing Gale Thrusts & Cleaves!
+    // 4. Grand Wild Calligraphic Sword-Qi (狂草剑气 · 破空斩) — shifts to razor White-Steel + Vermilion gleam in Boss Kurosawa mode!
     const isNightish = this.activeMood === 'night' || this.activeMood === 'dusk';
+    const isBossKurosawa = this.bossCinemaMix > 0.35;
     for (const s of engine.slashes || []) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, s.alpha);
@@ -2859,8 +3007,12 @@ export class HD2DRenderer {
           const seed = s.seed || 1.7;
           const fade = Math.min(1, s.alpha * 1.55);
           const tierBoost = 1 + Math.max(0, (s.tier || 1) - 1) * 0.16;
-          const bladeGlow = s.isFlame ? '#FF9C46' : (s.tier >= 3 ? '#F4C968' : (isNightish ? '#D8ECFF' : '#FFF4DC'));
-          const bladeAccent = s.isFlame ? '#E24528' : (s.tier >= 3 ? '#D6A146' : '#F3E8D0');
+          const bladeGlow = isBossKurosawa
+            ? '#FFFFFF'
+            : (s.isFlame ? '#FF9C46' : (s.tier >= 3 ? '#F4C968' : (isNightish ? '#D8ECFF' : '#FFF4DC')));
+          const bladeAccent = isBossKurosawa
+            ? (s.tier >= 3 || s.isFlame ? '#E8261C' : '#F4F8FF')
+            : (s.isFlame ? '#E24528' : (s.tier >= 3 ? '#D6A146' : '#F3E8D0'));
 
           // 1. Massive sweeping sumi-ink storm wash halo (64px grand aura!)
           ctx.globalAlpha = fade * (isNightish ? 0.34 : 0.24);

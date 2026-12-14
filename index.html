@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="assets/icon-ink.svg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23C9261A'/%3E%3Crect x='4' y='4' width='56' height='56' rx='7' fill='none' stroke='%23EAB844' stroke-width='2.5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='900' fill='%23FAF5E8' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
   <title>墨刹 | INK SANCTUM</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=10" />
   <script type="importmap">
     {
       "imports": {
@@ -37,6 +37,38 @@
     <canvas id="game-canvas" class="hidden"></canvas>
     <!-- Crisp 2D Projected Calligraphy VFX Overlay (used in HD-2D mode) -->
     <canvas id="fx-overlay"></canvas>
+
+    <!-- Boss Battle Akira Kurosawa 2.39:1 Cinema Letterbox Bars (below HUD, zero click block) -->
+    <div id="cinema-bars" class="cinema-bars" aria-hidden="true">
+      <div class="cinema-bar cinema-bar-top"></div>
+      <div class="cinema-bar cinema-bar-bottom"></div>
+    </div>
+
+    <!-- Boss Entrance Vermilion Ink-Brush Seal Stamp (inspired by Ghost of Tsushima Kurosawa Mode) -->
+    <div id="boss-kurosawa-stamp" class="boss-kurosawa-stamp hidden" aria-hidden="true">
+      <svg class="boss-stamp-svg" viewBox="0 0 240 240" aria-hidden="true">
+        <defs>
+          <filter id="stamp-rough" x="-8%" y="-8%" width="116%" height="116%">
+            <feTurbulence type="fractalNoise" baseFrequency="0.065" numOctaves="3" seed="11" result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale="6.5" xChannelSelector="R" yChannelSelector="G" />
+          </filter>
+        </defs>
+        <!-- Bold hand-brushed crimson Enso ring with authentic dry-brush gap & ink splatters -->
+        <circle cx="120" cy="120" r="96" fill="none" stroke="#E41D14" stroke-width="22" stroke-linecap="round"
+          stroke-dasharray="556 54" stroke-dashoffset="-14" filter="url(#stamp-rough)" />
+        <circle cx="120" cy="120" r="81" fill="rgba(16, 12, 12, 0.34)" />
+        <!-- Geometric mountain-seal crest motif -->
+        <path d="M 120 56 L 154 92 L 136 92 L 158 118 L 82 118 L 104 92 L 86 92 Z" fill="#E41D14" opacity="0.92" filter="url(#stamp-rough)" />
+        <circle cx="28" cy="148" r="3.4" fill="#E41D14" />
+        <circle cx="38" cy="164" r="2.2" fill="#E41D14" />
+        <circle cx="206" cy="72" r="3.0" fill="#E41D14" />
+        <circle cx="214" cy="84" r="1.9" fill="#E41D14" />
+      </svg>
+      <div class="boss-stamp-text">
+        <div class="boss-stamp-name">无面墨尊</div>
+        <div class="boss-stamp-sub">一骑讨 · 死斗</div>
+      </div>
+    </div>
 
     <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
       <div class="loading-copy">

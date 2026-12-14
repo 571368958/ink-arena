@@ -422,6 +422,19 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
         const btnMood = document.getElementById('btn-time-mood');
         if (btnMood) btnMood.textContent = arg === 'dusk' ? '昏' : arg === 'night' ? '夜' : '昼';
       }
+    } else if (action === 'set-kurosawa') {
+      if (rendererHd2d) {
+        rendererHd2d.setKurosawaOverride(arg);
+        const labels = { auto: '自动（Boss战触发）', on: '常开（黑泽明朱红）', off: '关闭' };
+        engine.cb.onBanner?.(`电影滤镜已切换：${labels[arg] || arg}`);
+      }
+    } else if (action === 'preview-boss-stamp') {
+      ensurePlaying();
+      if (rendererHd2d) {
+        rendererHd2d.setKurosawaOverride('on');
+        rendererHd2d.triggerBossEntrance('无面墨尊', false);
+        sound.taiko(true);
+      }
     } else if (action === 'play-bgm') {
       sound.setBgmMode(arg);
     } else if (action === 'quick-start') {
@@ -579,10 +592,19 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
         <div>
           <div class="sb-sec-title"><span>古刹时辰光影</span></div>
           <div class="sb-grid-3">
-            <button class="sb-btn" data-act="set-mood" data-arg="noon">昼 · 金秋</button>
-            <button class="sb-btn" data-act="set-mood" data-arg="dusk">昏 · 落霞</button>
-            <button class="sb-btn" data-act="set-mood" data-arg="night">夜 · 月影</button>
+            <button class="sb-btn" data-act="set-mood" data-arg="noon">昼 · 苍岚</button>
+            <button class="sb-btn" data-act="set-mood" data-arg="dusk">昏 · 血枫</button>
+            <button class="sb-btn" data-act="set-mood" data-arg="night">夜 · 骤雨</button>
           </div>
+        </div>
+        <div>
+          <div class="sb-sec-title"><span>Boss 战 · 黑泽明朱红电影模式</span></div>
+          <div class="sb-grid-3">
+            <button class="sb-btn ${(rendererHd2d?.kurosawaOverride || 'auto') === 'auto' ? 'on' : ''}" data-act="set-kurosawa" data-arg="auto">自动(Boss)</button>
+            <button class="sb-btn ${rendererHd2d?.kurosawaOverride === 'on' ? 'on' : ''}" data-act="set-kurosawa" data-arg="on">常开预览</button>
+            <button class="sb-btn ${rendererHd2d?.kurosawaOverride === 'off' ? 'on' : ''}" data-act="set-kurosawa" data-arg="off">关闭</button>
+          </div>
+          <button class="sb-btn accent" style="width:100%;margin-top:5px;" data-act="preview-boss-stamp">重播 Boss 朱红印章出场演出</button>
         </div>
         <div>
           <div class="sb-sec-title"><span>七首原创原声即时切歌</span></div>
