@@ -653,7 +653,8 @@ export class GameEngine {
     const p = this.player;
     p.invuln = Math.max(0, p.invuln - dt);
     p.hitFlash = Math.max(0, p.hitFlash - dt);
-    p.dashCd = Math.max(0, p.dashCd - dt);
+    p.dashCd = this.noCooldown ? 0 : Math.max(0, p.dashCd - dt);
+    if (this.noCooldown) this.skillCooldown = 0;
     p.squash += (1 - p.squash) * Math.min(1, dt * 12);
 
     if (p.dashTime > 0) {
@@ -1286,24 +1287,26 @@ export class GameEngine {
   // Anti-AFK Telegraphed Crimson Ink-Strike Zones (Wave 2+: forces continuous movement!)
   updateHazards(dt) {
     const cfg = this.waveCfg;
-    if (!cfg || this.wave < 2) return;
+    if (!cfg) return;
 
-    this.hazardTimer -= dt;
-    if (this.shrineTrial !== 'active' && this.hazardTimer <= 0 && this.waveTimeLeft > 1.5) {
-      this.hazardTimer = cfg.hazardInterval;
-      const p = this.player;
-      const count = this.wave >= 7 ? 3 : this.wave >= 4 ? 2 : 1;
-      for (let i = 0; i < count; i++) {
-        const ox = i === 0 ? 0 : rand(-140, 140);
-        const oy = i === 0 ? 0 : rand(-140, 140);
-        this.hazards.push({
-          x: clamp(p.x + ox, 70, ARENA_W - 70),
-          y: clamp(p.y + oy, 70, ARENA_H - 70),
-          r: 58,
-          timer: this.enemyWindup.curse,
-          maxTimer: this.enemyWindup.curse,
-          dmg: Math.round(16 * cfg.dmgMult),
-        });
+    if (this.wave >= 2 && !this.freezeSpawns) {
+      this.hazardTimer -= dt;
+      if (this.shrineTrial !== 'active' && this.hazardTimer <= 0 && this.waveTimeLeft > 1.5) {
+        this.hazardTimer = cfg.hazardInterval;
+        const p = this.player;
+        const count = this.wave >= 7 ? 3 : this.wave >= 4 ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const ox = i === 0 ? 0 : rand(-140, 140);
+          const oy = i === 0 ? 0 : rand(-140, 140);
+          this.hazards.push({
+            x: clamp(p.x + ox, 70, ARENA_W - 70),
+            y: clamp(p.y + oy, 70, ARENA_H - 70),
+            r: 58,
+            timer: this.enemyWindup.curse,
+            maxTimer: this.enemyWindup.curse,
+            dmg: Math.round(16 * cfg.dmgMult),
+          });
+        }
       }
     }
 
@@ -1330,11 +1333,11 @@ export class GameEngine {
   updateSpawning(dt) {
     const cfg = this.waveCfg;
     const dm = this.director?.lastMetrics || { spawnRateMult: 1, targetMaxEnemies: 42, rhythm: 'push' };
-    if (this.dodgePracticeTime <= 0) this.spawnTimer -= dt * Math.max(0.55, dm.spawnRateMult);
+    if (!this.freezeSpawns && this.dodgePracticeTime <= 0) this.spawnTimer -= dt * Math.max(0.55, dm.spawnRateMult);
     const maxCap = Math.min(40, Math.max(12, dm.targetMaxEnemies || 32));
     // Include pending spawnMarkers in cap so AoE screen-clears never cause runaway 500-mob queues & 9000-gold snowballs!
     const totalActive = this.enemies.length + this.spawnMarkers.length;
-    if (this.dodgePracticeTime <= 0 && this.spawnTimer <= 0 && this.waveTimeLeft > 1.5 && totalActive < maxCap) {
+    if (!this.freezeSpawns && this.dodgePracticeTime <= 0 && this.spawnTimer <= 0 && this.waveTimeLeft > 1.5 && totalActive < maxCap) {
       this.spawnTimer = Math.max(0.36, cfg.spawnInterval);
       const rawBatch = this.shrineTrial === 'active' || dm.rhythm === 'breather'
         ? 1
@@ -2057,6 +2060,7 @@ export class GameEngine {
   }
 
   damagePlayer(rawDmg, source = '未知伤害') {
+    if (this.godMode) return;
     const p = this.player;
     if (p.invuln > 0) return;
 
