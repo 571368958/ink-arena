@@ -16,6 +16,7 @@ import {
 } from './data.js';
 import { paintShrine, playVow, SHRINE_PHASES, shrineStage } from './shrine.js';
 import { sound } from './audio.js';
+import { TRACKS } from './score.js';
 import { Q_HERO_SVGS, PIXEL_SPRITE_URLS } from './q_sprites.js';
 
 const INTRO_COMPLETE_KEY = 'ink-sanctum-precision-intro-complete';
@@ -53,6 +54,7 @@ export class UIController {
     this.renderCharacterSelect();
     this.renderDifficultySelect();
     this.bindEvents();
+    this.bindScore();
   }
 
   bindElements() {
@@ -150,6 +152,54 @@ export class UIController {
     };
   }
 
+  bindScore() {
+    const book = document.getElementById('score-book');
+    const list = document.getElementById('score-list');
+    const mute = document.getElementById('score-mute');
+    const sync = () => {
+      const key = sound.bgmMuted ? null : sound.score?.active?.key;
+      for (const row of list.children) {
+        row.setAttribute('aria-pressed', String(row.dataset.track === key));
+      }
+      mute.textContent = sound.bgmMuted ? '开启配乐' : '关闭配乐';
+      this.el.btnBgm.textContent = sound.bgmMuted ? '乐·关' : '乐·开';
+    };
+    const toggle = () => {
+      sound.toggleBgm();
+      sync();
+    };
+    mute.addEventListener('click', toggle);
+    this.el.btnBgm.addEventListener('click', toggle);
+    for (const [key, track] of Object.entries(TRACKS)) {
+      const row = document.createElement('button');
+      row.dataset.track = key;
+      const seconds = Math.round(track.seconds);
+      const duration = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      row.innerHTML = '<span>' + track.scene + '</span><strong>' + track.name + '</strong><span>' + duration + '</span>';
+      row.addEventListener('click', () => {
+        if (sound.bgmMuted) toggle();
+        sound.score?.play(key, 0, true);
+      });
+      list.appendChild(row);
+    }
+    document.getElementById('btn-score').addEventListener('click', () => {
+      sound.ensure();
+      if (sound.score) sound.score.onChange = sync;
+      sync();
+      book.showModal();
+    });
+    book.addEventListener('close', () => {
+      if (sound.score) sound.score.onChange = null;
+      if (this.engine.state === 'title') sound.score?.play('title');
+    });
+    // Wait for a gesture; a direct start skips the title cue entirely.
+    this.el.screenTitle.addEventListener('click', () => {
+      if (this.engine.state !== 'title' || this.el.btnStartGame.disabled) return;
+      sound.ensure();
+      sound.score?.play('title');
+    }, { once: true });
+  }
+
   bindEvents() {
     this.el.btnStartGame.addEventListener('click', () => this.startFromTitle());
     this.el.btnSkill.addEventListener('click', () => this.engine.triggerSkill());
@@ -158,11 +208,6 @@ export class UIController {
       this.engine.manualAim = !this.engine.manualAim;
       this.el.btnAimMode.textContent = this.engine.manualAim ? '鼠标瞄准' : '自动索敌';
       sound.stamp();
-    });
-
-    this.el.btnBgm.addEventListener('click', () => {
-      const muted = sound.toggleBgm();
-      this.el.btnBgm.textContent = muted ? '乐·关' : '乐·开';
     });
 
     this.el.btnMute.addEventListener('click', () => {
@@ -430,6 +475,7 @@ export class UIController {
   }
 
   showPhase(phase) {
+    sound.score?.phase(phase, this.engine);
     this.el.screenTitle.classList.add('hidden');
     this.el.screenLevelup.classList.add('hidden');
     this.el.screenShop.classList.add('hidden');

@@ -402,7 +402,6 @@ export class GameEngine {
 
     this.state = 'playing';
     sound.taiko(cfg.isBoss || cfg.isElite);
-    sound.setBgmMode(cfg.isBoss || cfg.isElite ? 'boss' : 'combat');
     this.cb.onPhaseChange?.('playing');
     this.cb.onHudDirty?.(true);
     if (openingLesson) this.cb.onBanner?.('精准闪避练习 · 等牛妖冲近，再向侧面闪');
@@ -2121,7 +2120,6 @@ export class GameEngine {
       if (this.shrineTrial === 'active') this.shrineTrial = 'failed';
       this.state = 'gameover';
       sound.taiko(true);
-      sound.setBgmMode('calm');
       this.cb.onPhaseChange?.('gameover');
     }
   }
@@ -2360,7 +2358,6 @@ export class GameEngine {
       this.shrineEnding = this.shrineTrial === 'cleared' ? 'unbound' : this.altarSacrifices > 0 ? 'keeper' : 'mortal';
       this.state = 'victory';
       sound.fanfare();
-      sound.setBgmMode('calm');
       this.cb.onPhaseChange?.('victory');
       return;
     }
@@ -2380,12 +2377,10 @@ export class GameEngine {
 
     if (this.pendingLevelUps > 0) {
       this.state = 'levelup';
-      sound.setBgmMode('calm');
       this.cb.onPhaseChange?.('levelup');
     } else {
       this.state = 'shop';
       sound.fanfare();
-      sound.setBgmMode('calm');
       this.cb.onPhaseChange?.('shop');
     }
   }

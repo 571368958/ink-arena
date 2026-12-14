@@ -1,6 +1,4 @@
-// ==================== PROCEDURAL EASTERN INK BGM & PUNCHY SFX ====================
-// Real-time Web Audio synthesizer: Guzheng plucks + Taiko drums + Dark Sub-Bass + Shakuhachi
-// Plus layered sub-bass + transient combat impact SFX for visceral game feel.
+import { Score } from './score.js';
 
 class SoundEngine {
   constructor() {
@@ -15,11 +13,7 @@ class SoundEngine {
     this.killCombo = 0;
     this.lastKillTime = 0;
 
-    // BGM sequencer state
-    this.bgmMode = 'idle'; // idle | calm | combat | boss
-    this.bgmTimer = null;
-    this.step = 0;
-    this.nextNoteTime = 0;
+    this.score = null;
     this.noiseBuffer = null;
     this.masterSfx = null;
     this.masterBgm = null;
@@ -31,16 +25,24 @@ class SoundEngine {
       if (!AC) return null;
       this.ctx = new AC();
 
-      // Master buses: keep SFX punchy in front, BGM warm underneath so hits always cut through!
+      // Catch stacked hit transients on the shared output, after the mute buses.
+      const limiter = this.ctx.createDynamicsCompressor();
+      limiter.threshold.value = -4;
+      limiter.knee.value = 4;
+      limiter.ratio.value = 12;
+      limiter.attack.value = .002;
+      limiter.release.value = .13;
+      limiter.connect(this.ctx.destination);
       this.masterSfx = this.ctx.createGain();
-      this.masterSfx.gain.value = this.sfxMuted ? 0 : 1.0;
-      this.masterSfx.connect(this.ctx.destination);
+      this.masterSfx.gain.value = this.sfxMuted ? 0 : .74;
+      this.masterSfx.connect(limiter);
 
       this.masterBgm = this.ctx.createGain();
-      this.masterBgm.gain.value = this.bgmMuted ? 0 : 0.26;
-      this.masterBgm.connect(this.ctx.destination);
+      this.masterBgm.connect(limiter);
+      this.score = new Score(this.ctx, this.masterBgm);
+      this.score.mix(this.bgmMuted);
 
-      // Shared white noise buffer for snare/brush/whoosh/shaku breath
+      // Shared white noise for combat transients.
       const len = this.ctx.sampleRate * 1.0;
       this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const ch = this.noiseBuffer.getChannelData(0);
@@ -55,224 +57,15 @@ class SoundEngine {
   toggleSfx() {
     this.sfxMuted = !this.sfxMuted;
     if (this.masterSfx && this.ctx) {
-      this.masterSfx.gain.setTargetAtTime(this.sfxMuted ? 0 : 0.9, this.ctx.currentTime, 0.03);
+      this.masterSfx.gain.setTargetAtTime(this.sfxMuted ? 0 : .74, this.ctx.currentTime, 0.03);
     }
     return this.sfxMuted;
   }
 
   toggleBgm() {
     this.bgmMuted = !this.bgmMuted;
-    if (this.masterBgm && this.ctx) {
-      this.masterBgm.gain.setTargetAtTime(this.bgmMuted ? 0 : 0.26, this.ctx.currentTime, 0.08);
-    }
+    this.score?.mix(this.bgmMuted);
     return this.bgmMuted;
-  }
-
-  // ==================== DYNAMIC PROCEDURAL BGM ====================
-  setBgmMode(mode) {
-    this.bgmMode = mode;
-    const ctx = this.ensure();
-    if (!ctx) return;
-
-    if (!this.bgmTimer) {
-      this.step = 0;
-      this.nextNoteTime = ctx.currentTime + 0.06;
-      this.bgmTimer = setInterval(() => this.scheduler(), 40);
-    }
-  }
-
-  scheduler() {
-    if (!this.ctx || this.ctx.state !== 'running') return;
-    const bpm = this.bgmMode === 'boss' ? 138 : this.bgmMode === 'combat' ? 124 : 92;
-    const secPer16th = 60 / bpm / 4;
-
-    while (this.nextNoteTime < this.ctx.currentTime + 0.14) {
-      this.scheduleStep(this.step, this.nextNoteTime, secPer16th);
-      this.nextNoteTime += secPer16th;
-      this.step = (this.step + 1) % 64;
-    }
-  }
-
-  scheduleStep(step, t, stepDur) {
-    if (this.bgmMuted || this.bgmMode === 'idle') return;
-    const barStep = step % 16;
-    const bar = Math.floor(step / 16); // 0..3
-
-    // D Minor / Chinese Yu Pentatonic (D, F, G, A, C) + dramatic Bb tension
-    // Bass root progression across 4 bars: D2 -> Bb1 -> C2 -> A1
-    const bassRoots = [73.42, 58.27, 65.41, 55.0];
-    const rootFreq = bassRoots[bar];
-
-    if (this.bgmMode === 'calm') {
-      // Serene ink-shop guzheng arpeggio + gentle ambient drone
-      const calmMel = [
-        293.66, 0, 349.23, 0, 440.0, 0, 523.25, 0,
-        440.0, 0, 392.0, 0, 349.23, 0, 293.66, 0,
-      ];
-      if (barStep === 0) this.playBassPulse(rootFreq, t, stepDur * 10, 0.14);
-      const note = calmMel[barStep];
-      if (note) {
-        const transpose = bar === 1 ? 0.89 : bar === 3 ? 1.0 : 1.0;
-        this.playGuzheng(note * transpose, t, 0.16);
-      }
-      if (barStep === 0 && bar % 2 === 0) {
-        this.playTaikoDrum(t, 92, 0.18, 0.35);
-      }
-      return;
-    }
-
-    // COMBAT & BOSS MODE: Driving Taiko + Dark Pulse + Fierce Guzheng Riff
-    const isBoss = this.bgmMode === 'boss';
-
-    // 1. Taiko Drum Pattern (punchy martial rhythm)
-    if (barStep === 0 || barStep === 6 || barStep === 10 || (isBoss && barStep === 14)) {
-      this.playTaikoDrum(t, barStep === 0 ? 112 : 95, barStep === 0 ? 0.42 : 0.28, 0.28);
-    }
-    // Crisp wooden clapper / rim click (拍板 / bachi)
-    if (barStep === 4 || barStep === 12 || (isBoss && (barStep === 2 || barStep === 8))) {
-      this.playRimClick(t, barStep === 4 || barStep === 12 ? 0.16 : 0.09);
-    }
-    // Rapid taiko fill on end of 4th bar
-    if (bar === 3 && (barStep === 13 || barStep === 14 || barStep === 15)) {
-      this.playTaikoDrum(t, 125 + (barStep - 13) * 18, 0.26, 0.14);
-    }
-
-    // 2. Driving Dark Sub-Bass Ostinato (8th notes)
-    if (barStep % 2 === 0) {
-      const accent = barStep === 0 || barStep === 6 || barStep === 10 ? 0.26 : 0.15;
-      this.playBassPulse(rootFreq * (barStep === 14 ? 1.5 : 1), t, stepDur * 1.8, accent);
-    }
-
-    // 3. Fierce Guzheng / Shamisen Lead Riff (16th-note pentatonic phrase)
-    const riffs = [
-      [587.33, 0, 523.25, 440.0, 0, 392.0, 440.0, 0, 587.33, 0, 698.46, 587.33, 523.25, 0, 440.0, 0],
-      [466.16, 0, 440.0, 349.23, 0, 392.0, 440.0, 0, 523.25, 0, 587.33, 523.25, 440.0, 0, 349.23, 0],
-      [523.25, 0, 587.33, 698.46, 0, 659.25, 587.33, 0, 523.25, 440.0, 392.0, 0, 440.0, 523.25, 587.33, 0],
-      [659.25, 0, 587.33, 523.25, 440.0, 0, 523.25, 587.33, 659.25, 0, 880.0, 783.99, 698.46, 587.33, 440.0, 0],
-    ];
-    const melNote = riffs[bar][barStep];
-    if (melNote) {
-      this.playGuzheng(melNote, t, isBoss ? 0.24 : 0.19);
-    }
-
-    // 4. Haunting Shakuhachi / Flute sustained breath on Boss or bar starts
-    if ((isBoss && barStep === 0) || (!isBoss && bar % 2 === 0 && barStep === 0)) {
-      const fluteNotes = [587.33, 523.25, 698.46, 659.25];
-      this.playShakuhachi(fluteNotes[bar], t, stepDur * (isBoss ? 12 : 8), isBoss ? 0.14 : 0.08);
-    }
-  }
-
-  playTaikoDrum(t, startFreq, vol, dur) {
-    const ctx = this.ctx;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(startFreq, t);
-    osc.frequency.exponentialRampToValueAtTime(38, t + dur);
-    gain.gain.setValueAtTime(vol, t);
-    gain.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.04);
-    osc.connect(gain).connect(this.masterBgm);
-    osc.start(t);
-    osc.stop(t + dur + 0.05);
-
-    // Drum skin slap transient
-    if (this.noiseBuffer) {
-      const n = ctx.createBufferSource();
-      n.buffer = this.noiseBuffer;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 340;
-      const ng = ctx.createGain();
-      ng.gain.setValueAtTime(vol * 0.28, t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-      n.connect(bp).connect(ng).connect(this.masterBgm);
-      n.start(t);
-      n.stop(t + 0.05);
-    }
-  }
-
-  playRimClick(t, vol) {
-    const ctx = this.ctx;
-    if (!this.noiseBuffer) return;
-    const n = ctx.createBufferSource();
-    n.buffer = this.noiseBuffer;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 2100;
-    bp.Q.value = 4.5;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.032);
-    n.connect(bp).connect(g).connect(this.masterBgm);
-    n.start(t);
-    n.stop(t + 0.04);
-  }
-
-  playBassPulse(freq, t, dur, vol) {
-    const ctx = this.ctx;
-    const osc = ctx.createOscillator();
-    const filt = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(freq, t);
-    filt.type = 'lowpass';
-    filt.frequency.setValueAtTime(380, t);
-    filt.frequency.exponentialRampToValueAtTime(110, t + dur);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(filt).connect(g).connect(this.masterBgm);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
-  }
-
-  playGuzheng(freq, t, vol) {
-    const ctx = this.ctx;
-    const osc = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const filt = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-
-    osc.type = 'triangle';
-    osc2.type = 'sawtooth';
-    // Subtle Eastern string pitch bend right on pluck
-    osc.frequency.setValueAtTime(freq * 0.992, t);
-    osc.frequency.exponentialRampToValueAtTime(freq, t + 0.03);
-    osc2.frequency.setValueAtTime(freq * 2, t);
-
-    filt.type = 'lowpass';
-    filt.frequency.setValueAtTime(3400, t);
-    filt.frequency.exponentialRampToValueAtTime(620, t + 0.42);
-
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
-
-    const g2 = ctx.createGain();
-    g2.gain.value = 0.22;
-
-    osc.connect(filt);
-    osc2.connect(g2).connect(filt);
-    filt.connect(g).connect(this.masterBgm);
-
-    osc.start(t);
-    osc2.start(t);
-    osc.stop(t + 0.5);
-    osc2.stop(t + 0.5);
-  }
-
-  playShakuhachi(freq, t, dur, vol) {
-    const ctx = this.ctx;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq * 0.97, t);
-    osc.frequency.exponentialRampToValueAtTime(freq, t + 0.14);
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(vol, t + 0.18);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g).connect(this.masterBgm);
-    osc.start(t);
-    osc.stop(t + dur + 0.04);
   }
 
   // ==================== PUNCHY LAYERED COMBAT SFX ====================

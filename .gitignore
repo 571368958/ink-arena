@@ -1,4 +1,5 @@
 node_modules/
+offline.js
 preview_*.html
 assets/sprites/
 src/models3d.js

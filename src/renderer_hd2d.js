@@ -39,6 +39,7 @@ const TiltShiftShader = {
     uStrength: { value: 3.4 },
     uBokehBoost: { value: 0.72 },
     uVignette: { value: 0.0 },
+    uInk: { value: 0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -55,6 +56,7 @@ const TiltShiftShader = {
     uniform float uStrength;
     uniform float uBokehBoost;
     uniform float uVignette;
+    uniform float uInk;
     varying vec2 vUv;
 
     float luma(vec3 c) {
@@ -99,6 +101,16 @@ const TiltShiftShader = {
         vec2 dv = (vUv - vec2(0.5, 0.48)) * vec2(1.18, 1.05);
         float vig = smoothstep(0.38, 0.96, length(dv));
         col *= 1.0 - vig * uVignette;
+      }
+      // Leave vermilion warnings in color; map the rest onto warm paper and broken ink.
+      if (uInk > 0.001) {
+        float l = max(.0, luma(col));
+        float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711,.00584)))) - .5;
+        float tone = smoothstep(.018, .29, sqrt(l) + grain * .028);
+        float stroke = smoothstep(.12, .8, length(vec2(dFdx(l), dFdy(l))) / (.03 + l));
+        vec3 paper = mix(vec3(.008,.006,.005), vec3(.77,.64,.44), tone * (1. - stroke * .72));
+        float red = smoothstep(.075,.32,col.r) * smoothstep(1.8,4.3,col.r/(.012 + max(col.g,col.b)));
+        col = mix(col, paper, uInk * .92 * (1. - red));
       }
       gl_FragColor = vec4(col, 1.0);
     }
@@ -930,8 +942,6 @@ export class HD2DRenderer {
     ]);
 
     // --- 4. DISTANT LAYERED AUTUMN MOUNTAIN RIDGE (DEEP ATMOSPHERIC DEPTH!) ---
-    this.distantPeaks = new THREE.Group();
-    this.scene.add(this.distantPeaks);
     const addMountain = (x, z, r, h, col) => {
       const m = new THREE.Mesh(
         new THREE.ConeGeometry(r, h, 9),
@@ -939,7 +949,7 @@ export class HD2DRenderer {
       );
       m.position.set(x, h * 0.40, z);
       m.scale.set(1.8, 1.0, 0.55);
-      this.distantPeaks.add(m);
+      this.scene.add(m);
     };
     addMountain(-22, northZ - 20, 14, 15, '#594C3F');
     addMountain(4,   northZ - 24, 18, 19, '#4D4844');
@@ -2056,8 +2066,7 @@ export class HD2DRenderer {
     const aspect = this.viewW / Math.max(1, this.viewH);
     this.camera.aspect = aspect;
     // Widen FOV gracefully on narrow portrait phones so the courtyard arena stays comfortably readable!
-    this.baseFov = aspect < 1.0 ? Math.min(46, 30 / Math.pow(aspect, 0.54)) : 30;
-    this.camera.fov = this.baseFov;
+    this.camera.fov = aspect < 1.0 ? Math.min(46, 30 / Math.pow(aspect, 0.54)) : 30;
     this.camera.updateProjectionMatrix();
 
     this.renderer.setPixelRatio(this.dpr);
@@ -2088,14 +2097,8 @@ export class HD2DRenderer {
     const isTitle = !engine.player || engine.state === 'title';
 
     const stage = shrineStage(engine);
-    this.distantPeaks.visible = !stage;
-    this.shrine.update(stage, this.activeMood, t, engine.shrineTrial === 'active', this.toWorldZ(engine.camera.y));
-    // Reveal the skyline without taking control away from the player.
-    const fov = stage ? Math.max(37, this.baseFov) : this.baseFov;
-    if (this.camera.fov !== fov) {
-      this.camera.fov = fov;
-      this.camera.updateProjectionMatrix();
-    }
+    this.shrine.update(stage, this.activeMood, t);
+    this.vBlur.uniforms.uInk.value = precisionStrength;
     // 1. Update Camera & Sun Shadow Frustum
     if (isTitle) {
       this.titleShowcase.visible = true;
@@ -2127,8 +2130,7 @@ export class HD2DRenderer {
       const camTargetX = Math.max(-HALF_W + 4.5, Math.min(HALF_W - 4.5, px));
       const camTargetZ = Math.max(-HALF_H + 3.2, Math.min(HALF_H - 2.6, pz));
       const distScale = 1 / Math.max(0.85, zoom);
-      const gateLift = 1.12 * THREE.MathUtils.smoothstep(-camTargetZ, 0, HALF_H - 3.2)
-        + (stage ? 1.55 : 0);
+      const gateLift = 1.12 * THREE.MathUtils.smoothstep(-camTargetZ, 0, HALF_H - 3.2);
 
       // Cinematic ~26.5 deg Octopath miniature-stage camera angle revealing temple architecture, autumn maples & crisp combat readability!
       this.camera.position.set(

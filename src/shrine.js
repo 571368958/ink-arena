@@ -1,84 +1,13 @@
-// The court and shop share a mountain silhouette, not the boss sprite.
 import { SHRINE_AWAKENING_COUNT } from './game.js';
 
 export const SHRINE_PHASES = ['闭目', '佛影初现', '金裂', '泣金', '开眼', '无相苏醒'];
 export const shrineStage = (engine) => engine.state === 'title' ? 0 : Math.min(SHRINE_AWAKENING_COUNT, engine.altarSacrifices);
+// The icon belongs only to the shop. No portrait or painted sky in the arena.
 const icon = new Image();
-icon.src = new URL('../assets/mist_ridge.webp', import.meta.url).href;
-const painted = document.createElement('canvas');
-let lastStage = -1;
-
-// Bake the gold into the actual fissures of the distant cliff, only when the stage changes.
-export function shrineLandscape(stage) {
-  if (!icon.complete || !icon.naturalWidth) return null;
-  if (stage === lastStage) return painted;
-  if (lastStage < 0) {
-    painted.width = icon.naturalWidth;
-    painted.height = icon.naturalHeight;
-  }
-  lastStage = stage;
-  const ctx = painted.getContext('2d');
-  ctx.save();
-  ctx.setTransform(painted.width / 2172, 0, 0, painted.height / 724, 0, 0);
-  ctx.clearRect(0, 0, 2172, 724);
-  ctx.drawImage(icon, 0, 0, 2172, 724);
-  ctx.shadowColor = '#ff9717';
-  ctx.shadowBlur = 6;
-  ctx.lineJoin = ctx.lineCap = 'round';
-  const inlay = (d, width) => {
-    const path = new Path2D(d);
-    ctx.lineWidth = width * 1.9;
-    ctx.strokeStyle = '#bd74235c';
-    ctx.stroke(path);
-    ctx.lineWidth = width;
-    ctx.strokeStyle = width < 2.4 ? '#edb762b8' : '#ffe39a';
-    ctx.stroke(path);
-  };
-  if (stage >= 2) {
-    inlay('M1153 0l-6 33 13 18 -12 18 -26 2 5 18 -14 17 11 29 -13 14 18 20 -9 32 13 26 -12 10 6 27 -17 16 -6 28', 2.1);
-    inlay('M1120 201l-23 -9 -17 19 -24 10 M1129 169l24 9 12 11 15 1 42 27 M1160 51l22 6 18 30', 1.3);
-  }
-  if (stage >= 3) {
-    inlay('M1067 153q4 25 3 51l3 18v127', 3.5);
-    inlay('M1073 360v22 M1073 396v4', 3);
-  }
-  function eye(x, y, rot, size) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(rot);
-    ctx.scale(size, size);
-    ctx.fillStyle = '#ffbf57';
-    const slit = new Path2D('M-57 4 Q-18 -9 54 0 Q15 13 -57 4');
-    ctx.fill(slit);
-    ctx.fillStyle = '#ffffe4';
-    ctx.fillRect(0, -5, 7, 13);
-    inlay('M3 -20v39 M-35 2h77', 2);
-    ctx.restore();
-  }
-  if (stage >= 4) eye(1061, 155, -.28, 1);
-  if (stage >= 5) {
-    eye(910, 226, -.48, .66);
-    inlay('M907 225l-6 31 9 22 -6 30v59', 2.5);
-    inlay('M1066 145l-3 -15 -14 -12 1 -16 -16 -11 -15 -36 -24 -13', 2.1);
-  }
-  ctx.shadowBlur = 0;
-  ctx.globalCompositeOperation = 'destination-in';
-  for (const [x, y] of [[2172, 0], [0, 724]]) {
-    const haze = ctx.createLinearGradient(0, 0, x, y);
-    haze.addColorStop(0, 'transparent');
-    haze.addColorStop(.085, '#000');
-    haze.addColorStop(y ? .45 : .84, '#000');
-    haze.addColorStop(1, 'transparent');
-    ctx.fillStyle = haze;
-    ctx.fillRect(0, 0, 2172, 724);
-  }
-  ctx.restore();
-  return painted;
-}
+icon.src = new URL('../assets/pixel/shrine_avatar.webp', import.meta.url).href;
 
 export function paintShrine(canvas, stage) {
-  const ridge = shrineLandscape(stage);
-  if (!ridge) {
+  if (!icon.complete || !icon.naturalWidth) {
     if (!icon.complete) icon.addEventListener('load', () => paintShrine(canvas, stage), { once: true });
     return;
   }
@@ -86,15 +15,25 @@ export function paintShrine(canvas, stage) {
   ctx.save();
   ctx.setTransform(canvas.width / 360, 0, 0, canvas.height / 360, 0, 0);
   ctx.clearRect(0, 0, 360, 360);
-  ctx.filter = 'brightness(1.7) saturate(.86)';
-  ctx.drawImage(ridge, 715, 0, 602, 602, 0, 0, 360, 360);
+  ctx.strokeStyle = '#dbac6860';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(180, 165, 129, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.imageSmoothingEnabled = false;
+  ctx.filter = `saturate(${.28 + stage * .15}) brightness(${.75 + stage * .085})`;
+  ctx.drawImage(icon, 54, 39, 252, 252);
   ctx.filter = 'none';
-  const edge = ctx.createRadialGradient(180, 170, 103, 180, 170, 179);
-  edge.addColorStop(0, '#000');
-  edge.addColorStop(1, 'transparent');
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.fillStyle = edge;
-  ctx.fillRect(0, 0, 360, 360);
+  for (let i = 0; i < 5; i++) {
+    const a = (i - 2) * .6;
+    ctx.fillStyle = i < stage ? '#ffdc8d' : '#4a4a37';
+    ctx.shadowBlur = i < stage ? 11 : 0;
+    ctx.shadowColor = '#ffa129';
+    ctx.beginPath();
+    ctx.arc(180 + 141 * Math.sin(a), 165 - 141 * Math.cos(a), 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -185,14 +124,6 @@ export function drawInkShrine(ctx, engine, width, height) {
   const stage = shrineStage(engine);
   if (!stage) return;
   ctx.save();
-  const ridge = shrineLandscape(stage);
-  if (ridge) {
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.globalAlpha = .15 + stage * .043;
-    ctx.drawImage(ridge, 0, 0, width, width / 3);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-  }
   if (stage === 5) {
     ctx.globalAlpha = .85;
     ctx.drawImage(fractureMap(), 0, 0, width, height);

@@ -16,6 +16,12 @@
 
 ## 一、快速启动与验证命令
 
+**离线入口**：双击本目录的 `index.html`，或单独打开导出的《墨刹》HTML。秋枫山门、推门入刹、Q 绝艺、无相佛龛及「听曲」是此版本的识别标志。不要从旧版《墨刃·异变》目录启动。
+
+- 开发时用下方 HTTP 服务，直接加载最新源码。离线版在脚本、资源或曲目变动后要运行 `npm run build:offline` 重建（首次先 `npm ci`）。
+- 同时更新便携版：`npm run build:offline -- "C:\Users\MSN\Documents\ChatGPT\gpt-game\墨刹.html"`。
+- `src/score.js` 管理七曲切换；第 5、8、10 波分别从不同小节进入首领曲，暂停和绝境保留音乐进度。
+
 ### 1. 启动本地开发服务器
 ```powershell
 node "C:\Users\MSN\.gemini\antigravity\scratch\ink-arena\dev-server.mjs"
@@ -50,7 +56,7 @@ node --check src/game.js; node --check src/director.js; node --check src/data.js
 | `src/renderer.js` | **经典 2D 宣纸渲染器**（HUD 按钮一键切换）：同步使用 `q_sprites.js` 全套资产与 1:1 校准吸金墨环 |
 | `src/q_sprites.js` | 程序化矢量 SVG/Canvas 资产工厂：3 名 Q 版英雄、6 种 Q 版怪物（含朱红受击闪白）、6 种武侠武器、8 种弹幕/拾取物、干笔破圆水墨吸金环 `createCalligraphyEnsoCanvas`（含 360° 微虚线引导） |
 | `src/ui.js` | HUD 状态同步（血条/闪避冷却进度条/手机印章 SVG 弧线）、选人页、动态升级/绝境逢生弹窗、波间商店与无相佛龛、流派秘籍高亮、结算页 |
-| `src/audio.js` | 纯 Web Audio API 程序化古风音效与自适应 BGM |
+| `src/audio.js` | Web Audio 战斗音效与七首自适应配乐（见 src/score.js、assets/music） |
 | `scripts/simulate_balance.mjs` | 离线 45 局蒙特卡洛 AI Bot 平衡回归测试脚本 |
 
 ### 历史遗留 / 预览文件（运行不依赖，后续可按需清理）

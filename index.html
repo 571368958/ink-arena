@@ -8,7 +8,14 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="墨刹" />
   <meta name="theme-color" content="#141210" />
-  <link rel="manifest" href="manifest.webmanifest" />
+  <script>
+    if (location.protocol !== 'file:') {
+      const manifest = document.createElement('link');
+      manifest.rel = 'manifest';
+      manifest.href = 'manifest.webmanifest';
+      document.head.appendChild(manifest);
+    }
+  </script>
   <link rel="apple-touch-icon" href="assets/icon-ink.svg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23C9261A'/%3E%3Crect x='4' y='4' width='56' height='56' rx='7' fill='none' stroke='%23EAB844' stroke-width='2.5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='900' fill='%23FAF5E8' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
   <title>墨刹 | INK SANCTUM</title>
@@ -231,6 +238,7 @@
           <div class="title-cta-row">
             <button id="btn-start-game" class="vermilion-cta">推门入刹</button>
             <button id="btn-open-guides-title" class="ink-btn">流派秘籍</button>
+            <button id="btn-score" class="ink-btn" aria-haspopup="dialog">听曲</button>
             <button id="btn-title-fullscreen" class="ink-btn">全屏横屏</button>
           </div>
           <div id="title-active-guide" class="active-guide-note hidden"></div>
@@ -327,6 +335,21 @@
       </div>
     </div>
 
+    <dialog class="scroll-panel score-book" id="score-book" aria-labelledby="score-heading">
+      <div class="modal-top">
+        <div class="modal-seal">乐</div>
+        <div>
+          <h2 id="score-heading" class="modal-title">墨刹曲谱</h2>
+          <p class="modal-sub">点曲试听 · 再点重奏</p>
+        </div>
+      </div>
+      <div id="score-list"></div>
+      <form method="dialog" class="score-actions">
+        <button type="button" id="score-mute" class="ink-btn">关闭配乐</button>
+        <button class="ink-btn">合上曲谱</button>
+      </form>
+    </dialog>
+
     <!-- Build Guides Codex Modal -->
     <div id="screen-guides" class="overlay-screen hidden" style="z-index: 45;">
       <div class="scroll-panel guides-panel">
@@ -375,6 +398,20 @@
     </div>
   </div>
 
-  <script type="module" src="src/main.js"></script>
+  <script>
+    const entry = document.createElement('script');
+    if (location.protocol === 'file:') {
+      entry.src = './offline.js';
+    } else {
+      entry.type = 'module';
+      entry.src = './src/main.js';
+    }
+    entry.onerror = () => {
+      document.getElementById('loading-label').textContent = location.protocol === 'file:'
+        ? '未找到离线包，请在游戏目录运行 npm run build:offline'
+        : '加载失败，请刷新页面重试';
+    };
+    document.body.appendChild(entry);
+  </script>
 </body>
 </html>

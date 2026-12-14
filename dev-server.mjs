@@ -16,6 +16,7 @@ const MIME = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.mp3': 'audio/mpeg',
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
   '.webmanifest': 'application/manifest+json; charset=utf-8',

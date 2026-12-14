@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "build:offline": "node scripts/build-offline.mjs",
     "test": "node --test scripts/combat.test.mjs"
   },
   "keywords": [],
@@ -12,5 +13,8 @@
   "type": "module",
   "dependencies": {
     "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }
