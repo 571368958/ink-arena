@@ -33,16 +33,18 @@ const HALF_H = (ARENA_H * WORLD_SCALE) * 0.5;
 const TiltShiftShader = {
   uniforms: {
     tDiffuse: { value: null },
-    uDir: { value: new THREE.Vector2(1 / 1280, 0) },
-    uFocusY: { value: 0.48 },
-    uSharpBand: { value: 0.20 },
-    uStrength: { value: 3.4 },
-    uBokehBoost: { value: 0.72 },
-    uVignette: { value: 0.0 },
+    uResolution: { value: new THREE.Vector2(1280, 720) },
+    uFocusY: { value: 0.43 },
+    uSharpBand: { value: 0.16 },
+    uMaxRadius: { value: 11.5 },
+    uUpperBoost: { value: 1.18 },
+    uBokehBoost: { value: 3.4 },
+    uTaps: { value: 24.0 },
+    uVignette: { value: 0.24 },
     uInk: { value: 0 },
     uKurosawa: { value: 0 },
-    uCinemaContrast: { value: 0.0 },
-    uFilmGrain: { value: 0.0 },
+    uCinemaContrast: { value: 0.68 },
+    uFilmGrain: { value: 0.014 },
     uTime: { value: 0.0 },
   },
   vertexShader: `
@@ -54,11 +56,13 @@ const TiltShiftShader = {
   `,
   fragmentShader: `
     uniform sampler2D tDiffuse;
-    uniform vec2 uDir;
+    uniform vec2 uResolution;
     uniform float uFocusY;
     uniform float uSharpBand;
-    uniform float uStrength;
+    uniform float uMaxRadius;
+    uniform float uUpperBoost;
     uniform float uBokehBoost;
+    uniform float uTaps;
     uniform float uVignette;
     uniform float uInk;
     uniform float uKurosawa;
@@ -76,32 +80,51 @@ const TiltShiftShader = {
     }
 
     void main() {
-      float dist = max(0.0, abs(vUv.y - uFocusY) - uSharpBand);
-      // Restrained f/1.4 cinema-lens 4-corner radial softness (keeps combat lanes crisp!)
-      vec2 cornerDv = (vUv - vec2(0.5, uFocusY)) * vec2(1.0, 1.12);
-      float cornerDist = max(0.0, length(cornerDv) - 0.50);
-      float cornerBlur = clamp(cornerDist * 2.5, 0.0, 1.0) * 0.52;
-      float blurNorm = clamp(max(dist * 3.1, cornerBlur), 0.0, 1.0);
-      // Keep the north temple & open misty vista sharp; retain lush foreground out-of-focus bokeh.
-      float backdrop = 1.0 - 0.86 * smoothstep(0.62, 0.92, vUv.y);
-      float blur = blurNorm * blurNorm * uStrength * backdrop;
+      // True miniature Tilt-Shift depth of field:
+      // Crisp razor-sharp center combat plane (vUv.y around uFocusY),
+      // smooth lush circular f/1.4 bokeh ramping up BOTH the upper temple zone & lower foreground!
+      float dy = vUv.y - uFocusY;
+      float rawDist = max(0.0, abs(dy) - uSharpBand);
+      // Give the upper temple & lantern zone (dy > 0) generous creamy tilt-shift depth!
+      float sideBoost = dy > 0.0 ? uUpperBoost : 1.05;
+      float vertBlur = clamp(rawDist * 3.1 * sideBoost, 0.0, 1.0);
+
+      // Subtle 4-corner cinema-lens radial softness (keeps horizontal combat lanes sharp)
+      vec2 cornerDv = (vUv - vec2(0.5, uFocusY)) * vec2(1.0, 1.15);
+      float cornerBlur = clamp((length(cornerDv) - 0.50) * 2.2, 0.0, 1.0) * 0.42;
+      float blurNorm = clamp(max(vertBlur, cornerBlur), 0.0, 1.0);
+      float radiusPx = blurNorm * blurNorm * uMaxRadius;
 
       vec3 col;
-      if (blur < 0.06) {
+      if (radiusPx < 0.35) {
+        // Zero-cost early-out inside the crisp center combat band!
         col = texture2D(tDiffuse, vUv).rgb;
       } else {
-        float weights[9];
-        weights[0] = 0.065; weights[1] = 0.095; weights[2] = 0.120; weights[3] = 0.145;
-        weights[4] = 0.150;
-        weights[5] = 0.145; weights[6] = 0.120; weights[7] = 0.095; weights[8] = 0.065;
+        // Authentic 2D Golden-Angle Vogel-Spiral Circular-Disc Bokeh Gather:
+        // Turns bright temple lanterns, glowing windows, braziers & bell-tower lamps into
+        // creamy, luminous circular photographic bokeh discs (zero cross-streak artifacts!).
+        vec2 texel = 1.0 / max(vec2(1.0), uResolution);
+        vec3 accum = texture2D(tDiffuse, vUv).rgb;
+        float wSum = 1.0;
+        const float GOLDEN_ANGLE = 2.39996323;
+        float tapCount = max(8.0, uTaps);
 
-        vec3 accum = vec3(0.0);
-        float wSum = 0.0;
-        for (int i = -4; i <= 4; i++) {
-          vec4 s = texture2D(tDiffuse, vUv + uDir * float(i) * blur);
-          float hi = smoothstep(0.62, 1.15, luma(s.rgb));
-          float w = weights[i + 4] * (1.0 + hi * blurNorm * uBokehBoost);
-          accum += s.rgb * w;
+        for (int i = 1; i <= 24; i++) {
+          if (float(i) > tapCount) break;
+          float fi = float(i);
+          float rNorm = sqrt(fi / tapCount);
+          float ang = fi * GOLDEN_ANGLE;
+          vec2 offset = vec2(cos(ang), sin(ang)) * (rNorm * radiusPx) * texel;
+          vec3 s = texture2D(tDiffuse, clamp(vUv + offset, vec2(0.001), vec2(0.999))).rgb;
+
+          // Photographic circular aperture highlight expansion (bright warm lights bloom into discs!)
+          float l = luma(s);
+          float hi = smoothstep(0.46, 1.05, l);
+          // Slight warm-light affinity so crimson/gold temple lights shine like jewels in bokeh
+          float warm = smoothstep(0.05, 0.35, s.r - s.b * 0.75);
+          float discEdge = mix(0.85, 1.15, smoothstep(0.6, 1.0, rNorm));
+          float w = 1.0 + (hi * hi * (1.0 + warm * 0.65)) * blurNorm * uBokehBoost * discEdge;
+          accum += s * w;
           wSum += w;
         }
         col = accum / max(0.0001, wSum);
@@ -120,13 +143,10 @@ const TiltShiftShader = {
       // 2. Boss Battle Kurosawa Selective-Crimson Cinema Mode (黑白水墨高反差 + 唯留刺眼朱红!)
       if (uKurosawa > 0.001) {
         float lum = max(0.0, luma(col));
-        // Photographic Kurosawa silver-halide tone curve: deep velvety shadows that STILL keep hero & boss legible!
         float lifted = pow(clamp(lum * 1.48 + 0.012, 0.0, 1.0), 0.84);
         float kLum = mix(lifted, smoothstep(0.015, 0.95, lifted), 0.62);
         vec3 mono = vec3(kLum * 0.98, kLum * 0.99, kLum * 1.03);
 
-        // Strict Selective Vermilion Detector: preserves vivid crimson (scarf, maple, boss blood-ring, fireballs)
-        // while keeping warm brown wood/earth/gold cleanly monochrome!
         float maxGB = max(col.g, col.b);
         float redEx = col.r - maxGB;
         float redRatio = col.r / (0.025 + maxGB);
@@ -140,7 +160,7 @@ const TiltShiftShader = {
         col = mix(col, kurosawaCol, uKurosawa);
       }
 
-      // 3. Precision-Dodge Xuan-Paper Ink Slow-Mo (layered cleanly alongside normal/boss look)
+      // 3. Precision-Dodge Xuan-Paper Ink Slow-Mo
       if (uInk > 0.001) {
         float l = max(0.0, luma(col));
         float grain = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.00584)))) - 0.5;
@@ -303,7 +323,7 @@ export class HD2DRenderer {
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    // Post-processing Composer: Render -> Subtle Bloom -> 2-Pass Tilt-Shift DOF -> Output
+    // Post-processing Composer: Render -> Luminous Temple Bloom -> Single-Pass Circular-Bokeh Tilt-Shift DOF -> Output
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
 
@@ -311,21 +331,18 @@ export class HD2DRenderer {
     const bloomH = this.isMobileLike ? Math.max(128, Math.floor(this.viewH * 0.5)) : this.viewH;
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(bloomW, bloomH),
-      0.18,
-      0.58,
-      0.76
+      0.34,
+      0.66,
+      0.66
     );
     this.composer.addPass(this.bloomPass);
 
-    this.hBlur = new ShaderPass(TiltShiftShader);
-    this.hBlur.uniforms.uVignette.value = 0.0;
-    this.hBlur.uniforms.uCinemaContrast.value = 0.0;
     this.vBlur = new ShaderPass(TiltShiftShader);
-    this.vBlur.uniforms.uDir.value.set(0, 1 / Math.max(1, this.viewH));
-    this.vBlur.uniforms.uVignette.value = 0.28;
-    this.vBlur.uniforms.uCinemaContrast.value = 0.72;
-    this.vBlur.uniforms.uFilmGrain.value = 0.022;
-    this.composer.addPass(this.hBlur);
+    this.vBlur.uniforms.uResolution.value.set(this.viewW, this.viewH);
+    this.vBlur.uniforms.uTaps.value = this.isMobileLike ? 14.0 : 24.0;
+    this.vBlur.uniforms.uVignette.value = 0.26;
+    this.vBlur.uniforms.uCinemaContrast.value = 0.68;
+    this.vBlur.uniforms.uFilmGrain.value = 0.014;
     this.composer.addPass(this.vBlur);
     this.composer.addPass(new OutputPass());
   }
@@ -343,10 +360,11 @@ export class HD2DRenderer {
       this.hemiLight.color.set('#B4D0EC');
       this.hemiLight.groundColor.set('#566270');
       this.hemiLight.intensity = 1.34;
-      if (this.bloomPass) { this.bloomPass.strength = 0.24; this.bloomPass.threshold = 0.80; }
+      if (this.bloomPass) { this.bloomPass.strength = 0.34; this.bloomPass.threshold = 0.68; }
       if (this.vBlur) {
-        this.vBlur.uniforms.uVignette.value = 0.22;
-        this.vBlur.uniforms.uCinemaContrast.value = 0.64;
+        this.vBlur.uniforms.uVignette.value = 0.24;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.66;
+        this.vBlur.uniforms.uBokehBoost.value = 3.2;
       }
       if (this.matWindow) this.matWindow.emissiveIntensity = 1.05;
       if (this.heroLight) this.heroLight.intensity = 1.45;
@@ -376,10 +394,11 @@ export class HD2DRenderer {
       this.hemiLight.color.set('#AE8A8E');
       this.hemiLight.groundColor.set('#58413A');
       this.hemiLight.intensity = 1.15;
-      if (this.bloomPass) { this.bloomPass.strength = 0.30; this.bloomPass.threshold = 0.74; }
+      if (this.bloomPass) { this.bloomPass.strength = 0.42; this.bloomPass.threshold = 0.62; }
       if (this.vBlur) {
-        this.vBlur.uniforms.uVignette.value = 0.28;
-        this.vBlur.uniforms.uCinemaContrast.value = 0.74;
+        this.vBlur.uniforms.uVignette.value = 0.30;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.76;
+        this.vBlur.uniforms.uBokehBoost.value = 4.2;
       }
       if (this.matWindow) this.matWindow.emissiveIntensity = 1.45;
       if (this.heroLight) this.heroLight.intensity = 2.6;
@@ -409,10 +428,11 @@ export class HD2DRenderer {
       this.hemiLight.color.set('#6A94C8');
       this.hemiLight.groundColor.set('#28364A');
       this.hemiLight.intensity = 0.96;
-      if (this.bloomPass) { this.bloomPass.strength = 0.26; this.bloomPass.threshold = 0.76; }
+      if (this.bloomPass) { this.bloomPass.strength = 0.44; this.bloomPass.threshold = 0.60; }
       if (this.vBlur) {
-        this.vBlur.uniforms.uVignette.value = 0.36;
-        this.vBlur.uniforms.uCinemaContrast.value = 0.80;
+        this.vBlur.uniforms.uVignette.value = 0.38;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.82;
+        this.vBlur.uniforms.uBokehBoost.value = 4.6;
       }
       if (this.matWindow) this.matWindow.emissiveIntensity = 1.30;
       if (this.heroLight) this.heroLight.intensity = 3.5;
@@ -838,8 +858,9 @@ export class HD2DRenderer {
         ...painted, color: new THREE.Color(0.76, 1.39, 2.12),
       }),
       gate_bronze: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.43, metalness: 0.27 }),
-      gate_paper: new THREE.MeshBasicMaterial({ vertexColors: true }),
-      gate_silk: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.22, 1, 1) }),
+      // Boosted HDR-like warm amber shoji windows & glowing crimson-gold lanterns so upper tilt-shift blooms into circular bokeh jewels!
+      gate_paper: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.42, 1.15, 0.78) }),
+      gate_silk: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.75, 1.18, 0.82) }),
       valley_terrain: makePbrMat('forest_leaves_02', 1.0, 1.0, {
         ...painted, color: new THREE.Color(1.75, 1.65, 1.55), roughness: 0.94, normalScale: 1.25,
       }),
@@ -915,19 +936,56 @@ export class HD2DRenderer {
       }
     });
 
-    // Performance-engineered PointLight budget:
-    // Every lantern keeps its glowing sprite halo + emissive firebox, while 1 wide porch PointLight +
-    // 2 (mobile) / 4 (desktop) pooled PointLights dynamically track the lanterns closest to the active camera!
-    // Cuts forward-PBR per-pixel light loops from 16 -> 4 on phones (-75% fragment shader work, identical visuals!)
-    const addVisualHaloSpot = (x, y, z, isCandle = false) => {
+    // Performance-engineered PointLight + Stylized Temple Bokeh Beacon Array:
+    // Every lantern, bronze fire brazier, bell-tower interior lamp & stair votive candle carries a luminous
+    // HDR core + warm halo sprite so the upper Circular-Bokeh Tilt-Shift lens turns them into glowing bokeh orbs!
+    const addVisualHaloSpot = (x, y, z, isCandle = false, scale = 1.75, tint = '#FFB85C') => {
       const pos = new THREE.Vector3(x, y, z);
-      this.lanternLights.push({ pl: null, pos, bulbMat: matHearth, isCandle, isPorch: false });
+      this.lanternLights.push({ pl: null, pos, bulbMat: matHearth, isCandle, isPorch: false, haloScale: scale, haloTint: tint });
       return pos;
     };
-    const porchLight = new THREE.PointLight('#FF9E3D', 2.6, 20, 1.55);
-    porchLight.position.set(0, 3.05, northZ + 0.36);
+    const porchLight = new THREE.PointLight('#FF9E3D', 3.4, 24, 1.45);
+    porchLight.position.set(0, 3.35, northZ + 0.55);
     this.scene.add(porchLight);
-    this.lanternLights.push({ pl: porchLight, pos: porchLight.position, bulbMat: matHearth, isCandle: false, isPorch: true });
+    this.lanternLights.push({ pl: porchLight, pos: porchLight.position, bulbMat: matHearth, isCandle: false, isPorch: true, haloScale: 2.6, haloTint: '#FF8A34' });
+
+    // Dedicated warm amber Bell Tower interior light (east side landmark glow -> rich upper-right tilt-shift bokeh!)
+    if (!this.isMobileLike) {
+      const bellLight = new THREE.PointLight('#FFA63E', 3.2, 16, 1.5);
+      bellLight.position.set(12.4, 4.6, northZ - 5.2);
+      this.scene.add(bellLight);
+      this.lanternLights.push({ pl: bellLight, pos: bellLight.position, bulbMat: matHearth, isCandle: false, isPorch: true, haloScale: 3.1, haloTint: '#FF9E3A' });
+    } else {
+      addVisualHaloSpot(12.4, 4.6, northZ - 5.2, false, 3.1, '#FF9E3A');
+    }
+
+    // Twin Bronze Fire Braziers flanking the central stairs (fiery warm ember glow!)
+    addVisualHaloSpot(-5.2, 1.18, northZ + 0.85, false, 2.55, '#FF6824');
+    addVisualHaloSpot( 5.2, 1.18, northZ + 0.85, false, 2.55, '#FF6824');
+
+    // Low Tiled Courtyard Wall Hanging Palace Lanterns + Bell Tower Twin Eave Lanterns (upper circular bokeh jewels!)
+    for (const [lx, ly, lz, sc, tint] of [
+      [-14.2, 2.55, northZ - 1.45, 2.15, '#FF6E2A'],
+      [ -8.2, 2.55, northZ - 1.45, 2.15, '#FF6E2A'],
+      [  8.2, 2.55, northZ - 1.45, 2.15, '#FF6E2A'],
+      [ 14.2, 2.55, northZ - 1.45, 2.15, '#FF6E2A'],
+      [ 11.2, 5.25, northZ - 5.05, 2.35, '#FFB244'],
+      [ 13.6, 5.25, northZ - 5.05, 2.35, '#FFB244'],
+    ]) {
+      addVisualHaloSpot(lx, ly, lz, false, sc, tint);
+    }
+
+    // Delicate Stair-Balustrade Votive Candle Points (阶梯长明供灯 -> sharp amber gems up close, creamy discs in bokeh!)
+    const candleGeo = new THREE.SphereGeometry(0.085, 6, 6);
+    const candleMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.55, 0.72) });
+    for (const sx of [-1, 1]) {
+      for (const [cy, cz] of [[0.78, northZ + 0.78], [1.28, northZ - 0.35], [1.78, northZ - 1.48]]) {
+        const cm = new THREE.Mesh(candleGeo, candleMat);
+        cm.position.set(sx * 3.51, cy + 0.16, cz);
+        this.scene.add(cm);
+        addVisualHaloSpot(sx * 3.51, cy + 0.16, cz, true, 1.15, '#FFD06A');
+      }
+    }
 
     // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) with warm glowing fireboxes!
     const lanternSpots = [
@@ -1004,22 +1062,23 @@ export class HD2DRenderer {
       tree.rotation.order = 'ZXY';
       this.windTrees.push({ tree, phase: inst.x * 0.31 + inst.z * 0.17 });
     };
-    // E) Unified 2-Tree Canopy Palette (ONLY Crimson Autumn Maple + Background Dark Pines — ALL rooted via groundY -> ZERO floating!)
+    // E) Unified 2-Tree Canopy Palette (Asymmetrical Garan-haichi: West Hero Crimson Maples + East Bell Tower + Mountain Pines)
     loadGlbInstances('../assets/models/autumn_maple_red.glb', [
-      // Lush crimson maples rising gracefully behind & flanking the unified vermilion temple wings!
-      { x: -10.4, y: groundY(-10.4, northZ - 7.8, 0.30), z: northZ - 7.8, s: 1.85, ry: 2.4 },
-      { x:  10.8, y: groundY( 10.8, northZ - 8.2, 0.30), z: northZ - 8.2, s: 1.78, ry: 1.1 },
+      // Monumental crimson maples arching gracefully over the low West tiled wall & flanking the East Bell Tower!
+      { x: -10.6, y: groundY(-10.6, northZ - 4.8, 0.28), z: northZ - 4.8, s: 1.92, ry: 2.4 },
+      { x: -15.4, y: groundY(-15.4, northZ - 6.2, 0.28), z: northZ - 6.2, s: 1.72, ry: 0.7 },
+      { x:  17.6, y: groundY( 17.6, northZ - 6.8, 0.28), z: northZ - 6.8, s: 1.76, ry: 1.2 },
       { x: -wallX - 3.8, y: groundY(-wallX - 3.8, -6.4, 0.25), z: -6.4, s: 1.60, ry: 0.3 },
       { x:  wallX + 4.4, y: groundY( wallX + 4.4, -1.0, 0.25), z: -1.0, s: 1.56, ry: 1.8 },
       { x: -wallX - 7.4, y: groundY(-wallX - 7.4,  5.4, 0.25), z:  5.4, s: 1.55, ry: 1.1 },
       { x:  wallX + 7.4, y: groundY( wallX + 7.4,  5.8, 0.25), z:  5.8, s: 1.55, ry: 2.9 },
     ], registerMaple);
     loadGlbInstances('../assets/models/ancient_pine.glb', [
-      // Dark mountain pines deeply rooted behind the unified temple complex & along outer slopes (ZERO floating trunks!)
+      // Dark mountain pines deeply rooted behind the temple & Bell Tower (ZERO floating trunks!)
       { x: -18.5, y: groundY(-18.5, northZ - 9.2, 0.38), z: northZ - 9.2,  s: 1.85, ry: 2.1 },
-      { x:  -5.4, y: groundY( -5.4, northZ - 10.4, 0.38), z: northZ - 10.4, s: 1.92, ry: 0.8 },
-      { x:   5.8, y: groundY(  5.8, northZ - 10.6, 0.38), z: northZ - 10.6, s: 1.88, ry: 3.1 },
-      { x:  18.8, y: groundY( 18.8, northZ - 9.4, 0.38), z: northZ - 9.4,  s: 1.85, ry: 1.4 },
+      { x:  -5.6, y: groundY( -5.6, northZ - 10.6, 0.38), z: northZ - 10.6, s: 1.92, ry: 0.8 },
+      { x:   6.4, y: groundY(  6.4, northZ - 10.8, 0.38), z: northZ - 10.8, s: 1.88, ry: 3.1 },
+      { x:  19.4, y: groundY( 19.4, northZ - 9.8, 0.38), z: northZ - 9.8,  s: 1.85, ry: 1.4 },
       { x: -wallX - 6.8, y: groundY(-wallX - 6.8, -2.2, 0.30), z: -2.2, s: 1.62, ry: 2.9 },
       { x:  wallX + 6.8, y: groundY( wallX + 6.8, -2.4, 0.30), z: -2.4, s: 1.62, ry: 1.7 },
     ]);
@@ -1178,15 +1237,15 @@ export class HD2DRenderer {
       if (l.isPooled) continue;
       const hm = new THREE.SpriteMaterial({
         map: this.warmHaloTex,
-        color: '#FFB85C',
+        color: l.haloTint || '#FFB85C',
         transparent: true,
-        opacity: 0.25,
+        opacity: 0.34,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       const sp = new THREE.Sprite(hm);
       sp.position.copy(l.pos || l.pl.position);
-      const hs = l.isCandle ? 1.05 : 1.75;
+      const hs = l.haloScale || (l.isCandle ? 1.05 : 1.85);
       sp.scale.set(hs, hs, 1);
       this.scene.add(sp);
       l.halo = sp;
@@ -2156,9 +2215,12 @@ export class HD2DRenderer {
       const bh = isMobileLike ? Math.max(128, Math.floor(this.viewH * 0.5)) : this.viewH;
       this.bloomPass.setSize(bw, bh);
     }
-    const blurScale = Math.max(1.0, this.viewW / 960);
-    this.hBlur.uniforms.uDir.value.set(blurScale / Math.max(1, this.viewW), 0);
-    this.vBlur.uniforms.uDir.value.set(0, blurScale / Math.max(1, this.viewH));
+    if (this.vBlur) {
+      this.vBlur.uniforms.uResolution.value.set(Math.max(1, this.viewW), Math.max(1, this.viewH));
+      this.vBlur.uniforms.uTaps.value = isMobileLike ? 14.0 : 24.0;
+      const radiusScale = Math.max(0.85, Math.min(1.4, this.viewW / 1200));
+      this.vBlur.uniforms.uMaxRadius.value = 11.5 * radiusScale;
+    }
 
     this.fxCanvas.width = Math.floor(this.viewW * this.fxDpr);
     this.fxCanvas.height = Math.floor(this.viewH * this.fxDpr);

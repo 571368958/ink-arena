@@ -1,10 +1,14 @@
 """Blender 5.3+: E:\blender\blender.exe -b --factory-startup --python scripts/build_courtyard_assets.py
-Generates cohesive HD-2D temple complex assets sharing 100% identical architectural grammar with vermilion_gate.glb:
-  1. assets/models/temple_wings.glb  — Seamless West & East covered vermilion corridors + matching wing halls (东西连廊配殿)
-                                       physically joining vermilion_gate.glb at x = ±6.2 into ONE unified ancient temple!
-  2. assets/models/valley_hills.glb  — Seamless surrounding autumn foothills using an exact closed-form height function
-                                       mirrored in renderer_hd2d.js so ZERO trees/plants can ever float!
-  3. assets/models/susuki_clump.glb  — Dense grounded multi-blade autumn susuki clump.
+Builds authentic Tang-Song / Kyoto mountain temple (山岳古刹) architecture matching vermilion_gate.glb:
+  1. assets/models/temple_wings.glb  — Compact, historically grounded layout:
+       • Low traditional tiled enclosure walls (黛瓦朱柱矮院墙 / Tsukijibei) flanking the compact central gate
+         so the temple is NO LONGER a stretched 40m box and forest/mountain borrowed scenery breathes above!
+       • Rhythmic glowing lattice peep-windows (暖光花窗) & hanging eaves wall lanterns (挂壁宫灯) for rich bokeh!
+       • Asymmetrical East-side traditional open-timber Bell Tower (古刹重檐钟楼 / Shoro) with 4 inward-canted
+         vermilion pillars, upturned barrel-tile roof, hanging antique bronze bell (梵钟) & warm interior lantern!
+       • Twin bronze fire braziers / incense cauldrons (青铜烈火香炉) flanking the central mountain gate stairs!
+  2. assets/models/valley_hills.glb  — Seamless surrounding autumn foothills synced with renderer_hd2d.js.
+  3. assets/models/susuki_clump.glb  — Grounded multi-blade autumn susuki grass clump.
 """
 from collections import defaultdict
 from math import cos, sin, pi, tau, exp, sqrt
@@ -93,7 +97,6 @@ def export_mesh_parts(mesh_parts, out_path, smooth_mats=()):
 
 
 # ==================== SHARED EXACT TERRAIN HEIGHT FUNCTION ====================
-# Mirrored identically in src/renderer_hd2d.js -> guarantees ZERO floating trees/plants anywhere!
 def sample_valley_height(x, z):
     dx = max(0.0, abs(x) - 17.1)
     dz_n = max(0.0, (-12.4) - z)
@@ -116,21 +119,17 @@ def sample_valley_height(x, z):
         + 0.55 * sin(x * 0.21 - z * 0.17 + 1.1)
     )
     far_rise = (north_hill ** 1.45) * 8.2 + (flank_hill ** 1.55) * 5.8
-    # Keep the unified north temple complex terrace (x in [-20, 20], z in [-19, -12.4]) cleanly level at y ~ 1.24!
     temple_pad = exp(-((x / 20.5) ** 4)) * exp(-(((z + 15.8) / 4.8) ** 2))
     raw_y = -0.12 + ramp * (base_terrace + far_rise + undulation * min(1.0, edge_d / 8.5))
     return raw_y * (1.0 - temple_pad * 0.92) + 1.24 * (temple_pad * 0.92)
 
 
-# ==================== 1. UNIFIED TEMPLE WINGS & VERMILION CORRIDORS ====================
-# Uses the EXACT same material IDs, colors, turned columns, fine warm lattice screens,
-# curved barrel-tile roofs & bronze finials as scripts/build_gate.py!
+# ==================== 1. AUTHENTIC COMPACT MOUNTAIN TEMPLE: LOW TILED WALLS + EAST BELL TOWER + BRAZIERS ====================
 def build_temple_wings():
     reset_scene()
-    rng = Random(736)
     parts = defaultdict(list)
-    STONE, WOOD, GOLD, TILE, GLASS = (
-        'gate_granite', 'gate_lacquer', 'gate_bronze', 'gate_slate', 'gate_paper'
+    STONE, WOOD, GOLD, TILE, GLASS, LAMP = (
+        'gate_granite', 'gate_lacquer', 'gate_bronze', 'gate_slate', 'gate_paper', 'gate_silk'
     )
 
     def face(mat, pts, color, shade=1.0):
@@ -168,7 +167,7 @@ def build_temple_wings():
     def disk(mat, color, x, y, z, r, sides=8):
         face(mat, [(x + r * cos(tau * i / sides), y + r * sin(tau * i / sides), z) for i in range(sides)], color)
 
-    def pipe(mat, color, path, r, sides=6):
+    def pipe(mat, color, path, r, sides=5):
         prev = None
         up = Vector((1, 0, 0) if abs(path[0][2] - path[-1][2]) > 1 else (0, 0, 1))
         for i, p in enumerate(path):
@@ -184,133 +183,230 @@ def build_temple_wings():
             prev = ring
         face(mat, prev, color)
 
-    def add_column(x, z, base_y=1.23, col_h=2.92, col_r=0.26):
-        turned(STONE, 'beb9af', x, base_y, z, [(col_r + 0.14, 0), (col_r + 0.14, 0.15), (col_r + 0.05, 0.22), (col_r + 0.02, 0.36)])
-        turned(WOOD, 'ee4020', x, base_y + 0.34, z, [(col_r, 0), (col_r * 0.91, col_h)], 14)
-        for dy in (0.43, 0.58, col_h + 0.10, col_h + 0.22):
-            turned(GOLD, 'efaa4c', x, base_y + dy, z, [(col_r + 0.015, 0), (col_r + 0.015, 0.05)])
+    def add_hanging_lantern(x, y, z, scale=1.0):
+        """Warm crimson-amber palace lantern matching vermilion_gate.glb SilkLeft/SilkRight."""
+        s = scale
+        turned(LAMP, '6e3216', x, y, z, [(0.025 * s, -0.34 * s), (0.025 * s, 0.0)], 6)
+        turned(LAMP, ['e09331', '752612', 'fcab30'], x, y - 0.34 * s, z,
+               [(0.18 * s, -0.05 * s), (0.16 * s, 0.02 * s), (0.07 * s, 0.09 * s)], 10)
+        turned(LAMP, ['a81804', 'f03208', 'ff7018', 'ff9b2e', 'ff6014', 'c41c06'],
+               x, y - 0.72 * s, z,
+               [(0.14 * s, -0.34 * s), (0.28 * s, -0.24 * s), (0.35 * s, -0.08 * s),
+                (0.35 * s, 0.08 * s), (0.28 * s, 0.24 * s), (0.14 * s, 0.34 * s)], 14)
+        turned(LAMP, ['ffb434', '712613'], x, y - 1.09 * s, z,
+               [(0.10 * s, -0.08 * s), (0.17 * s, 0.04 * s)], 10)
+        turned(LAMP, ['d42608', 'ff8414'], x, y - 1.24 * s, z,
+               [(0.06 * s, -0.22 * s), (0.03 * s, 0.0)], 6)
 
-    def add_lattice_bay(cx, z_front, width, base_y=1.43, glass_h=1.82):
-        """Exact vermilion_gate.glb warm amber-orange gradient shoji lattice bay!"""
-        bands = ('a04b19', 'c97325', 'e58930', 'db832a', 'ba6120', '9b4518')
-        band_h = glass_h / len(bands)
-        y0 = base_y + 0.72
-        for i, tint in enumerate(bands):
-            box(GLASS, tint, cx, y0 + (i + 0.5) * band_h, z_front - 0.10, width - 0.12, band_h, 0.10)
-        # Fine dark-lacquer vertical & horizontal shoji lattice mullions (matching central gate density!)
-        v_count = max(6, int(round(width / 0.28)))
-        for i in range(v_count + 1):
-            mx = cx - width * 0.48 + (width * 0.96) * (i / v_count)
-            box(WOOD, '603023', mx, y0 + glass_h * 0.5, z_front, 0.046, glass_h + 0.06, 0.09)
-        for i in range(7):
-            my = y0 + glass_h * (i / 6.0)
-            box(WOOD, '612717', cx, my, z_front - 0.01, width - 0.06, 0.052, 0.085)
-        # Red lacquer apron & lintel rails
-        for y in (base_y, base_y + 0.66, y0 + glass_h + 0.08):
-            box(WOOD, '9f3120', cx, y, z_front + 0.04, width + 0.12, 0.18, 0.24, 0.02)
-        # Solid red wainscoting panel below lattice
-        box(WOOD, '8e2517', cx, base_y + 0.33, z_front - 0.04, width, 0.54, 0.14)
+    def add_low_tiled_wall(x0, x1, z_wall=-2.25, base_y=1.22):
+        """Authentic Kyoto / Tang-Song low Tsukijibei courtyard enclosure wall (黛瓦朱柱矮院墙).
+        Low height (~2.05m above podium) lets the compact central gate shine & borrowed forest scenery breathe!
+        """
+        cx = (x0 + x1) * 0.5
+        span = abs(x1 - x0)
+        # Weathered granite wall base plinth
+        box(STONE, '969188', cx, base_y + 0.24, z_wall, span, 0.48, 0.72, 0.03)
+        # Warm aged cream-earth / plaster wall body (classic Kyoto/Song contrast against dark tiles & crimson posts!)
+        box(STONE, 'b8aea0', cx, base_y + 1.16, z_wall, span - 0.10, 1.38, 0.54)
+        # Vermilion timber top beam & lower sill trim
+        box(WOOD, '9a2c1c', cx, base_y + 1.88, z_wall, span + 0.16, 0.18, 0.68, 0.02)
+        box(WOOD, '7d2216', cx, base_y + 0.50, z_wall, span + 0.08, 0.12, 0.62)
 
-    def add_barrel_roof(x0, x1, eave_y, ridge_h, z_front, depth, flare_left=0.0, flare_right=0.0):
-        """Exact vermilion_gate.glb curved slate roof with cylindrical barrel tiles (筒瓦) & gold trim!"""
-        span = x1 - x0
-        ribs = max(12, int(round(span / 0.31)))
-        def pt(i, j):
-            frac = i / ribs
-            u = j / 6.0
-            x = x0 + span * frac
-            # Subtle eaves corner flare only at outer free ends!
-            fl = flare_left * ((1.0 - frac) ** 4) + flare_right * (frac ** 4)
-            y = eave_y + fl + ridge_h * (u ** 1.85)
-            z = z_front - depth * u
-            return (x, y, z)
+        # Rhythmic vermilion timber pilasters dividing wall into clean bays + small warm glowing lattice peep-windows!
+        bays = max(2, int(round(span / 4.2)))
+        bay_w = span / bays
+        for i in range(bays + 1):
+            px = x0 + i * bay_w
+            box(WOOD, 'b5321a', px, base_y + 1.18, z_wall, 0.24, 1.48, 0.64, 0.02)
+            box(GOLD, 'd69a44', px, base_y + 1.82, z_wall + 0.33, 0.16, 0.08, 0.03)
 
-        for i in range(ribs + 1):
-            path = [pt(i, j) for j in range(7)]
-            pipe(TILE, '8d8d90', path, 0.078, 6)
-            px, py, pz = path[0]
-            disk(GOLD, 'cc9247', px, py, pz + 0.012, 0.045)
-            if i < ribs:
-                for j in range(6):
-                    face(TILE, [path[j], pt(i + 1, j), pt(i + 1, j + 1), path[j + 1]], '5c5e64')
-                a, b = path[0], pt(i + 1, 0)
-                face(WOOD, [(a[0], a[1] - 0.19, a[2]), (b[0], b[1] - 0.19, b[2]), b, a], '5e2719')
-        pipe(GOLD, 'edab4d', [(x, y - 0.14, z + 0.02) for x, y, z in (pt(i, 0) for i in range(ribs + 1))], 0.032)
-        pipe(TILE, '686160', [pt(i, 6) for i in range(ribs + 1)], 0.145)
+        for i in range(bays):
+            bx = x0 + (i + 0.5) * bay_w
+            # Small authentic recessed temple flower-lattice window (花窗) emitting warm amber bokeh glow!
+            box(GLASS, 'f5a53c', bx, base_y + 1.24, z_wall + 0.24, 1.12, 0.64, 0.08)
+            box(WOOD, '5a2216', bx, base_y + 1.58, z_wall + 0.28, 1.24, 0.08, 0.09)
+            box(WOOD, '5a2216', bx, base_y + 0.90, z_wall + 0.28, 1.24, 0.08, 0.09)
+            for mx in (-0.56, -0.19, 0.19, 0.56):
+                box(WOOD, '5a2216', bx + mx, base_y + 1.24, z_wall + 0.28, 0.055, 0.68, 0.08)
+            box(WOOD, '5a2216', bx, base_y + 1.24, z_wall + 0.28, 1.16, 0.05, 0.08)
+            # Warm hanging eaves wall lantern centered above alternate bays!
+            if i % 2 == 0:
+                box(WOOD, '8b2718', bx, base_y + 2.02, z_wall + 0.56, 0.10, 0.10, 0.64)
+                add_hanging_lantern(bx, base_y + 1.98, z_wall + 0.80, scale=0.68)
 
-    # Build BOTH symmetrical connected temple wings (Left s = -1, Right s = +1) anchored straight to central gate (x = ±6.2)!
-    for s in (-1, 1):
-        # 1. Continuous granite stone foundation podium joining seamlessly to central gate podium (x = ±6.2..±19.4)
-        cx_pod = s * 12.8
-        box(STONE, '99968d', cx_pod, 0.62, -4.55, 13.4, 1.24, 5.95, 0.04)
+        # Sloped double-sided curved dark slate barrel-tile wall coping roof (黛瓦墙檐)
+        eave_y = base_y + 2.04
+        ridge_y = base_y + 2.58
+        ribs = max(14, int(round(span / 0.38)))
+        for side_z in (1, -1):
+            def wpt(i, j):
+                frac = i / ribs
+                u = j / 3.0
+                x = x0 + span * frac
+                y = eave_y + (ridge_y - eave_y) * (u ** 1.35)
+                z = z_wall + side_z * (0.94 * (1.0 - u))
+                return (x, y, z)
+            for i in range(ribs + 1):
+                path = [wpt(i, j) for j in range(4)]
+                pipe(TILE, '82848a', path, 0.058, 5)
+                if side_z > 0:
+                    px, py, pz = path[0]
+                    disk(GOLD, 'c99044', px, py, pz + 0.01, 0.036, 6)
+                if i < ribs:
+                    for j in range(3):
+                        pts = [path[j], wpt(i + 1, j), wpt(i + 1, j + 1), path[j + 1]]
+                        face(TILE, pts if side_z > 0 else pts[::-1], '55585f')
+        # Top tile ridge capping beam
+        pipe(TILE, '626063', [(x0, ridge_y + 0.04, z_wall), (x1, ridge_y + 0.04, z_wall)], 0.11, 6)
 
-        # 2. Covered Vermilion Connecting Corridor (朱漆连廊: x = ±6.1..±10.6)
-        corr_cx = s * 8.35
-        # Solid deep-crimson back hall wall behind corridor
-        box(WOOD, '462423', corr_cx, 2.75, -4.75, 4.65, 3.05, 3.65)
-        add_lattice_bay(corr_cx, -2.55, 4.10, base_y=1.40, glass_h=1.55)
-        add_column(s * 8.35, -2.18, base_y=1.23, col_h=2.55, col_r=0.23)
-        # Corridor front beam + bracket eaves
-        box(WOOD, 'b43417', corr_cx, 3.92, -2.25, 4.75, 0.34, 0.62)
-        for bx in (s * 7.1, s * 8.35, s * 9.6):
-            box(WOOD, 'ce4021', bx, 4.10, -2.05, 0.44, 0.18, 0.95)
-            box(GOLD, 'd4933c', bx, 4.10, -1.56, 0.20, 0.07, 0.03)
-        # Corridor low wooden veranda balustrade
-        box(WOOD, '9f3120', corr_cx, 1.72, -1.96, 4.45, 0.10, 0.12)
-        box(WOOD, '7a2315', corr_cx, 1.48, -1.96, 4.45, 0.07, 0.08)
-        # Corridor curved barrel-tile roof tucked cleanly under the central gate & side hall eaves!
-        cx0, cx1 = (6.0, 10.75) if s > 0 else (-10.75, -6.0)
-        add_barrel_roof(cx0, cx1, eave_y=4.34, ridge_h=1.18, z_front=-0.85, depth=3.85)
+    def add_bell_tower(cx, cz, base_y=1.24):
+        """Traditional Open-Timber 2-Tier Mountain Temple Bell Tower (东侧古刹钟楼 / Shoro)
+        Compact square footprint (4.6m x 4.6m), rising proudly above the east tiled wall!
+        """
+        # 1. Stepped battered granite stone platform (石台基)
+        box(STONE, '969188', cx, base_y + 0.65, cz, 5.4, 1.30, 5.4, 0.06)
+        box(STONE, 'b2aba0', cx, base_y + 1.36, cz, 4.9, 0.18, 4.9, 0.04)
+        deck_y = base_y + 1.46
 
-        # 3. Matching Vermilion Side Wing Hall (东西配殿: x = ±10.5..±18.9)
-        hall_cx = s * 14.7
-        box(WOOD, '462423', hall_cx, 3.00, -4.55, 8.45, 3.55, 4.45)
-        # Twin ornate vermilion side-hall doors in center of wing hall
-        for ds in (-1, 1):
-            for i in range(4):
-                box(WOOD, rng.choice(['c0331d', 'a62c15', 'bb2b18']),
-                    hall_cx + ds * (0.14 + i * 0.27), 2.78, -2.28, 0.26, 2.86, 0.18, 0.015)
-            for y in (1.56, 2.04, 3.56, 4.02):
-                box(WOOD, '8c2416', hall_cx + ds * 0.56, y, -2.16, 1.06, 0.12, 0.09)
-                for i in range(3):
-                    disk(GOLD, 'ffc16a', hall_cx + ds * (0.24 + i * 0.30), y, -2.11, 0.042)
-            # Brass door ring
-            disk(GOLD, 'ffbc51', hall_cx + ds * 0.34, 2.82, -2.11, 0.17, 10)
-            disk(GOLD, '6a270c', hall_cx + ds * 0.34, 2.82, -2.10, 0.11, 10)
+        # 2. Four sturdy inward-inclined (侧脚) cylindrical vermilion columns with bronze collars!
+        p_off = 1.85
+        col_h = 3.25
+        for sx in (-1, 1):
+            for sz in (-1, 1):
+                bx, bz = cx + sx * p_off, cz + sz * p_off
+                turned(STONE, 'beb9af', bx, deck_y, bz, [(0.36, 0), (0.36, 0.14), (0.28, 0.24)], 10)
+                # Slight inward cant at top (real Tang/Kyoto shoro engineering!)
+                rings = []
+                for k in range(4):
+                    u = k / 3.0
+                    rx = bx - sx * 0.10 * u
+                    rz = bz - sz * 0.10 * u
+                    r = 0.24 - 0.025 * u
+                    rings.append([(rx + r * cos(tau * i / 12), deck_y + 0.22 + u * col_h, rz + r * sin(tau * i / 12)) for i in range(12)])
+                for lo, hi in zip(rings, rings[1:]):
+                    for i in range(12):
+                        j = (i + 1) % 12
+                        face(WOOD, [lo[i], hi[i], hi[j], lo[j]], 'ee4020')
+                turned(GOLD, 'efaa4c', bx - sx * 0.09, deck_y + col_h, bz - sz * 0.09, [(0.24, 0), (0.24, 0.07)], 12)
 
-        # Two glowing warm-orange fine shoji lattice bays flanking the wing hall doors!
-        add_lattice_bay(hall_cx - 2.65, -2.25, 2.48, base_y=1.43, glass_h=1.84)
-        add_lattice_bay(hall_cx + 2.65, -2.25, 2.48, base_y=1.43, glass_h=1.84)
+        # Low vermilion timber parapet around the open belfry deck
+        for sz in (-1, 1):
+            box(WOOD, '9a2c1c', cx, deck_y + 0.62, cz + sz * p_off, p_off * 2.0, 0.12, 0.12)
+            box(WOOD, '741f14', cx, deck_y + 0.34, cz + sz * p_off, p_off * 2.0, 0.08, 0.09)
+        for sx in (-1, 1):
+            box(WOOD, '9a2c1c', cx + sx * p_off, deck_y + 0.62, cz, 0.12, 0.12, p_off * 2.0)
+            box(WOOD, '741f14', cx + sx * p_off, deck_y + 0.34, cz, 0.09, 0.08, p_off * 2.0)
 
-        # Four cylindrical turned vermilion columns with stone drum bases & gold bands!
-        for off in (-3.95, -1.28, 1.28, 3.95):
-            add_column(hall_cx + off, -1.96, base_y=1.23, col_h=2.92, col_r=0.26)
+        # Upper tie beams & dougong brackets supporting the sweeping hip-and-gable roof
+        beam_y = deck_y + col_h + 0.28
+        for sz in (-1, 1):
+            box(WOOD, 'b43417', cx, beam_y, cz + sz * (p_off - 0.10), 4.1, 0.32, 0.36)
+        for sx in (-1, 1):
+            box(WOOD, 'b43417', cx + sx * (p_off - 0.10), beam_y, cz, 0.36, 0.32, 4.1)
+        # Cross beam holding the bronze bell
+        box(WOOD, '7d2216', cx, beam_y + 0.06, cz, 3.8, 0.28, 0.32)
 
-        # Wing hall lintel beam, gilded plaque & dougong eaves brackets
-        box(WOOD, 'b43417', hall_cx, 4.30, -2.02, 8.75, 0.38, 0.68)
-        for i in range(-3, 4):
-            bx = hall_cx + i * 1.24
-            for j in range(2):
-                box(WOOD, 'ce4021', bx, 4.48 + j * 0.12, -1.86 + j * 0.14, 0.40 + j * 0.24, 0.14, 0.98 + j * 0.34)
-                box(GOLD, 'd4933c', bx, 4.48 + j * 0.12, -1.36 + j * 0.31, 0.21, 0.068, 0.03)
-        # Gold-framed dark-lacquer plaque over wing hall doorway
-        box(GOLD, 'f6b654', hall_cx, 4.26, -1.62, 1.86, 0.44, 0.11)
-        box(WOOD, '451b12', hall_cx, 4.26, -1.56, 1.76, 0.36, 0.05)
+        # 3. Sculpted Antique Bronze Temple Bell (梵钟) suspended in center + warm golden interior lanterns!
+        turned(GOLD, '5a4b34', cx, beam_y - 0.24, cz, [(0.12, 0.0), (0.14, 0.26)], 8)  # bell hanger
+        turned(GOLD, ['7b6742', '9c824e', '6f5c3a', '8e7647', 'c29d52'],
+               cx, deck_y + 1.15, cz,
+               [(0.72, 0.0), (0.68, 0.35), (0.62, 0.85), (0.56, 1.35), (0.42, 1.65), (0.14, 1.82)], 16)
+        # Warm glowing interior amber lantern illuminating the bronze bell from within (gorgeous upper bokeh beacon!)
+        add_hanging_lantern(cx - 1.15, beam_y - 0.12, cz + 1.15, scale=0.72)
+        add_hanging_lantern(cx + 1.15, beam_y - 0.12, cz + 1.15, scale=0.72)
 
-        # Wing hall curved barrel-tile roof with outer upturned bronze horn finial!
-        hx0, hx1 = (10.15, 19.35) if s > 0 else (-19.35, -10.15)
-        add_barrel_roof(
-            hx0, hx1,
-            eave_y=4.82,
-            ridge_h=1.42,
-            z_front=-0.38,
-            depth=4.35,
-            flare_left=0.58 if s < 0 else 0.14,
-            flare_right=0.58 if s > 0 else 0.14,
-        )
-        # Upturned bronze eaves tip at outer corner
-        outer_x = s * 19.35
-        pipe(GOLD, 'd79836', [(outer_x, 5.40, -0.38), (outer_x + s * 0.18, 5.56, -0.38), (outer_x + s * 0.22, 5.78, -0.38)], 0.055)
+        # 4. Sweeping Upturned Square Hip-and-Gable Barrel-Tile Roof (重檐钟楼飞檐)
+        eave_y = beam_y + 0.42
+        ridge_y = eave_y + 2.35
+        hw_bot, hd_bot = 3.65, 3.65
+        hw_top, hd_top = 1.45, 0.16
+        steps = 5
+
+        def rpt(u, v):
+            sag = sin(u * pi) * 0.28
+            y = ridge_y + (eave_y - ridge_y) * u - sag
+            hw = hw_top + (hw_bot - hw_top) * (u ** 0.90)
+            hd = hd_top + (hd_bot - hd_top) * (u ** 0.90)
+            lift = 0.44 * (u ** 3.2) * (abs(v) ** 2.4)
+            return hw, hd, y + lift
+
+        # Front & Back slopes with rib lines
+        for sz in (1, -1):
+            for iu in range(steps):
+                u0, u1 = iu / steps, (iu + 1) / steps
+                for iv in range(-4, 4):
+                    v0, v1 = iv / 4.0, (iv + 1) / 4.0
+                    hw0, hd0, y00 = rpt(u0, v0)
+                    _, _, y01 = rpt(u0, v1)
+                    hw1, hd1, y10 = rpt(u1, v0)
+                    _, _, y11 = rpt(u1, v1)
+                    p00 = (cx + v0 * hw0, y00, cz + sz * hd0)
+                    p01 = (cx + v1 * hw0, y01, cz + sz * hd0)
+                    p11 = (cx + v1 * hw1, y11, cz + sz * hd1)
+                    p10 = (cx + v0 * hw1, y10, cz + sz * hd1)
+                    face(TILE, [p00, p10, p11, p01] if sz > 0 else [p00, p01, p11, p10], '5c5e64')
+            # Prominent barrel-tile ribs on front slope
+            if sz > 0:
+                for iv in range(-6, 7):
+                    v = iv / 6.0
+                    rib = [(cx + v * rpt(u / 4.0, v)[0], rpt(u / 4.0, v)[2] + 0.04, cz + rpt(u / 4.0, v)[1]) for u in range(5)]
+                    pipe(TILE, '8a8c90', rib, 0.055, 5)
+                    disk(GOLD, 'd19644', rib[-1][0], rib[-1][1], rib[-1][2] + 0.015, 0.042, 6)
+
+        # Left & Right hip slopes
+        for sx in (-1, 1):
+            for iu in range(steps):
+                u0, u1 = iu / steps, (iu + 1) / steps
+                for iv in range(-3, 3):
+                    v0, v1 = iv / 3.0, (iv + 1) / 3.0
+                    hw0, hd0, y00 = rpt(u0, v0)
+                    _, _, y01 = rpt(u0, v1)
+                    hw1, hd1, y10 = rpt(u1, v0)
+                    _, _, y11 = rpt(u1, v1)
+                    p00 = (cx + sx * hw0, y00, cz + v0 * hd0)
+                    p01 = (cx + sx * hw0, y01, cz + v1 * hd0)
+                    p11 = (cx + sx * hw1, y11, cz + v1 * hd1)
+                    p10 = (cx + sx * hw1, y10, cz + v0 * hd1)
+                    face(TILE, [p00, p01, p11, p10] if sx > 0 else [p00, p10, p11, p01], '55575d')
+
+        # Main ridge + gilded finials (鸱吻) + gold upturned corner horns
+        pipe(TILE, '686160', [(cx - hw_top - 0.1, ridge_y + 0.08, cz), (cx + hw_top + 0.1, ridge_y + 0.08, cz)], 0.15, 6)
+        for sx in (-1, 1):
+            box(GOLD, 'e6ad4c', cx + sx * (hw_top + 0.12), ridge_y + 0.34, cz, 0.22, 0.42, 0.22, 0.03)
+            # Front upturned bronze eaves tips
+            _, _, cy = rpt(1.0, 1.0)
+            pipe(GOLD, 'e0a13e', [
+                (cx + sx * hw_bot, cy, cz + hd_bot),
+                (cx + sx * (hw_bot + 0.18), cy + 0.18, cz + hd_bot + 0.12),
+                (cx + sx * (hw_bot + 0.22), cy + 0.40, cz + hd_bot + 0.16),
+            ], 0.052, 5)
+
+    def add_bronze_brazier(x, y, z):
+        """Ornate Temple Bronze Fire Brazier / Incense Cauldron (青铜烈火香炉) with glowing ember bowl!"""
+        # 3 bronze tripod legs
+        for k in range(3):
+            a = tau * k / 3.0 + 0.3
+            lx, lz = x + cos(a) * 0.28, z + sin(a) * 0.28
+            turned(GOLD, '4a3e2c', lx, y, lz, [(0.075, 0), (0.06, 0.42)], 6)
+        # Main rounded bronze cauldron belly
+        turned(GOLD, ['3e3426', '5e4f36', '8a7246', '544630'],
+               x, y + 0.36, z,
+               [(0.22, 0.0), (0.44, 0.14), (0.48, 0.34), (0.40, 0.48), (0.48, 0.54)], 12)
+        # Glowing incandescent fiery ember coal mound inside cauldron!
+        turned(LAMP, ['ff4c0a', 'ff9b24', 'ffe37a'],
+               x, y + 0.84, z,
+               [(0.34, 0.0), (0.28, 0.12), (0.14, 0.22), (0.02, 0.26)], 10)
+
+    # 1. Flanking Low Traditional Tiled Courtyard Walls (compact & authentic — NO 40m long hall!)
+    add_low_tiled_wall(-18.2, -6.25, z_wall=-2.25, base_y=1.22)
+    add_low_tiled_wall(  6.25, 18.2, z_wall=-2.25, base_y=1.22)
+
+    # 2. Asymmetrical East-Side Open-Timber Bell Tower (东侧重檐钟楼) rising behind the low east tiled wall!
+    add_bell_tower(cx=12.4, cz=-6.2, base_y=1.24)
+
+    # 3. Twin Bronze Fire Braziers flanking the central gate stone steps!
+    add_bronze_brazier(-5.2, 0.0, 0.85)
+    add_bronze_brazier( 5.2, 0.0, 0.85)
 
     export_mesh_parts(parts, OUT_DIR / 'temple_wings.glb')
 
@@ -327,9 +423,9 @@ def build_valley_hills():
     def sample_color(x, y, z):
         moss = 0.5 + 0.5 * sin(x * 0.23 + z * 0.19)
         elev = max(0.0, min(1.0, (y - 0.9) / 6.5))
-        c_earth = (0.28, 0.22, 0.17)
-        c_moss = (0.19, 0.22, 0.15)
-        c_ridge = (0.13, 0.16, 0.18)
+        c_earth = (0.26, 0.20, 0.16)
+        c_moss = (0.18, 0.21, 0.14)
+        c_ridge = (0.12, 0.15, 0.18)
         r = (c_earth[0] * (1 - moss * 0.48) + c_moss[0] * (moss * 0.48)) * (1 - elev * 0.65) + c_ridge[0] * (elev * 0.65)
         g = (c_earth[1] * (1 - moss * 0.48) + c_moss[1] * (moss * 0.48)) * (1 - elev * 0.65) + c_ridge[1] * (elev * 0.65)
         b = (c_earth[2] * (1 - moss * 0.48) + c_moss[2] * (moss * 0.48)) * (1 - elev * 0.65) + c_ridge[2] * (elev * 0.65)
@@ -366,118 +462,7 @@ def build_valley_hills():
     export_mesh_parts(parts, OUT_DIR / 'valley_hills.glb', smooth_mats=('valley_terrain',))
 
 
-# ==================== 3. SCULPTED NATURAL AUTUMN SUSUKI CLUMP ====================
-def build_susuki_clump():
-    reset_scene()
-    rng = Random(918)
-    parts = defaultdict(list)
-
-    def add_blade(base_x, base_z, yaw, length, width, arch, lean_x, c_base, c_mid, c_tip):
-        segs = 4
-        dx, dz = cos(yaw), sin(yaw)
-        px, pz = -dz, dx
-        prev_l = prev_r = prev_c = None
-        for i in range(segs + 1):
-            u = i / segs
-            r_out = length * (0.28 * u + 0.72 * arch * (u ** 1.45))
-            y = length * (1.10 * u - 0.46 * arch * (u ** 2.15))
-            w = width * (1.0 - 0.85 * (u ** 1.3)) * (0.75 + 0.35 * sin(u * pi))
-            cx = base_x + dx * r_out + lean_x * (u ** 1.9)
-            cz = base_z + dz * r_out
-            p_l = (cx - px * w, max(-0.08, y), cz - pz * w)
-            p_r = (cx + px * w, max(-0.08, y), cz + pz * w)
-            if u < 0.5:
-                k = u * 2.0
-                col = tuple(c_base[j] * (1 - k) + c_mid[j] * k for j in range(3))
-            else:
-                k = (u - 0.5) * 2.0
-                col = tuple(c_mid[j] * (1 - k) + c_tip[j] * k for j in range(3))
-            if prev_l is not None:
-                parts['susuki_foliage'].append((
-                    [prev_l, prev_r, p_r, p_l],
-                    (prev_c, prev_c, col, col),
-                    1.0,
-                    [(0, (i - 1) / segs), (1, (i - 1) / segs), (1, u), (0, u)],
-                ))
-            prev_l, prev_r, prev_c = p_l, p_r, col
-
-    def add_plume_stalk(base_x, base_z, yaw, height, arch, lean_x):
-        c_stem_b = hex_to_linear('383526')
-        c_stem_t = hex_to_linear('685d44')
-        c_plume_b = hex_to_linear('8a7a5c')
-        c_plume_m = hex_to_linear('b5a587')
-        c_plume_t = hex_to_linear('cec3ac')
-        add_blade(base_x, base_z, yaw, height * 0.70, 0.022, arch * 0.65, lean_x * 0.7, c_stem_b, c_stem_t, c_plume_b)
-        u_start = 0.66
-        dx, dz = cos(yaw), sin(yaw)
-        r0 = height * (0.24 * u_start + 0.55 * arch * (u_start ** 1.45))
-        y0 = height * (1.02 * u_start - 0.36 * arch * (u_start ** 2.15))
-        sx = base_x + dx * r0 + lean_x * 0.52
-        sz = base_z + dz * r0
-        plume_len = height * 0.40
-        for fin in range(3):
-            fyaw = yaw + fin * (pi / 3.0)
-            px, pz = -sin(fyaw), cos(fyaw)
-            segs = 4
-            prev_l = prev_r = prev_c = None
-            for i in range(segs + 1):
-                u = i / segs
-                env = sin(u * pi) ** 0.72
-                w = 0.060 * env + 0.005
-                cx = sx + (dx * 0.24 * plume_len + lean_x * 0.48) * (u ** 1.2)
-                cz = sz + (dz * 0.24 * plume_len) * (u ** 1.2)
-                cy = y0 + plume_len * (u * 0.90 - 0.16 * (u ** 2))
-                p_l = (cx - px * w, cy, cz - pz * w)
-                p_r = (cx + px * w, cy, cz + pz * w)
-                col = tuple(
-                    (c_plume_b[j] * (1 - u * 2) + c_plume_m[j] * (u * 2)) if u < 0.5
-                    else (c_plume_m[j] * (1 - (u - 0.5) * 2) + c_plume_t[j] * ((u - 0.5) * 2))
-                    for j in range(3)
-                )
-                if prev_l is not None:
-                    parts['susuki_foliage'].append((
-                        [prev_l, prev_r, p_r, p_l],
-                        (prev_c, prev_c, col, col),
-                        1.0,
-                        [(0, (i - 1) / segs), (1, (i - 1) / segs), (1, u), (0, u)],
-                    ))
-                prev_l, prev_r, prev_c = p_l, p_r, col
-
-    # Deeply rooted mossy root mound (extends to y=-0.12 so clumps NEVER float on sloped banks!)
-    mound_sides = 8
-    mound_r = 0.36
-    c_mound_b = hex_to_linear('26231a')
-    c_mound_t = hex_to_linear('3e3d28')
-    top_pt = (0.0, 0.12, 0.0)
-    for i in range(mound_sides):
-        a0, a1 = tau * i / mound_sides, tau * (i + 1) / mound_sides
-        p0 = (cos(a0) * mound_r, -0.12, sin(a0) * mound_r)
-        p1 = (cos(a1) * mound_r, -0.12, sin(a1) * mound_r)
-        parts['susuki_foliage'].append(([p0, p1, top_pt], (c_mound_b, c_mound_b, c_mound_t), 1.0, [(0, 0), (1, 0), (0.5, 1)]))
-
-    leaf_palettes = [
-        (hex_to_linear('26291c'), hex_to_linear('4b4c2d'), hex_to_linear('7a6b42')),
-        (hex_to_linear('2c261c'), hex_to_linear('56462e'), hex_to_linear('8c6d44')),
-        (hex_to_linear('232820'), hex_to_linear('3c452e'), hex_to_linear('686541')),
-    ]
-    for i in range(28):
-        ang = tau * (i / 28.0) + rng.uniform(-0.14, 0.14)
-        rad = rng.uniform(0.03, 0.24)
-        cb, cm, ct = rng.choice(leaf_palettes)
-        add_blade(cos(ang) * rad, sin(ang) * rad, ang, rng.uniform(0.50, 0.98), rng.uniform(0.032, 0.052),
-                  rng.uniform(0.55, 1.05), rng.uniform(0.12, 0.28), cb, cm, ct)
-
-    for i in range(8):
-        ang = tau * (i / 8.0) + rng.uniform(-0.22, 0.22)
-        rad = rng.uniform(0.02, 0.16)
-        add_plume_stalk(cos(ang) * rad, sin(ang) * rad, ang, rng.uniform(0.88, 1.28),
-                        rng.uniform(0.38, 0.68), rng.uniform(0.18, 0.36))
-
-    export_mesh_parts(parts, OUT_DIR / 'susuki_clump.glb')
-
-
 if __name__ == '__main__':
     build_temple_wings()
     build_valley_hills()
-    build_susuki_clump()
-    print('[Blender] Unified temple wings, synced valley hills & susuki clumps built successfully!')
+    print('[Blender] Compact mountain temple walls, east bell tower, braziers & hills exported!')
