@@ -564,8 +564,8 @@ export const PIXEL_SPRITE_URLS = {
   pk_heal: pxUrl('pk_heal'),
 };
 
-// The bull's marching strip and still frame both point left in the source art.
-const ENEMY_SPRITE_NATIVE_FACING = { dasher: -1 };
+// The bull (dasher) and red ogre (brute / elite) marching strips and still frames face left in the source art.
+const ENEMY_SPRITE_NATIVE_FACING = { dasher: -1, brute: -1, elite: -1 };
 
 export function shouldFlipEnemySpriteX(kind, faceDir) {
   return faceDir !== (ENEMY_SPRITE_NATIVE_FACING[kind] ?? 1);

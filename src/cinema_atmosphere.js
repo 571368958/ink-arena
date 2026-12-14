@@ -138,7 +138,6 @@ export class CinemaAtmosphere {
     this.buildSkyBackdrop();
     this.buildLayeredMountains();
     this.buildDistantBirds();
-    this.buildPampasGrass();
     this.buildWindRibbons();
     this.buildStormRain();
     this.buildPuddleRipples();
@@ -339,154 +338,7 @@ export class CinemaAtmosphere {
     }
   }
 
-  // 4. Single-Draw-Call Instanced Wind-Swept Pampas Grass (纤细自然芒草浪 — delicate arching plumes!)
-  buildPampasGrass() {
-    // Graceful slender arching reed blade + soft wispy plume (naturally curved, never spiky triangles!)
-    const segs = 6;
-    const positions = [];
-    const uvs = [];
-    const indices = [];
-    for (let i = 0; i <= segs; i++) {
-      const v = i / segs;
-      const y = v * 1.38;
-      // Slender stem widening gently into a soft tapered plume tip
-      const halfW = v < 0.58
-        ? (0.024 * (1.0 - v * 0.25))
-        : (0.056 * Math.sin(((v - 0.52) / 0.48) * Math.PI));
-      const archX = v * v * 0.42;
-      const curveZ = v * v * 0.14;
-      positions.push(archX - halfW, y, curveZ, archX + halfW, y, curveZ);
-      uvs.push(0, v, 1, v);
-      if (i < segs) {
-        const b = i * 2;
-        indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    geo.setIndex(indices);
-    geo.computeVertexNormals();
-
-    this.grassUniforms = {
-      uTime: { value: 0 },
-      uWindStrength: { value: 1.0 },
-      uBaseColor: { value: SKY_PALETTES.noon.grassBase.clone() },
-      uTipColor: { value: SKY_PALETTES.noon.grassTip.clone() },
-      uFogColor: { value: new THREE.Color('#8BA4BD') },
-      uFogNear: { value: 34.0 },
-      uFogFar: { value: 84.0 },
-    };
-
-    const mat = new THREE.ShaderMaterial({
-      uniforms: this.grassUniforms,
-      vertexShader: `
-        uniform float uTime;
-        uniform float uWindStrength;
-        varying vec2 vUv;
-        varying float vFogDepth;
-        varying float vPlumeGlow;
-        void main() {
-          vUv = uv;
-          vec3 pos = position;
-          vec4 instOrigin = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-          float bendFactor = uv.y * uv.y;
-          float gust = sin(uTime * 2.15 - instOrigin.x * 0.28 - instOrigin.z * 0.15)
-                     + 0.42 * sin(uTime * 3.8 - instOrigin.x * 0.54 + instOrigin.z * 0.22);
-          float leanX = (0.34 + 0.28 * gust) * uWindStrength * bendFactor;
-          float leanZ = (0.08 + 0.09 * cos(uTime * 1.9 + instOrigin.x * 0.3)) * uWindStrength * bendFactor;
-          pos.x += leanX;
-          pos.z += leanZ;
-          pos.y -= abs(leanX) * 0.26;
-
-          vec4 wp = modelMatrix * instanceMatrix * vec4(pos, 1.0);
-          vec4 mv = viewMatrix * wp;
-          vFogDepth = -mv.z;
-          vPlumeGlow = smoothstep(0.55, 0.96, uv.y) * (0.72 + 0.20 * gust);
-          gl_Position = projectionMatrix * mv;
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uBaseColor;
-        uniform vec3 uTipColor;
-        uniform vec3 uFogColor;
-        uniform float uFogNear;
-        uniform float uFogFar;
-        varying vec2 vUv;
-        varying float vFogDepth;
-        varying float vPlumeGlow;
-        void main() {
-          float edge = abs(vUv.x - 0.5) * 2.0;
-          // Feathered translucent edges so plumes look organic & painterly
-          float feather = smoothstep(1.0, 0.12, edge) * smoothstep(1.0, 0.88, vUv.y);
-          if (feather < 0.08) discard;
-          vec3 col = mix(uBaseColor, uTipColor, vPlumeGlow * 0.82);
-          float fogFactor = smoothstep(uFogNear, uFogFar, vFogDepth);
-          col = mix(col, uFogColor, fogFactor * 0.84);
-          gl_FragColor = vec4(col, feather * 0.78);
-        }
-      `,
-      side: THREE.DoubleSide,
-      transparent: true,
-      depthWrite: false,
-    });
-
-    // Place pampas grass clusters purely along OUTER courtyard perimeter, broken north ridge & foreground blur edge!
-    // ZERO blades inside the playable combat flagstones!
-    const spots = [];
-    const addClump = (cx, cz, baseY, blades, spread, scaleMin, scaleMax, isFgSilhouette = false) => {
-      for (let i = 0; i < blades; i++) {
-        const ang = (i / blades) * Math.PI * 2 + (i * 1.7);
-        const rad = Math.sqrt((i + 0.5) / blades) * spread;
-        const x = cx + Math.cos(ang) * rad;
-        const z = cz + Math.sin(ang) * rad * 0.85;
-        const sc = scaleMin + ((i * 37 % 100) / 100) * (scaleMax - scaleMin);
-        const ry = ((i * 73 % 100) / 100) * Math.PI * 2;
-        spots.push({ x, y: baseY, z, sc, ry, isFgSilhouette });
-      }
-    };
-
-    const dense = this.isMobile ? 0.65 : 1.0;
-    const n = (v) => Math.max(3, Math.round(v * dense));
-
-    // North-Right open misty valley ridge (sweeping Ghost of Tsushima horizon grass!)
-    addClump(7.8, this.northZ - 0.6, 1.15, n(12), 2.0, 0.85, 1.35);
-    addClump(11.6, this.northZ - 0.8, 0.92, n(14), 2.4, 0.95, 1.48);
-    addClump(15.2, this.northZ - 1.2, 0.88, n(12), 2.2, 0.90, 1.45);
-    addClump(5.4, this.northZ + 0.55, 0.0, n(8), 1.3, 0.70, 1.08);
-    // North-Left beside temple wall & old crimson maple
-    addClump(-6.4, this.northZ + 0.55, 0.0, n(8), 1.4, 0.72, 1.12);
-    addClump(-10.8, this.northZ - 0.9, 1.45, n(10), 2.0, 0.85, 1.32);
-    addClump(-15.0, this.northZ + 0.55, 0.0, n(8), 1.4, 0.74, 1.12);
-    // East & West outer stone wall terraces
-    for (const zPos of [-7.8, -3.2, 2.2, 7.6, 10.6]) {
-      addClump(-this.wallX - 1.8, zPos, 0.90, n(9), 1.8, 0.82, 1.36);
-      addClump(this.wallX + 1.8, zPos, 0.90, n(9), 1.8, 0.82, 1.36);
-    }
-    // South outer parapet & subtle out-of-focus foreground silhouette blades (Image 1 depth sandwich, zero combat block!)
-    addClump(-14.2, this.southWallZ + 1.4, 0.0, n(10), 2.2, 1.05, 1.55, true);
-    addClump(-9.2, this.southWallZ + 1.5, 0.0, n(9), 1.9, 0.95, 1.45, true);
-    addClump(-4.8, this.southWallZ + 1.6, 0.0, n(7), 1.5, 0.88, 1.28, true);
-    addClump(4.8, this.southWallZ + 1.6, 0.0, n(7), 1.5, 0.88, 1.28, true);
-    addClump(9.6, this.southWallZ + 1.5, 0.0, n(9), 1.9, 0.95, 1.45, true);
-    addClump(14.6, this.southWallZ + 1.4, 0.0, n(10), 2.2, 1.05, 1.55, true);
-
-    this.pampasMesh = new THREE.InstancedMesh(geo, mat, spots.length);
-    const dummy = new THREE.Object3D();
-    for (let i = 0; i < spots.length; i++) {
-      const s = spots[i];
-      dummy.position.set(s.x, s.y, s.z);
-      dummy.rotation.set(0, s.ry, 0);
-      dummy.scale.set(s.sc * 0.92, s.sc, s.sc * 0.92);
-      dummy.updateMatrix();
-      this.pampasMesh.setMatrixAt(i, dummy.matrix);
-    }
-    this.pampasMesh.instanceMatrix.needsUpdate = true;
-    this.pampasMesh.frustumCulled = false;
-    this.scene.add(this.pampasMesh);
-  }
-
-  // 5. Ghost of Tsushima "Guiding Wind" Luminous Ribbons (流风丝带)
+  // 4. Ghost of Tsushima "Guiding Wind" Luminous Ribbons (流风丝带)
   buildWindRibbons() {
     this.windRibbons = [];
     this.windGroup = new THREE.Group();
@@ -701,14 +553,7 @@ export class CinemaAtmosphere {
       b.m.scale.set(b.scale, b.scale * (0.55 + flap * 0.8), 1);
     }
 
-    // 4. Update Instanced Pampas Grass Wind Waves & Lighting Tint
-    this.grassUniforms.uTime.value = t;
-    this.grassUniforms.uWindStrength.value = 1.0 + bossMix * 0.65 + (mood === 'night' ? 0.35 : 0.0);
-    this.grassUniforms.uBaseColor.value.copy(base.grassBase).lerp(boss.grassBase, bossMix);
-    this.grassUniforms.uTipColor.value.copy(base.grassTip).lerp(boss.grassTip, bossMix);
-    if (fogColor) this.grassUniforms.uFogColor.value.copy(fogColor);
-
-    // 5. Update Guiding Wind Ribbons
+    // 4. Update Guiding Wind Ribbons
     const windAlpha = THREE.MathUtils.lerp(base.windAlpha, boss.windAlpha, bossMix);
     this._tmpColorA.copy(base.windColor).lerp(boss.windColor, bossMix);
     for (const wr of this.windRibbons) {

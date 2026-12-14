@@ -193,7 +193,6 @@ window.addEventListener('keydown', (ev) => {
   if (ev.code === 'Space' || ev.code === 'ShiftLeft' || ev.code === 'ShiftRight') {
     engine.triggerDash();
   }
-  if (ev.code === 'KeyQ' && !ev.repeat) engine.triggerSkill();
 
   if (ev.code === 'Escape') {
     if (engine.state === 'playing' || engine.state === 'paused') {

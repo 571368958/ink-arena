@@ -63,10 +63,6 @@ export class UIController {
       loadingScreen: document.getElementById('loading-screen'),
       loadingSeal: document.getElementById('loading-seal'),
       loadingLabel: document.getElementById('loading-label'),
-      btnSkill: document.getElementById('btn-skill'),
-      skillSeal: document.getElementById('skill-seal'),
-      skillName: document.getElementById('skill-name'),
-      skillStatus: document.getElementById('skill-status'),
       mingSeal: document.getElementById('ming-seal'),
       hpFill: document.getElementById('hp-fill-rect'),
       hpTrail: document.getElementById('hp-trail-rect'),
@@ -202,7 +198,6 @@ export class UIController {
 
   bindEvents() {
     this.el.btnStartGame.addEventListener('click', () => this.startFromTitle());
-    this.el.btnSkill.addEventListener('click', () => this.engine.triggerSkill());
 
     this.el.btnAimMode.addEventListener('click', () => {
       this.engine.manualAim = !this.engine.manualAim;
@@ -459,8 +454,7 @@ export class UIController {
           </span>
         </span>
         <span class="char-ability">
-          <span class="char-skill-name"><strong>${c.skill.name}</strong><span>${c.skill.cooldown} 秒冷却</span></span>
-          <span class="char-desc">${c.skill.desc}</span>
+          <span class="char-desc">${c.desc}</span>
         </span>
       `;
       card.addEventListener('click', () => {
@@ -562,18 +556,6 @@ export class UIController {
       this.el.touchDashRing.setAttribute('stroke-dashoffset', (circumDash * (1 - dashReadyRatio)).toFixed(1));
       this.el.touchDashLabel.textContent = isCooling ? `${p.dashCd.toFixed(1)}` : '闪';
     }
-
-    const skill = e.charDef.skill;
-    const skillStatus = e.skillCooldown > 0 ? `${Math.ceil(e.skillCooldown)} 秒` : p.hp <= e.getSkillHpCost() ? '生命不足' : '就绪';
-    if (this.el.btnSkill.dataset.character !== e.charDef.id) {
-      this.el.btnSkill.dataset.character = e.charDef.id;
-      this.el.skillSeal.textContent = skill.seal;
-      this.el.skillName.textContent = skill.name;
-      this.el.btnSkill.title = skill.desc;
-      this.el.btnSkill.setAttribute('aria-label', `施展${skill.name}`);
-    }
-    if (this.el.skillStatus.textContent !== skillStatus) this.el.skillStatus.textContent = skillStatus;
-    this.el.btnSkill.classList.toggle('is-ready', skillStatus === '就绪');
 
     // 3. Enso Brush Ring Wave Timer
     const ratio = e.waveDuration > 0 ? e.waveTimeLeft / e.waveDuration : 0;

@@ -18,8 +18,6 @@ export const CHARACTERS = [
     emblem: '墨',
     role: '均衡剑铳 · 稳健构筑',
     desc: '刀弩并行，适合第一次闯刹。',
-    skill: { name: '踏叶回锋', seal: '锋', cooldown: 10, range: 236, damage: 35, knockback: 250,
-      desc: '朝面向刺出金色刀气，击退直线上的敌人。' },
     startWeapons: ['katana', 'flintlock'],
     startMutations: [],
     stats: {
@@ -55,8 +53,6 @@ export const CHARACTERS = [
     emblem: '符',
     role: '玄术弹幕 · 禁术狂潮',
     desc: '符弹天生穿透，开局自带护盾。',
-    skill: { name: '落符封庭', seal: '符', cooldown: 13, radius: 140, duration: 2.4,
-      desc: '在原地布符阵，持续 2.4 秒拦截穿入阵内的敌弹。' },
     startWeapons: ['talisman', 'talisman'],
     startMutations: ['piercing'],
     stats: {
@@ -92,8 +88,6 @@ export const CHARACTERS = [
     emblem: '血',
     role: '舍身狂战 · 越伤越狂',
     desc: '血量越低，出手越重。可用吸血换取持续作战。',
-    skill: { name: '焚血震衣', seal: '焚', cooldown: 12, radius: 152, hpCost: 0.08, damage: 44,
-      desc: '耗去相当于 8% 生命上限的血量，震退近敌。血越少，震波越强。' },
     startWeapons: ['katana', 'spear'],
     startMutations: [],
     stats: {

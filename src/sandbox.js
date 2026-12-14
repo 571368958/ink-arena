@@ -171,7 +171,7 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
   if (banner) {
     banner.innerHTML = `
       <span class="demo-pill">演武台 · 全功能测试版</span>
-      <span>支持一键直达全部 Boss/隐藏神龛试炼、切换三角色绝艺、精准闪避、1~4 阶神兵与七首原声（按 Tab 或右上「试剑台」展开）</span>
+      <span>支持一键直达全部 Boss/隐藏神龛试炼、切换三角色、精准闪避、1~4 阶神兵与七首原声（按 Tab 或右上「试剑台」展开）</span>
       <a href="./" class="demo-switch-link">切换正式版</a>
     `;
     banner.classList.remove('hidden');
@@ -215,7 +215,7 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
     </div>
     <div class="sb-tabs" id="sb-tabs">
       <button type="button" class="sb-tab active" data-tab="boss">首领/怪</button>
-      <button type="button" class="sb-tab" data-tab="skill">技能/演出</button>
+      <button type="button" class="sb-tab" data-tab="skill">角色/演出</button>
       <button type="button" class="sb-tab" data-tab="build">神兵/异变</button>
       <button type="button" class="sb-tab" data-tab="world">场景/曲目</button>
     </div>
@@ -271,9 +271,8 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
       engine.noCooldown = !engine.noCooldown;
       if (engine.noCooldown && engine.player) {
         engine.player.dashCd = 0;
-        engine.skillCooldown = 0;
       }
-      engine.cb.onBanner?.(engine.noCooldown ? '测试：绝艺与闪避零冷却' : '测试：恢复正常冷却');
+      engine.cb.onBanner?.(engine.noCooldown ? '测试：闪避零冷却' : '测试：恢复正常冷却');
     } else if (action === 'toggle-freeze') {
       engine.freezeSpawns = !engine.freezeSpawns;
       engine.cb.onBanner?.(engine.freezeSpawns ? '测试：已暂停自动刷怪（靶场模式）' : '测试：恢复自动刷怪');
@@ -321,14 +320,8 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
       if (def) {
         engine.selectedCharId = def.id;
         engine.charDef = def;
-        engine.skillCooldown = 0;
-        engine.skillMaxCooldown = def.skill?.cooldown || 10;
-        engine.cb.onBanner?.(`测试：已切换角色「${def.name}」· 绝艺【${def.skill?.name || '无'}】`);
+        engine.cb.onBanner?.(`测试：已切换角色「${def.name}」`);
       }
-    } else if (action === 'cast-skill') {
-      ensurePlaying();
-      engine.skillCooldown = 0;
-      engine.triggerSkill();
     } else if (action === 'trigger-precision') {
       ensurePlaying();
       const p = engine.player;
@@ -452,7 +445,7 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
     const p = engine.player;
     const waveText = engine.state === 'playing' ? `第 ${engine.wave} 波 · 怪 ${engine.enemies.length}` : `状态：${engine.state}`;
     const shrineText = `神龛 ${engine.altarSacrifices}/${SHRINE_AWAKENING_COUNT} (${SHRINE_PHASES[Math.min(5, engine.altarSacrifices)] || ''})`;
-    const charText = engine.charDef ? `${engine.charDef.name}·${engine.charDef.skill?.name || ''}` : '未入局';
+    const charText = engine.charDef ? engine.charDef.name : '未入局';
 
     let html = `
       <div class="sb-status">
@@ -504,17 +497,16 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
       const curId = engine.charDef?.id || engine.selectedCharId;
       html += `
         <div>
-          <div class="sb-sec-title"><span>局内实时切换三角色（试放 Q 绝艺）</span></div>
+          <div class="sb-sec-title"><span>局内实时切换三角色</span></div>
           <div class="sb-grid-3">
             ${CHARACTERS.map((c) => `
               <button class="sb-btn ${curId === c.id ? 'on' : ''}" data-act="switch-char" data-arg="${c.id}">
-                ${c.name}<br><span style="font-size:10px;opacity:.85;">${c.skill?.name || ''}</span>
+                ${c.name}
               </button>
             `).join('')}
           </div>
-          <div class="sb-grid" style="margin-top:5px;">
-            <button class="sb-btn gold" data-act="cast-skill">立即施放当前绝艺 (Q)</button>
-            <button class="sb-btn ${engine.noCooldown ? 'on' : ''}" data-act="toggle-nocd">绝艺/闪避 零冷却</button>
+          <div style="margin-top:5px;">
+            <button class="sb-btn ${engine.noCooldown ? 'on' : ''}" style="width:100%;" data-act="toggle-nocd">闪避零冷却</button>
           </div>
         </div>
         <div>
