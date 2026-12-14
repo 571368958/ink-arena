@@ -10,67 +10,59 @@
 import * as THREE from 'three';
 
 const SKY_PALETTES = {
-  // 苍山流岚 (Ghost of Yōtei cool pearl-ice overexposed sky + crisp layered ridges)
+  // 苍山流岚 (Refined cool mountain autumn sky + crisp layered ridges — zero washed-out white blob!)
   noon: {
-    zenith: new THREE.Color('#6488AE'),
-    horizon: new THREE.Color('#EDF4FC'),
-    sunColor: new THREE.Color('#FFFFFF'),
-    sunPos: new THREE.Vector2(0.72, 0.50),
-    sunSize: 0.24,
-    cloudDark: new THREE.Color('#7B97B4'),
-    ridgeCols: ['#354A60', '#5E7C98', '#98B4CE'],
-    grassBase: new THREE.Color('#27323B'),
-    grassTip: new THREE.Color('#BAC9D4'),
+    zenith: new THREE.Color('#5A7FA6'),
+    horizon: new THREE.Color('#C4D6E6'),
+    sunColor: new THREE.Color('#FFF8EC'),
+    sunPos: new THREE.Vector2(0.76, 0.62),
+    sunSize: 0.16,
+    cloudDark: new THREE.Color('#7390AE'),
+    ridgeCols: ['#2D4054', '#506E8B', '#84A2BE'],
     windColor: new THREE.Color('#E8F3FF'),
-    windAlpha: 0.11,
+    windAlpha: 0.10,
     rainAlpha: 0.0,
     rippleAlpha: 0.0,
   },
-  // 血枫残阳 (Ghost of Tsushima backlit crimson autumn dusk + luminous amber valley glow)
+  // 血枫残阳 (Ghost of Tsushima backlit crimson autumn dusk + luminous amber ridge glow)
   dusk: {
-    zenith: new THREE.Color('#47333D'),
-    horizon: new THREE.Color('#F8CE9B'),
-    sunColor: new THREE.Color('#FFF2CE'),
-    sunPos: new THREE.Vector2(0.74, 0.44),
-    sunSize: 0.26,
-    cloudDark: new THREE.Color('#644348'),
-    ridgeCols: ['#332224', '#6A463E', '#B78161'],
-    grassBase: new THREE.Color('#2A1E1B'),
-    grassTip: new THREE.Color('#C7A582'),
+    zenith: new THREE.Color('#412E38'),
+    horizon: new THREE.Color('#E8B884'),
+    sunColor: new THREE.Color('#FFE8BA'),
+    sunPos: new THREE.Vector2(0.76, 0.54),
+    sunSize: 0.19,
+    cloudDark: new THREE.Color('#5E3E44'),
+    ridgeCols: ['#2C1E20', '#5E3D37', '#A47054'],
     windColor: new THREE.Color('#FFE0B8'),
-    windAlpha: 0.13,
+    windAlpha: 0.12,
     rainAlpha: 0.0,
     rippleAlpha: 0.0,
   },
   // 晦夜银月 (Stormy moonlight silver-slate monochrome with glowing moon break)
   night: {
     zenith: new THREE.Color('#0A1220'),
-    horizon: new THREE.Color('#3F5B78'),
+    horizon: new THREE.Color('#324B66'),
     sunColor: new THREE.Color('#E4F1FF'),
-    sunPos: new THREE.Vector2(0.70, 0.56),
-    sunSize: 0.15,
+    sunPos: new THREE.Vector2(0.72, 0.62),
+    sunSize: 0.13,
     cloudDark: new THREE.Color('#111E30'),
-    ridgeCols: ['#0E1725', '#1F3147', '#3B5470'],
-    grassBase: new THREE.Color('#131D2B'),
-    grassTip: new THREE.Color('#9AB4CE'),
+    ridgeCols: ['#0E1725', '#1D2F44', '#354D68'],
     windColor: new THREE.Color('#CBE2FA'),
-    windAlpha: 0.14,
+    windAlpha: 0.13,
     rainAlpha: 0.46,
     rippleAlpha: 0.52,
   },
-  // 墨影死斗 (Boss Kurosawa storm sky: blinding silver-white sky break against dark ink storm clouds)
+  // 墨影死斗 (Boss Kurosawa storm sky: crisp silver-white storm break against dark ink clouds)
   boss: {
-    zenith: new THREE.Color('#1A1E24'),
-    horizon: new THREE.Color('#D5DCE4'),
+    zenith: new THREE.Color('#181C22'),
+    horizon: new THREE.Color('#BDC6D0'),
     sunColor: new THREE.Color('#FFFFFF'),
-    sunPos: new THREE.Vector2(0.68, 0.52),
-    sunSize: 0.24,
+    sunPos: new THREE.Vector2(0.70, 0.58),
+    sunSize: 0.18,
     cloudDark: new THREE.Color('#232830'),
-    ridgeCols: ['#181C22', '#39404A', '#7A838F'],
-    grassBase: new THREE.Color('#171A1F'),
-    grassTip: new THREE.Color('#B8C2CC'),
+    ridgeCols: ['#161A20', '#333A44', '#6E7784'],
     windColor: new THREE.Color('#E6EEF5'),
-    windAlpha: 0.16,
+    windAlpha: 0.15,
     rainAlpha: 0.68,
     rippleAlpha: 0.72,
   },
@@ -211,21 +203,20 @@ export class CinemaAtmosphere {
           float cloudMask = smoothstep(0.42 - uBossMix * 0.12, 0.78, cl) * smoothstep(0.14, 0.65, h);
           col = mix(col, uCloudDark, cloudMask * (0.48 + uBossMix * 0.36));
 
-          // Blinding overexposed sun / moon sky break (pushes above 1.0 so UnrealBloom softly bleeds!)
+          // Refined natural sun / moon atmospheric glow (never blows out into a milky white blob!)
           vec2 d = (vUv - uSunPos) * vec2(1.78, 1.0);
           float r = length(d);
-          float disc = smoothstep(uSunSize * 0.38, uSunSize * 0.08, r);
-          float halo = exp(-r * r / max(0.008, uSunSize * uSunSize * 1.15));
-          float wideGlow = exp(-r * 2.6) * 0.52;
+          float disc = smoothstep(uSunSize * 0.36, uSunSize * 0.08, r);
+          float halo = exp(-r * r / max(0.012, uSunSize * uSunSize * 1.25));
+          float wideGlow = exp(-r * 3.0) * 0.22;
 
-          // Subtle diagonal crepuscular sky break rays radiating from sun/moon opening
           float ang = atan(d.y, d.x);
           float rays = 0.5 + 0.5 * sin(ang * 9.0 + uTime * 0.15);
-          col += uSunColor * (disc * 0.85 + halo * 0.75 + wideGlow * (0.7 + 0.3 * rays));
+          col += uSunColor * (disc * 0.42 + halo * 0.32 + wideGlow * (0.7 + 0.3 * rays));
 
-          // Ground-hugging pale mist veil near bottom of backdrop
-          float lowMist = smoothstep(0.32, 0.0, h);
-          col = mix(col, uHorizon * 1.06, lowMist * 0.75);
+          // Gentle horizon atmospheric blend
+          float lowMist = smoothstep(0.24, 0.0, h);
+          col = mix(col, uHorizon, lowMist * 0.28);
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -268,32 +259,6 @@ export class CinemaAtmosphere {
       this.scene.add(mesh);
       this.mountainLayers.push({ mesh, mat, baseX: 0, parallax: 0.08 + i * 0.06, idx: 2 - i });
     }
-
-    // Soft valley ground-mist veil dissolving the far woodland rim seamlessly into the layered mountain ridges
-    const mistCv = document.createElement('canvas');
-    mistCv.width = 64;
-    mistCv.height = 128;
-    const mctx = mistCv.getContext('2d');
-    const mg = mctx.createLinearGradient(0, 0, 0, 128);
-    mg.addColorStop(0.0, 'rgba(255,255,255,0.0)');
-    mg.addColorStop(0.46, 'rgba(255,255,255,0.42)');
-    mg.addColorStop(0.76, 'rgba(255,255,255,0.62)');
-    mg.addColorStop(1.0, 'rgba(255,255,255,0.0)');
-    mctx.fillStyle = mg;
-    mctx.fillRect(0, 0, 64, 128);
-    const mistTex = new THREE.CanvasTexture(mistCv);
-    this.valleyMistMat = new THREE.MeshBasicMaterial({
-      map: mistTex,
-      color: SKY_PALETTES.noon.horizon.clone(),
-      transparent: true,
-      opacity: 0.56,
-      depthWrite: false,
-      fog: false,
-    });
-    this.valleyMist = new THREE.Mesh(new THREE.PlaneGeometry(118, 9.5), this.valleyMistMat);
-    this.valleyMist.position.set(0, 2.2, this.northZ - 16);
-    this.valleyMist.renderOrder = -4;
-    this.scene.add(this.valleyMist);
   }
 
   // 3. Distant Flying Bird Flock Silhouettes (Ghost of Yōtei sky scale cue!)
@@ -529,17 +494,12 @@ export class CinemaAtmosphere {
     this.skyUniforms.uBossMix.value = bossMix;
     this.skyBackdrop.position.x = camX * 0.65;
 
-    // 2. Update Layered Aerial-Perspective Mountains (subtle horizontal parallax!) + Valley Mist Veil
+    // 2. Update Layered Aerial-Perspective Mountains (subtle horizontal parallax!)
     for (const ml of this.mountainLayers) {
       this._tmpColorA.set(base.ridgeCols[ml.idx]);
       this._tmpColorB.set(boss.ridgeCols[ml.idx]);
       ml.mat.color.copy(this._tmpColorA).lerp(this._tmpColorB, bossMix);
       ml.mesh.position.x = camX * (0.55 - ml.parallax);
-    }
-    if (this.valleyMistMat) {
-      this.valleyMistMat.color.copy(base.horizon).lerp(boss.horizon, bossMix);
-      this.valleyMistMat.opacity = mood === 'night' && bossMix < 0.3 ? 0.36 : 0.52;
-      this.valleyMist.position.x = camX * 0.45;
     }
 
     // 3. Update Distant Flying Bird Flock

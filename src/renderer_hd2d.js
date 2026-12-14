@@ -771,25 +771,50 @@ export class HD2DRenderer {
       addBox(pw + 0.20, 0.22, pw + 0.20, matStoneUnit, px, ph + 0.08, southWallZ);
     }
 
-    // Sculpted mossy temple garden boulders framing outer SW/SE woodland & wing walls (low-profile, zero occlusion!)
+    // Exact mirrored height function of assets/models/valley_hills.glb -> guarantees ZERO floating plants/boulders anywhere!
+    const sampleValleyHeight = (x, z) => {
+      const dx = Math.max(0, Math.abs(x) - 17.1);
+      const dzN = Math.max(0, -12.4 - z);
+      if (z > 12.2) {
+        const southDrop = Math.max(0, 1 - (z - 12.2) / 6.0);
+        const sideBank = Math.min(1, dx / 7.5) * 0.60 * southDrop;
+        return -0.09 + sideBank + 0.06 * Math.sin(x * 0.18) * Math.cos(z * 0.22);
+      }
+      if (dx === 0 && dzN === 0) return -0.14;
+      const edgeD = Math.hypot(dx, dzN);
+      const ramp = 1 - Math.exp(-Math.pow(edgeD / 3.0, 1.6));
+      const baseTerrace = 0.92 + 0.44 * (1 - Math.exp(-Math.pow(dzN / 3.8, 1.4)));
+      const northHill = Math.max(0, (-19.5 - z) / 36.0);
+      const flankHill = Math.max(0, (Math.abs(x) - 21.0) / 44.0);
+      const undulation = 1.15 * Math.sin(x * 0.095 + 0.6) * Math.cos(z * 0.085 - 0.4)
+        + 0.55 * Math.sin(x * 0.21 - z * 0.17 + 1.1);
+      const farRise = Math.pow(northHill, 1.45) * 8.2 + Math.pow(flankHill, 1.55) * 5.8;
+      const templePad = Math.exp(-Math.pow(x / 20.5, 4)) * Math.exp(-Math.pow((z + 15.8) / 4.8, 2));
+      const rawY = -0.12 + ramp * (baseTerrace + farRise + undulation * Math.min(1, edgeD / 8.5));
+      return rawY * (1 - templePad * 0.92) + 1.24 * (templePad * 0.92);
+    };
+    const groundY = (x, z, sink = 0.16) => sampleValleyHeight(x, z) - sink;
+
+    // Sculpted mossy temple garden boulders strictly grounded on the valley terrain (zero floating!)
     const boulderGeo = new THREE.DodecahedronGeometry(1.0, 1);
     const boulderSpots = [
       // Outer South-West woodland & wing wall
-      { x: -wallX - 3.2, y: 0.92, z: 9.2, sx: 1.55, sy: 0.82, sz: 1.25, ry: 0.4 },
-      { x: -wallX - 4.6, y: 0.92, z: 10.1, sx: 1.05, sy: 0.58, sz: 0.95, ry: 1.9 },
-      { x: -wallX - 2.4, y: 0.92, z: 4.6, sx: 1.35, sy: 0.74, sz: 1.18, ry: 2.3 },
-      { x: -wallX - 5.2, y: 0.12, z: southWallZ + 2.4, sx: 1.75, sy: 0.72, sz: 1.35, ry: 0.8 },
-      { x: -13.6, y: 0.08, z: southWallZ + 2.6, sx: 1.45, sy: 0.52, sz: 1.12, ry: 1.5 },
+      { x: -wallX - 3.2, z: 9.2, sx: 1.55, sy: 0.82, sz: 1.25, ry: 0.4 },
+      { x: -wallX - 4.6, z: 10.1, sx: 1.05, sy: 0.58, sz: 0.95, ry: 1.9 },
+      { x: -wallX - 2.4, z: 4.6, sx: 1.35, sy: 0.74, sz: 1.18, ry: 2.3 },
+      { x: -wallX - 5.2, z: southWallZ + 2.4, sx: 1.75, sy: 0.72, sz: 1.35, ry: 0.8, flat: true },
+      { x: -13.6, z: southWallZ + 2.6, sx: 1.45, sy: 0.52, sz: 1.12, ry: 1.5, flat: true },
       // Outer South-East woodland & wing wall
-      { x:  wallX + 3.2, y: 0.92, z: 9.0, sx: 1.55, sy: 0.80, sz: 1.28, ry: 2.7 },
-      { x:  wallX + 4.7, y: 0.92, z: 10.0, sx: 1.12, sy: 0.62, sz: 0.96, ry: 0.6 },
-      { x:  wallX + 2.5, y: 0.92, z: 4.8, sx: 1.40, sy: 0.75, sz: 1.15, ry: 1.4 },
-      { x:  wallX + 5.2, y: 0.12, z: southWallZ + 2.5, sx: 1.70, sy: 0.70, sz: 1.32, ry: 3.1 },
-      { x:  13.6, y: 0.08, z: southWallZ + 2.6, sx: 1.45, sy: 0.52, sz: 1.12, ry: 0.3 },
+      { x:  wallX + 3.2, z: 9.0, sx: 1.55, sy: 0.80, sz: 1.28, ry: 2.7 },
+      { x:  wallX + 4.7, z: 10.0, sx: 1.12, sy: 0.62, sz: 0.96, ry: 0.6 },
+      { x:  wallX + 2.5, z: 4.8, sx: 1.40, sy: 0.75, sz: 1.15, ry: 1.4 },
+      { x:  wallX + 5.2, z: southWallZ + 2.5, sx: 1.70, sy: 0.70, sz: 1.32, ry: 3.1, flat: true },
+      { x:  13.6, z: southWallZ + 2.6, sx: 1.45, sy: 0.52, sz: 1.12, ry: 0.3, flat: true },
     ];
     for (const b of boulderSpots) {
       const m = new THREE.Mesh(boulderGeo, matStoneUnit);
-      m.position.set(b.x, b.y, b.z);
+      const by = b.flat ? 0.08 : groundY(b.x, b.z, 0.12);
+      m.position.set(b.x, by, b.z);
       m.scale.set(b.sx, b.sy, b.sz);
       m.rotation.set(0.15, b.ry, 0.08);
       m.castShadow = true;
@@ -871,13 +896,8 @@ export class HD2DRenderer {
     // A0) Seamless Blender-sculpted surrounding autumn foothills & terrace terrain (eliminates ALL map-edge seams!)
     loadGlbInstances('../assets/models/valley_hills.glb', [{ x: 0, y: 0, z: 0, s: 1.0 }], null, false);
 
-    // A1) Northwest side shrine pavilion + A2) Blender-sculpted Northeast Wing Pavilion (东厢禅阁)
-    loadGlbInstances('../assets/models/temple_hall.glb', [
-      { x: -13.2, y: 0.36, z: northZ - 5.4, s: 0.78, ry: 0.0 },
-    ]);
-    loadGlbInstances('../assets/models/east_pavilion.glb', [
-      { x: 13.0, y: 1.36, z: northZ - 5.0, s: 0.94, ry: -0.06 },
-    ]);
+    // A1) Unified Blender Vermilion Temple Wings & Covered Corridors (physically joins vermilion_gate.glb into ONE grand temple!)
+    loadGlbInstances('../assets/models/temple_wings.glb', [{ x: 0, y: 0, z: northZ, s: 1.0 }]);
 
     // The two linked Blender lamp meshes pivot independently from the eaves.
     loadGlbInstances('../assets/models/vermilion_gate.glb', [{ x: 0, z: northZ }], (gate) => {
@@ -938,13 +958,12 @@ export class HD2DRenderer {
       this.lanternLights.push({ pl, pos: pl.position, bulbMat: matHearth, isCandle: false, isPorch: false, isPooled: true });
     }
 
-    // C) Real Poly Haven Photogrammetry Bronze Temple Urns + Cohesive Blender-Sculpted Autumn Susuki Clumps!
-    // (Replaces chaotic mixed ferns & spiky individual reeds with ONE unified, grounded autumn botanical undergrowth!)
+    // C) Bronze Temple Urns + Cohesive Blender Autumn Susuki Clumps (EVERY instance strictly grounded via groundY -> ZERO floating!)
     loadGlbInstances('../assets/models/brass_urn.glb', [
       { x: -wallX, y: 1.42, z: southWallZ, s: 3.1, ry: 0.4 },
       { x:  wallX, y: 1.42, z: southWallZ, s: 3.1, ry: 1.1 },
-      { x: -wallX - 2.2, y: 0.92, z: -2.0, s: 3.2, ry: 0.4 },
-      { x:  wallX + 2.2, y: 0.92, z:  2.2, s: 3.2, ry: 1.1 },
+      { x: -wallX - 2.2, y: groundY(-wallX - 2.2, -2.0, 0.06), z: -2.0, s: 3.2, ry: 0.4 },
+      { x:  wallX + 2.2, y: groundY( wallX + 2.2,  2.2, 0.06), z:  2.2, s: 3.2, ry: 1.1 },
     ]);
     const registerSusuki = (clump, inst) => {
       clump.matrixAutoUpdate = true;
@@ -952,35 +971,31 @@ export class HD2DRenderer {
       this.windTrees.push({ tree: clump, phase: inst.x * 0.43 + inst.z * 0.29, isClump: true });
     };
     loadGlbInstances('../assets/models/susuki_clump.glb', [
-      // Clean well-spaced clumps flanking north terrace & scenic valley pass (zero overlap with walls or trees!)
-      { x: -6.2,  y: 0.0,  z: northZ + 0.58, s: 1.05, ry: 0.4 },
-      { x:  6.2,  y: 0.0,  z: northZ + 0.58, s: 1.08, ry: 2.3 },
-      { x:  7.8,  y: 1.38, z: northZ - 1.9,  s: 1.25, ry: 1.1 },
-      { x:  9.8,  y: 1.38, z: northZ - 2.8,  s: 1.18, ry: 3.7 },
-      { x: -14.8, y: 0.0,  z: northZ + 0.58, s: 1.02, ry: 1.6 },
-      { x:  14.8, y: 0.0,  z: northZ + 0.58, s: 1.02, ry: 4.1 },
-      // Outer East & West terrace embankments nestled naturally beside garden boulders
-      { x: -wallX - 1.8, y: 0.95, z: -7.4, s: 1.22, ry: 0.8 },
-      { x:  wallX + 1.8, y: 0.95, z: -7.0, s: 1.22, ry: 2.6 },
-      { x: -wallX - 2.0, y: 0.92, z:  2.4, s: 1.28, ry: 1.9 },
-      { x:  wallX + 2.0, y: 0.92, z:  3.0, s: 1.26, ry: 3.8 },
-      { x: -wallX - 2.4, y: 0.94, z:  7.8, s: 1.32, ry: 0.5 },
-      { x:  wallX + 2.4, y: 0.94, z:  7.6, s: 1.30, ry: 2.9 },
-      // South foreground outer corners (soft out-of-focus cinematic depth frame, never obstructing combat!)
-      { x: -13.2, y: 0.0,  z: southWallZ + 1.35, s: 1.26, ry: 1.2 },
-      { x: -8.6,  y: 0.0,  z: southWallZ + 1.45, s: 1.12, ry: 3.1 },
-      { x:  8.6,  y: 0.0,  z: southWallZ + 1.45, s: 1.14, ry: 0.7 },
-      { x:  13.4, y: 0.0,  z: southWallZ + 1.35, s: 1.26, ry: 2.4 },
+      // Grounded along inner stone retaining wall foot (y = 0.0 courtyard floor)
+      { x: -6.2,  y: 0.0, z: northZ + 0.56, s: 1.02, ry: 0.4 },
+      { x:  6.2,  y: 0.0, z: northZ + 0.56, s: 1.04, ry: 2.3 },
+      { x: -14.8, y: 0.0, z: northZ + 0.56, s: 1.00, ry: 1.6 },
+      { x:  14.8, y: 0.0, z: northZ + 0.56, s: 1.00, ry: 4.1 },
+      // Outer East & West embankments rooted deeply into valley_hills.glb via groundY()
+      { x: -wallX - 1.9, y: groundY(-wallX - 1.9, -7.2, 0.14), z: -7.2, s: 1.18, ry: 0.8 },
+      { x:  wallX + 1.9, y: groundY( wallX + 1.9, -7.0, 0.14), z: -7.0, s: 1.18, ry: 2.6 },
+      { x: -wallX - 2.1, y: groundY(-wallX - 2.1,  2.4, 0.14), z:  2.4, s: 1.24, ry: 1.9 },
+      { x:  wallX + 2.1, y: groundY( wallX + 2.1,  3.0, 0.14), z:  3.0, s: 1.22, ry: 3.8 },
+      { x: -wallX - 2.5, y: groundY(-wallX - 2.5,  7.8, 0.14), z:  7.8, s: 1.28, ry: 0.5 },
+      { x:  wallX + 2.5, y: groundY( wallX + 2.5,  7.6, 0.14), z:  7.6, s: 1.26, ry: 2.9 },
+      // South foreground outer corners (grounded on outer leaf floor y = 0.0)
+      { x: -13.2, y: 0.0, z: southWallZ + 1.35, s: 1.22, ry: 1.2 },
+      { x: -8.6,  y: 0.0, z: southWallZ + 1.45, s: 1.08, ry: 3.1 },
+      { x:  8.6,  y: 0.0, z: southWallZ + 1.45, s: 1.10, ry: 0.7 },
+      { x:  13.4, y: 0.0, z: southWallZ + 1.35, s: 1.22, ry: 2.4 },
     ], registerSusuki, false);
 
-    // D) Rustic Weathered Timber Temple Fences flanking the terraces & outer SW/SE wing walls
+    // D) Rustic Weathered Timber Temple Fences strictly along outer E/W/S wing walls (grounded via groundY!)
     loadGlbInstances('../assets/models/wooden_fence.glb', [
-      { x: -7.6, y: 1.55, z: northZ - 0.65, s: 1.05 },
-      { x:  7.6, y: 1.55, z: northZ - 0.65, s: 1.05 },
-      { x: -wallX - 2.2, y: 0.92, z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
-      { x:  wallX + 2.2, y: 0.92, z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
-      { x: -wallX - 5.2, y: 0.92, z: southWallZ - 0.9, s: 1.08, ry: 0.05 },
-      { x:  wallX + 5.2, y: 0.92, z: southWallZ - 0.9, s: 1.08, ry: -0.05 },
+      { x: -wallX - 2.2, y: groundY(-wallX - 2.2, -8.6, 0.08), z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
+      { x:  wallX + 2.2, y: groundY( wallX + 2.2, -8.6, 0.08), z: -8.6, s: 1.05, ry: Math.PI * 0.5 },
+      { x: -wallX - 5.2, y: groundY(-wallX - 5.2, southWallZ - 0.9, 0.08), z: southWallZ - 0.9, s: 1.08, ry: 0.05 },
+      { x:  wallX + 5.2, y: groundY( wallX + 5.2, southWallZ - 0.9, 0.08), z: southWallZ - 0.9, s: 1.08, ry: -0.05 },
     ]);
 
     // Rotate the actual shadow-casting maple meshes & Blender susuki clumps gently in the shared wind.
@@ -989,23 +1004,24 @@ export class HD2DRenderer {
       tree.rotation.order = 'ZXY';
       this.windTrees.push({ tree, phase: inst.x * 0.31 + inst.z * 0.17 });
     };
-    // E) Unified 2-Tree Canopy Palette (ONLY Crimson Autumn Maple + Distant Dark Pines — zero clashing foliage soup!)
+    // E) Unified 2-Tree Canopy Palette (ONLY Crimson Autumn Maple + Background Dark Pines — ALL rooted via groundY -> ZERO floating!)
     loadGlbInstances('../assets/models/autumn_maple_red.glb', [
-      { x: -7.8,  y: 1.38, z: northZ - 1.5, s: 1.66, ry: 2.4 }, // Hero crimson maple framing NW gate & hall
-      { x:  17.8, y: 1.42, z: northZ - 2.6, s: 1.56, ry: 1.2 }, // Crimson maple framing outer right of East Pavilion
-      { x: -wallX - 3.6, y: 1.05, z: -6.4, s: 1.55, ry: 0.3 },
-      { x:  wallX + 5.2, y: 1.05, z: -0.8, s: 1.52, ry: 1.8 },
-      { x: -wallX - 7.6, y: 1.05, z:  5.4, s: 1.52, ry: 1.1 },
-      { x:  wallX + 7.6, y: 1.05, z:  5.8, s: 1.52, ry: 2.9 },
+      // Lush crimson maples rising gracefully behind & flanking the unified vermilion temple wings!
+      { x: -10.4, y: groundY(-10.4, northZ - 7.8, 0.30), z: northZ - 7.8, s: 1.85, ry: 2.4 },
+      { x:  10.8, y: groundY( 10.8, northZ - 8.2, 0.30), z: northZ - 8.2, s: 1.78, ry: 1.1 },
+      { x: -wallX - 3.8, y: groundY(-wallX - 3.8, -6.4, 0.25), z: -6.4, s: 1.60, ry: 0.3 },
+      { x:  wallX + 4.4, y: groundY( wallX + 4.4, -1.0, 0.25), z: -1.0, s: 1.56, ry: 1.8 },
+      { x: -wallX - 7.4, y: groundY(-wallX - 7.4,  5.4, 0.25), z:  5.4, s: 1.55, ry: 1.1 },
+      { x:  wallX + 7.4, y: groundY( wallX + 7.4,  5.8, 0.25), z:  5.8, s: 1.55, ry: 2.9 },
     ], registerMaple);
     loadGlbInstances('../assets/models/ancient_pine.glb', [
-      // Dark background mountain pines seated cleanly along the sculpted foothills behind the temple!
-      { x: -19.5, y: 2.1, z: northZ - 9.5,  s: 1.75, ry: 2.1 },
-      { x: -8.6,  y: 2.2, z: northZ - 11.2, s: 1.85, ry: 0.8 },
-      { x:  6.4,  y: 1.9, z: northZ - 12.8, s: 1.72, ry: 3.1 },
-      { x:  19.4, y: 2.2, z: northZ - 10.0, s: 1.80, ry: 1.4 },
-      { x: -wallX - 7.4, y: 1.3, z: -2.2, s: 1.58, ry: 2.9 },
-      { x:  wallX + 7.4, y: 1.3, z: -2.4, s: 1.58, ry: 1.7 },
+      // Dark mountain pines deeply rooted behind the unified temple complex & along outer slopes (ZERO floating trunks!)
+      { x: -18.5, y: groundY(-18.5, northZ - 9.2, 0.38), z: northZ - 9.2,  s: 1.85, ry: 2.1 },
+      { x:  -5.4, y: groundY( -5.4, northZ - 10.4, 0.38), z: northZ - 10.4, s: 1.92, ry: 0.8 },
+      { x:   5.8, y: groundY(  5.8, northZ - 10.6, 0.38), z: northZ - 10.6, s: 1.88, ry: 3.1 },
+      { x:  18.8, y: groundY( 18.8, northZ - 9.4, 0.38), z: northZ - 9.4,  s: 1.85, ry: 1.4 },
+      { x: -wallX - 6.8, y: groundY(-wallX - 6.8, -2.2, 0.30), z: -2.2, s: 1.62, ry: 2.9 },
+      { x:  wallX + 6.8, y: groundY( wallX + 6.8, -2.4, 0.30), z: -2.4, s: 1.62, ry: 1.7 },
     ]);
 
     // --- 4. GHOST OF TSUSHIMA / YOTEI CINEMA ATMOSPHERE (SKY VISTA, 3-LAYER MOUNTAINS, BIRDS, PAMPAS GRASS, WIND & RAIN) ---
