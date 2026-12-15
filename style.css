@@ -2871,14 +2871,15 @@ body.is-touch .skill-control kbd { display: none; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 14px 44px 12px;
+  padding: 16px 52px 14px;
   border-radius: 4px;
   background: radial-gradient(ellipse at center, rgba(14, 11, 9, 0.68) 0%, rgba(14, 11, 9, 0.34) 58%, transparent 82%);
   pointer-events: none;
   opacity: 0;
+  will-change: opacity, transform, filter;
 }
 .poetic-chapter.chapter-play {
-  animation: poetic-chapter-anim 3.4s cubic-bezier(0.22, 0.74, 0.25, 1) forwards;
+  animation: poetic-chapter-anim 3.45s cubic-bezier(0.22, 0.74, 0.25, 1) forwards;
 }
 .poetic-chapter-title {
   font-family: var(--font-serif);
@@ -2892,12 +2893,19 @@ body.is-touch .skill-control kbd { display: none; }
     0 2px 10px rgba(8, 6, 5, 0.95),
     0 0 24px rgba(8, 6, 5, 0.85);
 }
+.poetic-chapter.chapter-play .poetic-chapter-title {
+  animation: poetic-title-settle 3.45s cubic-bezier(0.22, 0.74, 0.25, 1) forwards;
+}
 .poetic-chapter-rule {
   width: clamp(160px, 24vw, 260px);
   height: 2px;
   margin: 8px 0 7px;
   background: linear-gradient(90deg, transparent, rgba(234, 184, 68, 0.92) 25%, rgba(214, 51, 36, 0.96) 50%, rgba(234, 184, 68, 0.92) 75%, transparent);
   box-shadow: 0 0 10px rgba(0, 0, 0, 0.75);
+  transform-origin: center;
+}
+.poetic-chapter.chapter-play .poetic-chapter-rule {
+  animation: poetic-rule-sweep 3.45s cubic-bezier(0.22, 0.74, 0.25, 1) forwards;
 }
 .poetic-chapter-sub {
   font-family: var(--font-serif);
@@ -2909,11 +2917,40 @@ body.is-touch .skill-control kbd { display: none; }
   color: #F7E0AC;
   text-shadow: 0 2px 10px rgba(8, 6, 5, 0.95);
 }
+.poetic-chapter.chapter-play .poetic-chapter-sub {
+  animation: poetic-sub-fade 3.45s ease-out forwards;
+}
 @keyframes poetic-chapter-anim {
-  0%   { opacity: 0; transform: translate(-50%, 10px) scale(0.97); }
-  16%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  76%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, -8px) scale(1.015); }
+  0%   { opacity: 0; transform: translate(-50%, 14px) scale(0.96); filter: blur(6px); }
+  20%  { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); }
+  74%  { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); }
+  100% { opacity: 0; transform: translate(-50%, -10px) scale(1.015); filter: blur(5px); }
+}
+@keyframes poetic-title-settle {
+  0%   { letter-spacing: 0.52em; text-indent: 0.52em; }
+  24%  { letter-spacing: 0.34em; text-indent: 0.34em; }
+  78%  { letter-spacing: 0.34em; text-indent: 0.34em; }
+  100% { letter-spacing: 0.42em; text-indent: 0.42em; }
+}
+@keyframes poetic-rule-sweep {
+  0%   { transform: scaleX(0); opacity: 0; }
+  12%  { transform: scaleX(0.18); opacity: 0.6; }
+  28%  { transform: scaleX(1); opacity: 1; }
+  76%  { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(0.25); opacity: 0; }
+}
+@keyframes poetic-sub-fade {
+  0%   { opacity: 0; transform: translateY(5px); }
+  16%  { opacity: 0; transform: translateY(5px); }
+  32%  { opacity: 1; transform: translateY(0); }
+  74%  { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes poetic-chapter-fade-only {
+  0%   { opacity: 0; }
+  22%  { opacity: 1; }
+  74%  { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 /* ==================== FEATURE 5: EAST BELL TOWER GREED CHALLENGE ==================== */
@@ -3037,6 +3074,13 @@ body.is-touch .skill-control kbd { display: none; }
   62%      { transform: scale(1.008); filter: brightness(1.09); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .low-hp-vignette.is-low-hp { animation: none; }
-  .poetic-chapter.chapter-play { animation: none; opacity: 1; }
+  .low-hp-vignette.is-low-hp { animation: low-hp-pulse-soft 1.15s ease-in-out infinite; }
+  .poetic-chapter.chapter-play { animation: poetic-chapter-fade-only 3.45s ease-in-out forwards; }
+  .poetic-chapter.chapter-play .poetic-chapter-rule { animation: poetic-rule-sweep 3.45s ease-in-out forwards; }
+  .poetic-chapter.chapter-play .poetic-chapter-sub { animation: poetic-sub-fade 3.45s ease-in-out forwards; }
+}
+@keyframes low-hp-pulse-soft {
+  0%, 100% { opacity: calc(0.24 + var(--low-hp-tension) * 0.45); }
+  25%      { opacity: calc(0.42 + var(--low-hp-tension) * 0.55); }
+  55%      { opacity: calc(0.28 + var(--low-hp-tension) * 0.48); }
 }

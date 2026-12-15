@@ -419,9 +419,11 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
     } else if (action === 'test-low-hp') {
       ensurePlaying();
       engine.godMode = false;
-      engine.player.hp = Math.max(1, Math.round(engine.player.maxHp * 0.22));
+      engine.player.hp = Math.max(1, Math.round(engine.player.maxHp * 0.18));
       engine.player.shield = 0;
-      engine.cb.onBanner?.('测试：已设为 22% 残血（触发水墨红晕 + 双拍心跳）');
+      engine.heartbeatTimer = 0.82;
+      sound.heartbeat(1.0);
+      engine.cb.onBanner?.('测试：已设为 18% 残血（立刻触发双拍心跳 + 水墨血晕）');
     } else if (action === 'test-bell-wave') {
       ensurePlaying();
       engine.bellChallengeArmed = true;

@@ -536,26 +536,67 @@ class SoundEngine {
     }
   }
 
-  // Subtle muffled dual-pulse heartbeat (残血心跳) for low-HP atmospheric tension
+  // Visceral muffled dual-pulse heartbeat (残血心跳) — audible across laptop, phone & headphone speakers
   heartbeat(intensity = 1) {
     const ctx = this.ensure();
     if (!ctx || this.sfxMuted) return;
     const now = ctx.currentTime;
-    const vol = Math.max(0.06, Math.min(0.22, 0.16 * intensity));
+    const strength = Math.max(0.55, Math.min(1.15, 0.55 + intensity * 0.6));
 
-    for (const [delay, f0, f1, scale] of [[0, 66, 34, 1.0], [0.17, 56, 28, 0.72]]) {
+    // Shared warm lowpass chest-cavity filter so harmonics stay deep & organic yet clearly audible
+    const lpf = ctx.createBiquadFilter();
+    lpf.type = 'lowpass';
+    lpf.frequency.setValueAtTime(260, now);
+    lpf.Q.value = 1.3;
+    lpf.connect(this.masterSfx);
+
+    const beats = [
+      // [delay, startHz, endHz, gainScale]
+      [0.00, 128, 52, 1.00], // LUB (stronger systolic thump)
+      [0.20, 108, 44, 0.78], // DUB (warmer diastolic echo)
+    ];
+
+    for (const [delay, f0, f1, scale] of beats) {
       const t = now + delay;
+
+      // 1. Chest resonance body (triangle gives warm audible 2nd/3rd harmonics on laptop/mobile speakers)
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
-      osc.type = 'sine';
+      osc.type = 'triangle';
       osc.frequency.setValueAtTime(f0, t);
-      osc.frequency.exponentialRampToValueAtTime(f1, t + 0.14);
+      osc.frequency.exponentialRampToValueAtTime(f1, t + 0.13);
       g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(vol * scale, t + 0.025);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-      osc.connect(g).connect(this.masterSfx);
+      g.gain.linearRampToValueAtTime(0.46 * strength * scale, t + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      osc.connect(g).connect(lpf);
       osc.start(t);
-      osc.stop(t + 0.18);
+      osc.stop(t + 0.20);
+
+      // 2. Deep sub-bass reinforcement for headphones/subwoofers
+      const sub = ctx.createOscillator();
+      const sg = ctx.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(f0 * 0.62, t);
+      sub.frequency.exponentialRampToValueAtTime(f1 * 0.65, t + 0.14);
+      sg.gain.setValueAtTime(0.001, t);
+      sg.gain.linearRampToValueAtTime(0.36 * strength * scale, t + 0.02);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+      sub.connect(sg).connect(lpf);
+      sub.start(t);
+      sub.stop(t + 0.21);
+
+      // 3. Soft muffled valve-thump transient (distinctive tactile 'thump' pulse)
+      if (this.noiseBuffer) {
+        const n = ctx.createBufferSource();
+        n.buffer = this.noiseBuffer;
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.001, t);
+        ng.gain.linearRampToValueAtTime(0.34 * strength * scale, t + 0.012);
+        ng.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+        n.connect(ng).connect(lpf);
+        n.start(t);
+        n.stop(t + 0.10);
+      }
     }
   }
 
