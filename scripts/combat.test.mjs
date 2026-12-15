@@ -742,3 +742,228 @@ test('Boss 50% HP phase-2 transition, Tier-4 forge flag, precisionDodgeCount, an
   assert.equal(ok, true);
   assert.equal(game.precisionDodgeCount, 1);
 });
+
+import { Score as MusicScore, TRACKS as MUSIC_TRACKS } from '../src/score.js';
+import { sound as gameSound } from '../src/audio.js';
+
+function makeScoreHarness() {
+  class Param {
+    constructor(value = 0) {
+      this.value = value;
+      this.events = [];
+    }
+    setValueAtTime(value, time) {
+      this.events.push(['set', value, time]);
+      return this;
+    }
+    setTargetAtTime(value, time, tau) {
+      this.events.push(['target', value, time, tau]);
+      return this;
+    }
+    linearRampToValueAtTime(value, time) {
+      this.events.push(['linear', value, time]);
+      return this;
+    }
+    exponentialRampToValueAtTime(value, time) {
+      this.events.push(['exponential', value, time]);
+      return this;
+    }
+    cancelScheduledValues(time) {
+      this.events = this.events.filter((e) => e[2] < time);
+      return this;
+    }
+  }
+
+  class AudioNodeMock {
+    constructor() {
+      this.disconnected = false;
+    }
+    connect(destination) {
+      this.destination = destination;
+      return destination;
+    }
+    disconnect() {
+      this.disconnected = true;
+    }
+  }
+
+  const ctx = {
+    currentTime: 0,
+    state: 'running',
+    createGain() {
+      return Object.assign(new AudioNodeMock(), { gain: new Param(1) });
+    },
+    createBiquadFilter() {
+      return Object.assign(new AudioNodeMock(), { frequency: new Param(350), Q: new Param(1) });
+    },
+    createBufferSource() {
+      return Object.assign(new AudioNodeMock(), {
+        loop: false,
+        loopStart: 0,
+        loopEnd: 0,
+        started: null,
+        stopped: null,
+        start(when, offset) {
+          assert.equal(this.started, null);
+          this.started = [when, offset];
+        },
+        stop(when) {
+          assert.ok(this.started !== null);
+          this.stopped = when;
+        },
+      });
+    },
+  };
+
+  const master = ctx.createGain();
+  master.gain.value = 0.83;
+  const score = new MusicScore(ctx, master);
+  const loads = [];
+  score.load = async (key) => {
+    loads.push(key);
+    return { duration: MUSIC_TRACKS[key].seconds + 0.2, key };
+  };
+  return { score, ctx, master, loads };
+}
+
+function assertNear(actual, expected, epsilon = 1e-8) {
+  assert.ok(Math.abs(actual - expected) < epsilon, `Expected ${actual} near ${expected}`);
+}
+
+function scoreWave(wave = 1, extra = {}) {
+  return {
+    wave,
+    waveCfg: { isBoss: false, isElite: false, ...extra },
+    desperateModalActive: false,
+  };
+}
+
+test('music score graph isolates user BGM volume from phase mixing and fixes filter Q', async () => {
+  const { score, master } = makeScoreHarness();
+  assert.equal(score.filter.Q.value, 0.7);
+  assert.equal(score.filter.destination, score.mixGain);
+  assert.equal(score.mixGain.destination, master);
+  assert.equal(score.mixGain.gain.value, 0.52);
+
+  await score.phase('playing', scoreWave());
+  const original = score.active;
+
+  score.phase('paused', scoreWave());
+  assert.equal(score.focus, 0.31);
+  assert.equal(score.active, original);
+  assert.deepEqual(score.filter.frequency.events.at(-1), ['target', 980, 0, 0.13]);
+  assertNear(score.mixGain.gain.events.at(-1)[1], 0.52 * 0.31);
+
+  score.phase('levelup', { ...scoreWave(), desperateModalActive: true });
+  assert.equal(score.focus, 0.48);
+  assert.equal(score.active, original);
+
+  await score.phase('playing', scoreWave());
+  assert.equal(score.focus, 1);
+  assert.equal(score.active, original);
+
+  score.mix(true);
+  score.mix(false);
+  assert.equal(master.gain.value, 0.83);
+  assert.deepEqual(master.gain.events, []);
+});
+
+test('music score prewarms shop during combat and evicts title synchronously', async () => {
+  const { score, loads } = makeScoreHarness();
+  await score.play('title');
+  assert.ok(score.cache.has('title'));
+
+  const playing = score.phase('playing', scoreWave());
+  assert.equal(score.cache.has('title'), false);
+  await playing;
+  await score.buffer('shop');
+  assert.equal(score.cache.has('shop'), true);
+  assert.equal(loads.filter((k) => k === 'shop').length, 1);
+
+  await score.phase('levelup', scoreWave());
+  assert.equal(loads.filter((k) => k === 'shop').length, 1);
+
+  await score.buffer('elite');
+  await score.buffer('boss');
+  assert.ok(score.cache.size <= 3);
+});
+
+test('Zen curtain transition schedules fade, 700Hz sweep, 300ms breath, levelup veil and shop opening', async () => {
+  for (const key of ['combat', 'elite', 'boss']) {
+    const { score, ctx } = makeScoreHarness();
+    await score.play(key);
+    await score.buffer('shop');
+    const old = score.active;
+
+    ctx.currentTime = 10;
+    const ready = score.phase('levelup', scoreWave(3));
+    assert.equal(score.active.key, 'shop');
+    const incoming = score.active;
+    assert.equal(score.focus, 0.72);
+    assert.deepEqual(score.filter.frequency.events.at(-1), ['target', 1480, 10, 0.13]);
+    assertNear(incoming.source.started[0], 10.78);
+    assertNear(incoming.source.started[1], 0.1 + MUSIC_TRACKS.shop.seconds / 2);
+
+    const sweep = old.tone.frequency.events.at(-1);
+    assert.equal(sweep[0], 'exponential');
+    assert.equal(sweep[1], 700);
+    assertNear(sweep[2], 10.48);
+
+    const fade = old.bus.gain.events.at(-1);
+    assert.equal(fade[0], 'linear');
+    assert.equal(fade[1], 0);
+    assertNear(fade[2], 10.48);
+    assertNear(old.source.stopped, 10.485);
+    assertNear(incoming.bus.gain.events.at(-1)[2], 11.63);
+    await ready;
+
+    // Entering shop lifts veil without restarting the shop cue
+    ctx.currentTime = 10.2;
+    await score.phase('shop', scoreWave(3));
+    assert.equal(score.active, incoming);
+    assert.equal(score.focus, 1);
+    assert.deepEqual(score.filter.frequency.events.at(-1), ['target', 20000, 10.2, 0.22]);
+
+    old.source.onended();
+    assert.equal(score.active, incoming);
+    assert.equal(old.bus.disconnected, true);
+    assert.equal(old.tone.disconnected, true);
+  }
+});
+
+test('rapid next-wave skips scheduled shop cleanly during breath and BGM slider stays isolated', async () => {
+  const { score, ctx, master } = makeScoreHarness();
+  await score.phase('playing', scoreWave());
+  await score.buffer('shop');
+
+  ctx.currentTime = 5;
+  await score.phase('levelup', scoreWave());
+  const shop = score.active;
+  assertNear(shop.source.started[0], 5.78);
+
+  ctx.currentTime = 5.2;
+  await score.phase('playing', scoreWave(2));
+  assertNear(shop.source.stopped, 5.2);
+  assert.equal(shop.source.disconnected, true);
+  assert.equal(score.active.key, 'combat');
+  assertNear(score.active.source.started[0], 5.72);
+  assertNear(score.active.source.started[1], 16.1);
+
+  const controller = Object.assign(Object.create(gameSound), {
+    ctx,
+    score,
+    masterBgm: master,
+    bgmVolume: 0.83,
+    bgmMuted: false,
+    saveAudioPrefs() {},
+  });
+  controller.toggleBgm();
+  assert.equal(controller.bgmMuted, true);
+  assert.deepEqual(master.gain.events.at(-1), ['set', 0, 5.28]);
+  controller.setBgmVolume(0.37);
+  assert.equal(controller.bgmMuted, false);
+  const afterSlider = structuredClone(master.gain.events);
+  await score.phase('levelup', scoreWave(2));
+  await score.phase('shop', scoreWave(2));
+  assert.deepEqual(master.gain.events, afterSlider);
+});

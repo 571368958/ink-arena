@@ -5,6 +5,12 @@ from playwright.sync_api import sync_playwright
 
 
 class Quiet(SimpleHTTPRequestHandler):
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        '.js': 'application/javascript',
+        '.mjs': 'application/javascript',
+        '.glb': 'model/gltf-binary',
+    }
     def log_message(self, *args):
         pass
 
@@ -13,11 +19,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Quiet) as server, sync_playwright() a
     Thread(target=server.serve_forever, daemon=True).start()
     browser = pw.chromium.launch(args=['--disable-webgl'])
     p = browser.new_page(viewport={'width': 1280, 'height': 800})
-    p.set_default_timeout(5500)
+    p.set_default_timeout(12000)
     errors = []
     p.on('pageerror', lambda e: errors.append(str(e)))
     p.on('console', lambda msg: print(msg.text) if 'Music unavailable' in msg.text else None)
     p.goto(f'http://127.0.0.1:{server.server_port}')
+    p.evaluate("document.getElementById('loading-screen')?.classList.add('is-ready')")
     p.evaluate("""async () => {
         window.sound = (await import('./src/audio.js')).sound;
         window.game = window.__INK_GAME__;
@@ -25,8 +32,8 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Quiet) as server, sync_playwright() a
     assert p.evaluate("sound.ctx === null")
 
     def check(key):
-        p.wait_for_function("key => sound.score?.active?.key === key", arg=key)
-        assert p.evaluate("sound.ctx.state === 'running' && sound.score.cache.size <= 2")
+        p.wait_for_function("key => sound.score?.active?.key === key && Boolean(sound.score?.active?.source?.buffer)", arg=key)
+        assert p.evaluate("sound.ctx.state === 'running' && sound.score.cache.size <= 3")
 
     p.click('#btn-score')
     check('title')
@@ -62,13 +69,21 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Quiet) as server, sync_playwright() a
     p.evaluate("window.before = sound.score.active.source")
     p.keyboard.press('Escape')
     p.wait_for_function("sound.score.focus < .4")
+    assert p.evaluate("sound.score.mixGain !== sound.masterBgm")
     p.keyboard.press('Escape')
     assert p.evaluate("sound.score.focus === 1 && before === sound.score.active.source")
     p.click('#btn-bgm')
     p.wait_for_function("sound.masterBgm.gain.value < .001")
     p.click('#btn-bgm')
-    p.evaluate("game.finishWave()")
+    p.evaluate("game.pendingLevelUps = 1; game.finishWave()")
     check('shop')
+    p.evaluate("""() => {
+        if (sound.score.focus !== 0.72) throw new Error('Expected levelup focus 0.72, got ' + sound.score.focus);
+        window.__levelupShopSource = sound.score.active.source;
+    }""")
+    p.locator('#levelup-cards > *').first.click()
+    assert p.evaluate("sound.score.active?.key === 'shop' && sound.score.active.source === window.__levelupShopSource && sound.score.focus === 1")
+    p.evaluate("delete window.__levelupShopSource")
     p.evaluate('game.startWave(3)')
     check('elite')
     p.evaluate('game.startWave(10)')
@@ -88,10 +103,12 @@ with ThreadingHTTPServer(('127.0.0.1', 0), Quiet) as server, sync_playwright() a
     p.click('#btn-play-again')
     check('title')
     p.reload()
+    p.evaluate("document.getElementById('loading-screen')?.classList.add('is-ready')")
     p.click('#btn-start-game')
     p.evaluate("async () => { window.sound = (await import('./src/audio.js')).sound; }")
     check('combat')
     assert p.evaluate("!sound.score.cache.has('title')")
+    p.wait_for_function("() => sound.score.cache.get('shop') instanceof AudioBuffer && sound.score.cache.size <= 3")
     assert not errors, errors
     print('Score transitions OK')
     browser.close()

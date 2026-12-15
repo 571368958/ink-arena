@@ -71,7 +71,7 @@ class SoundEngine {
       this.masterSfx.connect(limiter);
 
       this.masterBgm = this.ctx.createGain();
-      this.masterBgm.gain.value = this.bgmVolume;
+      this.masterBgm.gain.value = this.bgmMuted ? 0 : this.bgmVolume;
       this.masterBgm.connect(limiter);
       this.score = new Score(this.ctx, this.masterBgm);
       this.score.mix(this.bgmMuted);
@@ -98,15 +98,23 @@ class SoundEngine {
     return this.sfxVolume;
   }
 
+  applyBgmGain() {
+    this.score?.mix(this.bgmMuted);
+    if (!this.masterBgm || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const gain = this.masterBgm.gain;
+    const target = this.bgmMuted ? 0 : this.bgmVolume;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(target, now, 0.008);
+    gain.setValueAtTime(target, now + 0.08);
+  }
+
   setBgmVolume(v) {
     this.bgmVolume = Math.max(0, Math.min(1, Number(v) || 0));
     if (this.bgmVolume > 0 && this.bgmMuted) {
       this.bgmMuted = false;
-      this.score?.mix(false);
     }
-    if (this.masterBgm && this.ctx) {
-      this.masterBgm.gain.setTargetAtTime(this.bgmVolume, this.ctx.currentTime, 0.02);
-    }
+    this.applyBgmGain();
     this.saveAudioPrefs();
     return this.bgmVolume;
   }
@@ -122,7 +130,7 @@ class SoundEngine {
 
   toggleBgm() {
     this.bgmMuted = !this.bgmMuted;
-    this.score?.mix(this.bgmMuted);
+    this.applyBgmGain();
     this.saveAudioPrefs();
     return this.bgmMuted;
   }
@@ -657,6 +665,90 @@ class SoundEngine {
         n.stop(t + 0.10);
       }
     }
+  }
+
+  // Gentle D-minor Zen closing cue (古刹轻钟 + 收势沉鼓) bridging wave-end breath into skill/shop
+  waveClose() {
+    const ctx = this.ensure();
+    const out = this.masterSfx;
+    if (!ctx || !out || this.sfxMuted) return;
+
+    const now = ctx.currentTime;
+    const t = now + 0.008;
+
+    const bell = ctx.createGain();
+    bell.gain.value = 0.72;
+    const warmth = ctx.createBiquadFilter();
+    warmth.type = 'lowpass';
+    warmth.Q.value = 0.7;
+    warmth.frequency.setValueAtTime(2400, t);
+    warmth.frequency.exponentialRampToValueAtTime(1050, t + 1.35);
+    bell.connect(warmth);
+    warmth.connect(out);
+
+    // [hz, peak, attack, duration, onset] tuned to D minor (D3/D4/F4/A4/D5 + bronze overtones)
+    const partials = [
+      [146.83, 0.038, 0.026, 1.85, 0.000],
+      [147.24, 0.015, 0.034, 1.65, 0.003],
+      [293.66, 0.074, 0.014, 2.45, 0.000],
+      [294.19, 0.028, 0.021, 2.15, 0.002],
+      [349.23, 0.011, 0.032, 1.40, 0.008],
+      [440.00, 0.031, 0.019, 1.95, 0.004],
+      [587.33, 0.019, 0.013, 1.55, 0.002],
+      [802.40, 0.008, 0.009, 0.86, 0.001],
+      [1216.7, 0.004, 0.008, 0.48, 0.002],
+    ];
+
+    let remaining = partials.length;
+    for (const [hz, peak, attack, duration, delay] of partials) {
+      const osc = ctx.createOscillator();
+      const envelope = ctx.createGain();
+      const start = t + delay;
+      const end = start + duration;
+      osc.type = 'sine';
+      osc.frequency.value = hz;
+      envelope.gain.setValueAtTime(0, start);
+      envelope.gain.linearRampToValueAtTime(peak, start + attack);
+      envelope.gain.exponentialRampToValueAtTime(peak * 0.42, start + attack + 0.19);
+      envelope.gain.exponentialRampToValueAtTime(0.00001, end - 0.015);
+      envelope.gain.linearRampToValueAtTime(0, end);
+      osc.connect(envelope);
+      envelope.connect(bell);
+      osc.onended = () => {
+        osc.disconnect();
+        envelope.disconnect();
+        remaining -= 1;
+        if (remaining === 0) {
+          bell.disconnect();
+          warmth.disconnect();
+        }
+      };
+      osc.start(start);
+      osc.stop(end + 0.005);
+    }
+
+    // Muted low closing drum
+    const drum = ctx.createOscillator();
+    const drumGain = ctx.createGain();
+    const drumStart = t + 0.018;
+    const drumEnd = drumStart + 0.32;
+    drum.type = 'sine';
+    drum.frequency.setValueAtTime(103, drumStart);
+    drum.frequency.exponentialRampToValueAtTime(65, drumStart + 0.075);
+    drum.frequency.exponentialRampToValueAtTime(53, drumEnd);
+    drumGain.gain.setValueAtTime(0, drumStart);
+    drumGain.gain.linearRampToValueAtTime(0.115, drumStart + 0.009);
+    drumGain.gain.exponentialRampToValueAtTime(0.035, drumStart + 0.095);
+    drumGain.gain.exponentialRampToValueAtTime(0.00001, drumEnd - 0.01);
+    drumGain.gain.linearRampToValueAtTime(0, drumEnd);
+    drum.connect(drumGain);
+    drumGain.connect(out);
+    drum.onended = () => {
+      drum.disconnect();
+      drumGain.disconnect();
+    };
+    drum.start(drumStart);
+    drum.stop(drumEnd + 0.005);
   }
 
   taiko(deep = false) {

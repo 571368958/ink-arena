@@ -3400,12 +3400,13 @@ export class GameEngine {
     }
     this.rollBloodAltar();
 
+    sound.waveClose();
+
     if (this.pendingLevelUps > 0) {
       this.state = 'levelup';
       this.cb.onPhaseChange?.('levelup');
     } else {
       this.state = 'shop';
-      sound.fanfare();
       this.cb.onPhaseChange?.('shop');
     }
   }
