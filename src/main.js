@@ -32,6 +32,13 @@ function syncMoodButton() {
   if (btnArt && rendererHd2d) {
     btnArt.textContent = rendererHd2d.renderStyle === 'cel' ? '3渲2' : '写实';
   }
+  const fov = rendererHd2d ? rendererHd2d.baseFov : 30;
+  const btnFov = document.getElementById('btn-fov');
+  if (btnFov) btnFov.textContent = `视野 ${fov}°`;
+  const sliderFov = document.getElementById('slider-fov');
+  if (sliderFov) sliderFov.value = String(fov);
+  const valFov = document.getElementById('val-fov');
+  if (valFov) valFov.textContent = `${fov}°`;
 }
 syncMoodButton();
 
@@ -131,6 +138,23 @@ document.getElementById('btn-art-style')?.addEventListener('click', () => {
   sound.stamp();
   syncMoodButton();
   ui?.showBanner(next === 'cel' ? '画风：3渲2 动画风' : '画风：写实光影');
+});
+
+const FOV_LABEL = (deg) => (deg <= 26 ? '近景' : deg <= 33 ? '标准' : deg <= 40 ? '广角' : '阔景');
+document.getElementById('btn-fov')?.addEventListener('click', () => {
+  if (!rendererHd2d) return;
+  const next = rendererHd2d.cycleFov();
+  sound.stamp();
+  syncMoodButton();
+  ui?.showBanner(`视野：${next}° · ${FOV_LABEL(next)}`);
+});
+document.getElementById('slider-fov')?.addEventListener('input', (ev) => {
+  if (!rendererHd2d) return;
+  rendererHd2d.setFov(ev.target.value, true);
+  syncMoodButton();
+});
+document.getElementById('slider-fov')?.addEventListener('change', () => {
+  sound.stamp();
 });
 
 document.getElementById('btn-time-mood')?.addEventListener('click', () => {

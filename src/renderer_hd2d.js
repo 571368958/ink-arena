@@ -308,9 +308,14 @@ export class HD2DRenderer {
 
     // 3-to-2 Cel-Shaded Anime Rendering System ('cel' | 'pbr', persisted cleanly)
     this.renderStyle = 'cel';
+    this.baseFov = 30;
     try {
       const savedStyle = localStorage.getItem('ink-sanctum-render-style-v1');
       if (savedStyle === 'pbr' || savedStyle === 'cel') this.renderStyle = savedStyle;
+      const savedFov = Number(localStorage.getItem('ink-sanctum-fov-v1'));
+      if (Number.isFinite(savedFov) && savedFov >= 22 && savedFov <= 46) {
+        this.baseFov = Math.round(savedFov);
+      }
     } catch (_) {}
     this._styleMeshes = [];
     this._celOutlines = [];
@@ -2914,6 +2919,35 @@ export class HD2DRenderer {
     }
   }
 
+  _applyCameraFov() {
+    if (!this.camera) return;
+    const aspect = this.viewW / Math.max(1, this.viewH);
+    this.camera.aspect = aspect;
+    // Widen FOV gracefully on narrow portrait phones proportionally to user baseFov
+    this.camera.fov = aspect < 1.0
+      ? Math.min(54, this.baseFov / Math.pow(aspect, 0.54))
+      : this.baseFov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  setFov(deg, persist = true) {
+    const clamped = Math.max(22, Math.min(46, Math.round(Number(deg) || 30)));
+    this.baseFov = clamped;
+    this._applyCameraFov();
+    if (persist) {
+      try {
+        localStorage.setItem('ink-sanctum-fov-v1', String(clamped));
+      } catch (_) {}
+    }
+    return clamped;
+  }
+
+  cycleFov() {
+    const presets = [24, 30, 38, 44];
+    const next = presets.find((p) => p > this.baseFov + 0.5) ?? presets[0];
+    return this.setFov(next, true);
+  }
+
   resize() {
     const isMobileLike = window.innerWidth <= 860 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     this.isMobileLike = isMobileLike;
@@ -2922,11 +2956,7 @@ export class HD2DRenderer {
     this.viewW = window.innerWidth;
     this.viewH = window.innerHeight;
 
-    const aspect = this.viewW / Math.max(1, this.viewH);
-    this.camera.aspect = aspect;
-    // Widen FOV gracefully on narrow portrait phones so the courtyard arena stays comfortably readable!
-    this.camera.fov = aspect < 1.0 ? Math.min(46, 30 / Math.pow(aspect, 0.54)) : 30;
-    this.camera.updateProjectionMatrix();
+    this._applyCameraFov();
 
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(this.viewW, this.viewH);

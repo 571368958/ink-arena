@@ -176,6 +176,9 @@ test('3-to-2 cel shader mode and restrained copy guardrails remain intact', () =
   assert.ok(rendererSrc.includes('uCelMode: { value: 1.0 }'));
   assert.ok(rendererSrc.includes('uniform float uCelMode;'));
   assert.ok(rendererSrc.includes('setRenderStyle(') && rendererSrc.includes('toggleRenderStyle('));
+  assert.ok(rendererSrc.includes('setFov(') && rendererSrc.includes('cycleFov(') && rendererSrc.includes('ink-sanctum-fov-v1'));
+  const indexHtml = readRepo('index.html');
+  assert.ok(indexHtml.includes('id="btn-fov"') && indexHtml.includes('id="slider-fov"'));
 
   const retiredTerms = ['舍身狂刃战神', '鎏金赏金鬼将', '绝世超武', '血劫·修罗', '一骑讨 · 死斗', '笔墨暂歇', '墨尽刃折', '天命神话'];
   const uiFiles = ['index.html', 'src/data.js', 'src/ui.js', 'src/main.js'];
