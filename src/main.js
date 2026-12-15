@@ -67,20 +67,18 @@ function showBossExecuteStamp({ name = '无面墨尊', isShrineBoss = false, kan
 
 // Feature 4: Hollow Knight-style Poetic 4-Char Chapter Title + Resonant Temple Bronze Bell
 const MOOD_CHAPTERS = {
-  noon:  ['秋岚初起', '古刹风定 · 昼'],
-  dusk:  ['残阳照刹', '红枫染阶 · 昏'],
-  night: ['骤雨夜鸣', '孤灯映刃 · 夜'],
+  noon:  '秋岚初起',
+  dusk:  '残阳照刹',
+  night: '骤雨夜鸣',
 };
 let poeticChapterTimer = null;
 let lastChapterRunWave = -1;
 function showPoeticChapter(mood = 'noon') {
   const el = document.getElementById('poetic-chapter');
   if (!el) return;
-  const [title, sub] = MOOD_CHAPTERS[mood] || MOOD_CHAPTERS.noon;
+  const title = MOOD_CHAPTERS[mood] || MOOD_CHAPTERS.noon;
   const tEl = el.querySelector('.poetic-chapter-title');
-  const sEl = el.querySelector('.poetic-chapter-sub');
   if (tEl) tEl.textContent = title;
-  if (sEl) sEl.textContent = sub;
   sound.templeBell();
   el.classList.remove('hidden', 'chapter-play');
   void el.offsetWidth;

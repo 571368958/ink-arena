@@ -2907,19 +2907,6 @@ body.is-touch .skill-control kbd { display: none; }
 .poetic-chapter.chapter-play .poetic-chapter-rule {
   animation: poetic-rule-sweep 3.45s cubic-bezier(0.22, 0.74, 0.25, 1) forwards;
 }
-.poetic-chapter-sub {
-  font-family: var(--font-serif);
-  font-size: clamp(13px, 1.4vw, 16px);
-  font-weight: 700;
-  letter-spacing: 0.28em;
-  text-indent: 0.28em;
-  white-space: nowrap;
-  color: #F7E0AC;
-  text-shadow: 0 2px 10px rgba(8, 6, 5, 0.95);
-}
-.poetic-chapter.chapter-play .poetic-chapter-sub {
-  animation: poetic-sub-fade 3.45s ease-out forwards;
-}
 @keyframes poetic-chapter-anim {
   0%   { opacity: 0; transform: translate(-50%, 14px) scale(0.96); filter: blur(6px); }
   20%  { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); }
@@ -2938,13 +2925,6 @@ body.is-touch .skill-control kbd { display: none; }
   28%  { transform: scaleX(1); opacity: 1; }
   76%  { transform: scaleX(1); opacity: 1; }
   100% { transform: scaleX(0.25); opacity: 0; }
-}
-@keyframes poetic-sub-fade {
-  0%   { opacity: 0; transform: translateY(5px); }
-  16%  { opacity: 0; transform: translateY(5px); }
-  32%  { opacity: 1; transform: translateY(0); }
-  74%  { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-4px); }
 }
 @keyframes poetic-chapter-fade-only {
   0%   { opacity: 0; }
@@ -3077,7 +3057,6 @@ body.is-touch .skill-control kbd { display: none; }
   .low-hp-vignette.is-low-hp { animation: low-hp-pulse-soft 1.15s ease-in-out infinite; }
   .poetic-chapter.chapter-play { animation: poetic-chapter-fade-only 3.45s ease-in-out forwards; }
   .poetic-chapter.chapter-play .poetic-chapter-rule { animation: poetic-rule-sweep 3.45s ease-in-out forwards; }
-  .poetic-chapter.chapter-play .poetic-chapter-sub { animation: poetic-sub-fade 3.45s ease-in-out forwards; }
 }
 @keyframes low-hp-pulse-soft {
   0%, 100% { opacity: calc(0.24 + var(--low-hp-tension) * 0.45); }
