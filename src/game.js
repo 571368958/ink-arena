@@ -91,6 +91,9 @@ export class GameEngine {
     this.enemies = [];
     this.spawnMarkers = [];
     this.hazards = []; // Anti-AFK telegraphed crimson ink-strike zones
+    this.enemyShockwaves = []; // Elite seismic slam expanding rings
+    this.enemySlashLines = []; // Boss Cross-Slash (一闪·十字斩界) full-arena blade lines
+    this.enemyRotBeams = []; // Hidden Shrine Boss rotating Buddha solar beams (大日转轮)
     this.hazardTimer = 3.5;
     this.orbitalBlockCd = 0;
     this.projectiles = [];
@@ -335,6 +338,9 @@ export class GameEngine {
     this.enemies = [];
     this.spawnMarkers = [];
     this.hazards = [];
+    this.enemyShockwaves = [];
+    this.enemySlashLines = [];
+    this.enemyRotBeams = [];
     this.hazardTimer = Math.min(3.0, cfg.hazardInterval * 0.85);
     this.orbitalBlockCd = 0;
     this.projectiles = [];
@@ -659,6 +665,8 @@ export class GameEngine {
       return;
     }
     this.updateEnemyBullets(simDt);
+    if (this.state === 'gameover') return;
+    this.updateBossSkills(simDt);
     if (this.state === 'gameover') return;
 
     if (this.precisionDash) {
@@ -1626,6 +1634,14 @@ export class GameEngine {
       orbHitCd: 0,
       shootCd: t.shootCd || 0,
       dashCd: lesson ? 0.15 : t.dashCd || 0,
+      skillCd: kind === 'elite' ? 2.4 : kind === 'boss' ? 2.2 : 0,
+      skillCycle: 0,
+      skillState: null,
+      skillTimer: 0,
+      skillMaxTimer: 0,
+      whirlHitCd: 0,
+      inkTrailTimer: 0,
+      stealthAlpha: 1,
       lesson,
       telegraph: 0,
       dashVx: 0,
@@ -1729,26 +1745,156 @@ export class GameEngine {
           }
         }
       } else if (e.kind === 'elite' || e.kind === 'boss') {
-        if (e.dashActive > 0) {
+        const rage = e.hp < e.maxHp * 0.5;
+        // 1. Active Signature Skill States (Slam / Whirlwind / Iaido Cross-Slash)
+        if (e.skillState) {
+          e.skillTimer -= dt;
+          if (e.skillState === 'slam_windup') {
+            e.vx *= 0.78;
+            e.vy *= 0.78;
+            e.squash = 1.0 + (1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer))) * 0.24;
+            if (e.skillTimer <= 0) {
+              // Heavy seismic slam impact -> expanding dodgeable shockwave ring!
+              e.skillState = 'slam_recover';
+              e.skillMaxTimer = 0.42;
+              e.skillTimer = 0.42;
+              e.squash = 0.68;
+              this.addCameraImpact(6.5, 1.022, 0.02, true);
+              sound.explode();
+              this.spawnParticles(e.x, e.y, 18, e.bountyElite ? '#F7C12D' : '#D63324', 280);
+              this.cb.onDecal?.({ type: 'splatter', x: e.x, y: e.y, r: 58, vermilion: true, color: 'rgba(214, 51, 36, 0.24)' });
+              this.enemyShockwaves.push({
+                x: e.x,
+                y: e.y,
+                r: 28,
+                maxR: rage ? 380 : 335,
+                speed: rage ? 395 : 350,
+                band: 26,
+                dmg: Math.round(e.dmg * 1.15),
+                color: e.bountyElite ? '#F7C12D' : '#E23728',
+                source: `${e.name} · 震地环波`,
+                sourceEnemy: e,
+                hitPlayer: false,
+                precisionDodged: false,
+              });
+              // Bounty Elite signature greed twist: scatters tempting gold coins + delayed golden mine ring!
+              if (e.bountyElite) {
+                for (let g = 0; g < 3; g++) {
+                  const ga = (g / 3) * Math.PI * 2 + rand(-0.3, 0.3);
+                  const gx = clamp(e.x + Math.cos(ga) * 96, 70, ARENA_W - 70);
+                  const gy = clamp(e.y + Math.sin(ga) * 96, 70, ARENA_H - 70);
+                  this.pickups.push({ type: 'gold', x: gx, y: gy, value: 3, xp: 0, magnet: false });
+                }
+                this.hazards.push({
+                  x: e.x,
+                  y: e.y,
+                  r: 96,
+                  timer: 1.05,
+                  maxTimer: 1.05,
+                  dmg: Math.round(e.dmg * 1.1),
+                  source: '鎏金赏金鬼将 · 散财金雷',
+                });
+              }
+            }
+          } else if (e.skillState === 'slam_recover') {
+            e.vx *= 0.8;
+            e.vy *= 0.8;
+            if (e.skillTimer <= 0) e.skillState = null;
+          } else if (e.skillState === 'whirl_windup') {
+            e.vx *= 0.78;
+            e.vy *= 0.78;
+            if (e.skillTimer <= 0) {
+              e.skillState = 'whirl_active';
+              e.skillMaxTimer = rage ? 2.35 : 2.05;
+              e.skillTimer = e.skillMaxTimer;
+              e.whirlHitCd = 0;
+              sound.slash(6);
+            }
+          } else if (e.skillState === 'whirl_active') {
+            // Spinning whirlwind: advances steadily, pulls player gently inward, deals periodic spin hits (precision-dodgeable!)
+            e.vx = Math.cos(ang) * e.speed * 0.84;
+            e.vy = Math.sin(ang) * e.speed * 0.84;
+            e.spin += dt * 16;
+            if (d > 48 && d < 245 && p.dashTime <= 0) {
+              const pull = 92 * dt;
+              p.x = clamp(p.x - Math.cos(ang) * pull, 44, ARENA_W - 44);
+              p.y = clamp(p.y - Math.sin(ang) * pull, 44, ARENA_H - 44);
+            }
+            e.whirlHitCd = Math.max(0, (e.whirlHitCd || 0) - dt);
+            const whirlR = 118 + p.radius;
+            if (this.precisionDash && !e.whirlPrecisionDodged) {
+              if (this.tryPrecisionDodge(e.x, e.y, e.x, e.y, whirlR + 18, false, false, e)) {
+                e.whirlPrecisionDodged = true;
+              }
+            }
+            if (e.whirlHitCd <= 0 && d <= whirlR) {
+              e.whirlHitCd = 0.42;
+              this.damagePlayer(Math.round(e.dmg * 0.88), `${e.name} · 鬼将旋风斩`);
+              if (this.state === 'gameover') return;
+            }
+            if (Math.random() < 0.35) {
+              this.spawnParticles(e.x + rand(-68, 68), e.y + rand(-68, 68), 1, '#D63324', 140);
+            }
+            if (e.skillTimer <= 0) {
+              e.skillState = null;
+              e.whirlPrecisionDodged = false;
+            }
+          } else if (e.skillState === 'iaido_windup') {
+            e.vx *= 0.72;
+            e.vy *= 0.72;
+            e.stealthAlpha = Math.max(0.28, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+            if (e.skillTimer <= 0) {
+              e.skillState = 'iaido_recover';
+              e.skillMaxTimer = 0.45;
+              e.skillTimer = 0.45;
+              e.stealthAlpha = 1;
+              e.squash = 1.25;
+            }
+          } else if (e.skillState === 'iaido_recover') {
+            e.vx *= 0.8;
+            e.vy *= 0.8;
+            e.stealthAlpha = 1;
+            if (e.skillTimer <= 0) e.skillState = null;
+          }
+        } else if (e.dashActive > 0) {
           e.dashActive -= dt;
           e.vx = e.dashVx;
           e.vy = e.dashVy;
+          // Boss Signature Skill: 滞燃墨迹 — leaves delayed-detonation dark ink spots along charge trail!
+          if (e.kind === 'boss' && !e.shrineBoss) {
+            e.inkTrailTimer = (e.inkTrailTimer || 0) - dt;
+            if (e.inkTrailTimer <= 0) {
+              e.inkTrailTimer = 0.11;
+              this.hazards.push({
+                x: clamp(e.x, 64, ARENA_W - 64),
+                y: clamp(e.y, 64, ARENA_H - 64),
+                r: 44,
+                timer: 1.05,
+                maxTimer: 1.05,
+                dmg: Math.round(e.dmg * 0.82),
+                source: `${e.name} · 滞燃墨迹`,
+                inkTrail: true,
+              });
+            }
+          }
         } else if (e.telegraph > 0) {
           e.telegraph -= dt;
           e.vx *= 0.8;
           e.vy *= 0.8;
-          if (e.telegraph <= 0) e.dashActive = e.dashDuration;
+          if (e.telegraph <= 0) {
+            e.dashActive = e.dashDuration;
+            e.inkTrailTimer = 0;
+          }
         } else {
           e.vx = Math.cos(ang) * e.speed;
           e.vy = Math.sin(ang) * e.speed;
         }
 
         // Bosses always lunge; Elites unlock their telegraphed heavy charge from Wave 5 onward!
-        if (e.kind === 'boss' || this.wave >= 5) {
+        if (!e.skillState && (e.kind === 'boss' || this.wave >= 5)) {
           e.dashCd -= dt;
           if (e.dashCd <= 0 && e.telegraph <= 0 && e.dashActive <= 0 && d < 540) {
-            const rage = e.hp < e.maxHp * 0.5;
-            e.dashCd = e.kind === 'boss' ? (rage ? 3.2 : 4.4) : (rage ? 4.6 : 5.8);
+            e.dashCd = e.kind === 'boss' ? (rage ? 3.8 : 4.8) : (rage ? 5.2 : 6.4);
             e.telegraph = this.enemyWindup[e.kind];
             e.chargeResolved = false;
             const dashSpd = e.kind === 'boss' ? 520 : 440;
@@ -1757,51 +1903,67 @@ export class GameEngine {
           }
         }
 
-        e.shootCd -= dt;
-        if (e.shootCd <= 0) {
-          const rage = e.hp < e.maxHp * 0.5;
-          if (e.kind === 'elite') {
-            e.shootCd = rage ? 1.50 : 1.85;
-            const span = (rage && this.wave >= 7) ? 3 : 2;
-            for (let k = -span; k <= span; k++) {
-              this.spawnEnemyBullet(e, ang + k * 0.25, (rage ? 265 : 248) * bSpdMult, e.dmg, 8.5);
+        // Signature Melee / Spatial Skill Scheduler for Elites & Regular Bosses!
+        if (!e.skillState && e.telegraph <= 0 && e.dashActive <= 0 && !e.shrineBoss) {
+          e.skillCd = (e.skillCd ?? 2.5) - dt;
+          if (e.skillCd <= 0 && d < 620) {
+            if (e.kind === 'elite') {
+              const pickSlam = (e.skillCycle++ % 2 === 0);
+              if (pickSlam) this.triggerEliteSlam(e);
+              else this.triggerEliteWhirlwind(e);
+              e.skillCd = rage ? 3.8 : 4.8;
+            } else if (e.kind === 'boss') {
+              this.triggerBossCrossSlash(e);
+              e.skillCd = rage ? 4.2 : 5.4;
             }
-          } else if (e.shrineBoss) {
-            // Alternate a breathing volley and a visible "eye" that marks where the player was.
-            // No homing once set. Side circles are spaced apart and skipped at the boundary.
-            if (e.shrineCastCount++ % 2 === 0) {
-              const spokes = rage ? 10 : 8;
-              e.spiralAngle += 0.54;
-              for (let k = 0; k < spokes; k++) {
-                this.spawnEnemyBullet(e, e.spiralAngle + k / spokes * Math.PI * 2, 222 * bSpdMult, e.dmg, 8.5);
+          }
+        }
+
+        if (!e.skillState) {
+          e.shootCd -= dt;
+          if (e.shootCd <= 0) {
+            if (e.kind === 'elite') {
+              // Restrained fan volley (signature melee Slam & Whirlwind now carry the main combat identity!)
+              e.shootCd = rage ? 2.65 : 3.25;
+              const span = (rage && this.wave >= 7) ? 2 : 1;
+              for (let k = -span; k <= span; k++) {
+                this.spawnEnemyBullet(e, ang + k * 0.28, (rage ? 258 : 242) * bSpdMult, e.dmg, 8.5);
               }
-              e.shootCd = 1.55;
+            } else if (e.shrineBoss) {
+              // Hidden Shrine Boss rotates cleanly: 0 -> breathing volley, 1 -> 无相佛眼 3 fixed curses, 2 -> 大日转轮 rotating solar beams!
+              const step = e.shrineCastCount++ % 3;
+              if (step === 0) {
+                const spokes = rage ? 10 : 8;
+                e.spiralAngle += 0.54;
+                for (let k = 0; k < spokes; k++) {
+                  this.spawnEnemyBullet(e, e.spiralAngle + k / spokes * Math.PI * 2, 222 * bSpdMult, e.dmg, 8.5);
+                }
+                e.shootCd = 1.65;
+              } else if (step === 1) {
+                const strikeAxis = ang + Math.PI / 2;
+                const timer = 1.1;
+                for (const offset of [-182, 0, 182]) {
+                  const x = p.x + Math.cos(strikeAxis) * offset;
+                  const y = p.y + Math.sin(strikeAxis) * offset;
+                  if (x < 0 || x > ARENA_W || y < 0 || y > ARENA_H) continue;
+                  this.hazards.push({ x, y, r: offset === 0 ? 74 : 61, timer,
+                    maxTimer: timer, dmg: Math.round(e.dmg * 0.88), source: '无相佛眼' });
+                }
+                this.spawnKanjiBurst(e.x + (e.x > ARENA_W / 2 ? -94 : 94), e.y - 58, '照', '#AE701C', 24);
+                sound.taiko(false);
+                e.shootCd = rage ? 1.85 : 2.15;
+              } else {
+                this.triggerShrineSolarBeams(e);
+                e.shootCd = rage ? 4.2 : 4.8;
+              }
             } else {
-              const strikeAxis = ang + Math.PI / 2;
-              const timer = 1.1;
-              for (const offset of [-182, 0, 182]) {
-                const x = p.x + Math.cos(strikeAxis) * offset;
-                const y = p.y + Math.sin(strikeAxis) * offset;
-                if (x < 0 || x > ARENA_W || y < 0 || y > ARENA_H) continue;
-                this.hazards.push({ x, y, r: offset === 0 ? 74 : 61, timer,
-                  maxTimer: timer, dmg: Math.round(e.dmg * 0.88), source: '无相佛眼' });
-              }
-              this.spawnKanjiBurst(e.x + (e.x > ARENA_W / 2 ? -94 : 94), e.y - 58, '照', '#AE701C', 24);
-              sound.taiko(false);
-              e.shootCd = rage ? 1.70 : 2.0;
-            }
-          } else {
-            // Boss multi-phase spiral + aimed sniper triad in rage phase!
-            e.shootCd = rage ? 0.92 : 1.22;
-            e.spiralAngle += 0.48;
-            const spokes = rage ? 12 : 9;
-            for (let k = 0; k < spokes; k++) {
-              const a = e.spiralAngle + (k / spokes) * Math.PI * 2;
-              this.spawnEnemyBullet(e, a, (rage ? 260 : 235) * bSpdMult, e.dmg, 8.5);
-            }
-            if (rage) {
-              for (const s of [-0.18, 0, 0.18]) {
-                this.spawnEnemyBullet(e, ang + s, 278 * bSpdMult, Math.round(e.dmg * 1.05), 9);
+              // Boss breathing spiral (less spammy now that Cross-Slash & Ink-Trail carry primary boss pressure!)
+              e.shootCd = rage ? 1.85 : 2.35;
+              e.spiralAngle += 0.52;
+              const spokes = rage ? 10 : 8;
+              for (let k = 0; k < spokes; k++) {
+                const a = e.spiralAngle + (k / spokes) * Math.PI * 2;
+                this.spawnEnemyBullet(e, a, (rage ? 255 : 230) * bSpdMult, e.dmg, 8.5);
               }
             }
           }
@@ -1929,6 +2091,199 @@ export class GameEngine {
         this.damagePlayer(b.dmg, b.source);
         if (this.state === 'gameover') return;
         if (i >= this.enemyBullets.length) i = this.enemyBullets.length;
+      }
+    }
+  }
+
+  // ==================== BOSS & ELITE SIGNATURE SKILLS ====================
+  triggerEliteSlam(e) {
+    if (!e || e.hp <= 0) return;
+    e.skillState = 'slam_windup';
+    e.skillMaxTimer = 0.78;
+    e.skillTimer = 0.78;
+    e.telegraph = 0;
+    e.dashActive = 0;
+    this.spawnKanjiBurst(e.x, e.y - 42, '震', e.bountyElite ? '#F7C12D' : '#E23728', 32);
+    sound.taiko(false);
+  }
+
+  triggerEliteWhirlwind(e) {
+    if (!e || e.hp <= 0) return;
+    e.skillState = 'whirl_windup';
+    e.skillMaxTimer = 0.62;
+    e.skillTimer = 0.62;
+    e.whirlPrecisionDodged = false;
+    e.telegraph = 0;
+    e.dashActive = 0;
+    this.spawnKanjiBurst(e.x, e.y - 42, '旋', '#D63324', 32);
+    sound.taiko(false);
+  }
+
+  triggerBossCrossSlash(e) {
+    if (!e || e.hp <= 0 || !this.player) return;
+    const p = this.player;
+    const rage = e.hp < e.maxHp * 0.5;
+    const windup = rage ? 0.76 : 0.88;
+    e.skillState = 'iaido_windup';
+    e.skillMaxTimer = windup;
+    e.skillTimer = windup;
+    e.telegraph = 0;
+    e.dashActive = 0;
+    this.spawnKanjiBurst(e.x, e.y - 54, '闪', '#E8261C', 40);
+    sound.iaidoFlash();
+
+    const baseAngle = Math.atan2(p.y - e.y, p.x - e.x);
+    const offsets = rage ? [0, Math.PI / 3, -Math.PI / 3] : [0, Math.PI / 2];
+    const halfLen = 960;
+    for (const off of offsets) {
+      const a = baseAngle + off;
+      this.enemySlashLines.push({
+        x1: p.x - Math.cos(a) * halfLen,
+        y1: p.y - Math.sin(a) * halfLen,
+        x2: p.x + Math.cos(a) * halfLen,
+        y2: p.y + Math.sin(a) * halfLen,
+        timer: windup,
+        maxTimer: windup,
+        flashTimer: 0,
+        width: 24,
+        dmg: Math.round(e.dmg * 1.15),
+        source: `${e.name} · 十字斩界`,
+        sourceEnemy: e,
+        triggered: false,
+        precisionDodged: false,
+      });
+    }
+  }
+
+  triggerShrineSolarBeams(e) {
+    if (!e || e.hp <= 0) return;
+    const rage = e.hp < e.maxHp * 0.5;
+    // Prevent stacking duplicate beam arrays on the same boss
+    this.enemyRotBeams = this.enemyRotBeams.filter((rb) => rb.owner !== e);
+    this.enemyRotBeams.push({
+      owner: e,
+      angle: Math.atan2((this.player?.y || ARENA_H / 2) - e.y, (this.player?.x || ARENA_W / 2) - e.x) + 0.55,
+      count: rage ? 3 : 2,
+      angularSpeed: rage ? 0.92 : 0.74,
+      length: 560,
+      width: 24,
+      windup: 0.95,
+      maxWindup: 0.95,
+      duration: 3.4,
+      dmg: Math.round(e.dmg * 0.95),
+      source: '古佛·无相 · 大日转轮',
+      hitCd: 0,
+      precisionDodged: false,
+    });
+    this.spawnKanjiBurst(e.x, e.y - 58, '转', '#F2B844', 36);
+    sound.templeBell();
+  }
+
+  updateBossSkills(dt) {
+    const p = this.player;
+    if (!p) return;
+
+    // 1. Expanding Seismic Shockwave Rings (赤甲大鬼将 · 震地环波)
+    for (let i = this.enemyShockwaves.length - 1; i >= 0; i--) {
+      const sw = this.enemyShockwaves[i];
+      const prevR = sw.r;
+      sw.r += sw.speed * dt;
+      const d = dist(sw.x, sw.y, p.x, p.y);
+      const halfBand = sw.band * 0.5 + p.radius * 0.72;
+
+      // Precision dodge when dashing straight through the expanding shockwave band!
+      if (this.precisionDash && !sw.precisionDodged) {
+        const dashD = dist(sw.x, sw.y, this.precisionDash.x, this.precisionDash.y);
+        const crossedStart = dashD >= prevR - halfBand - 16 && dashD <= sw.r + halfBand + 16;
+        const crossedNow = d >= prevR - halfBand - 12 && d <= sw.r + halfBand + 12;
+        if (crossedStart || crossedNow) {
+          sw.precisionDodged = this.tryPrecisionDodge(this.precisionDash.x, this.precisionDash.y, this.precisionDash.x, this.precisionDash.y, 40, false, false, sw.sourceEnemy);
+          if (sw.precisionDodged) sw.hitPlayer = true;
+        }
+      }
+
+      if (!sw.hitPlayer && Math.abs(d - sw.r) <= halfBand) {
+        sw.hitPlayer = true;
+        this.damagePlayer(sw.dmg, sw.source);
+        if (this.state === 'gameover') return;
+      }
+
+      if (sw.r >= sw.maxR) {
+        this.enemyShockwaves.splice(i, 1);
+      }
+    }
+
+    // 2. Boss Full-Arena Cross-Slash Lines (无面墨尊 · 一闪十字斩界)
+    for (let i = this.enemySlashLines.length - 1; i >= 0; i--) {
+      const sl = this.enemySlashLines[i];
+      if (!sl.triggered) {
+        sl.timer -= dt;
+        if (sl.timer <= 0) {
+          sl.triggered = true;
+          sl.flashTimer = 0.28;
+          const hitRad = sl.width * 0.5 + p.radius - 2;
+          sound.iaidoFlash();
+          this.addCameraImpact(5.5, 1.018, 0.018, false);
+          if (this.precisionDash && !sl.precisionDodged) {
+            if (sweepTouchesPoint(sl.x1, sl.y1, sl.x2, sl.y2, this.precisionDash.x, this.precisionDash.y, hitRad + 16)) {
+              sl.precisionDodged = this.tryPrecisionDodge(
+                this.precisionDash.x, this.precisionDash.y, this.precisionDash.x, this.precisionDash.y,
+                32, false, false, sl.sourceEnemy
+              );
+            }
+          }
+          if (!sl.precisionDodged && sweepTouchesPoint(sl.x1, sl.y1, sl.x2, sl.y2, p.x, p.y, hitRad)) {
+            this.damagePlayer(sl.dmg, sl.source);
+            if (this.state === 'gameover') return;
+          }
+        }
+      } else {
+        sl.flashTimer -= dt;
+        if (sl.flashTimer <= 0) this.enemySlashLines.splice(i, 1);
+      }
+    }
+
+    // 3. Hidden Shrine Boss Rotating Solar Beams (古佛·无相 · 大日转轮)
+    for (let i = this.enemyRotBeams.length - 1; i >= 0; i--) {
+      const rb = this.enemyRotBeams[i];
+      if (!rb.owner || rb.owner.hp <= 0 || !this.enemies.includes(rb.owner)) {
+        this.enemyRotBeams.splice(i, 1);
+        continue;
+      }
+      if (rb.windup > 0) {
+        rb.windup -= dt;
+        if (rb.windup <= 0) sound.laser();
+        continue;
+      }
+      rb.duration -= dt;
+      rb.angle += rb.angularSpeed * dt;
+      rb.hitCd = Math.max(0, rb.hitCd - dt);
+
+      const ox = rb.owner.x;
+      const oy = rb.owner.y;
+      const hitRad = rb.width * 0.5 + p.radius - 3;
+      for (let k = 0; k < rb.count; k++) {
+        const a = rb.angle + (k / rb.count) * Math.PI * 2;
+        const bx = ox + Math.cos(a) * rb.length;
+        const by = oy + Math.sin(a) * rb.length;
+        if (this.precisionDash && !rb.precisionDodged) {
+          if (sweepTouchesPoint(ox, oy, bx, by, this.precisionDash.x, this.precisionDash.y, hitRad + 16)) {
+            rb.precisionDodged = this.tryPrecisionDodge(
+              this.precisionDash.x, this.precisionDash.y, this.precisionDash.x, this.precisionDash.y,
+              32, false, false, rb.owner
+            );
+            if (rb.precisionDodged) rb.hitCd = 0.55;
+          }
+        }
+        if (rb.hitCd <= 0 && sweepTouchesPoint(ox, oy, bx, by, p.x, p.y, hitRad)) {
+          rb.hitCd = 0.52;
+          this.damagePlayer(rb.dmg, rb.source);
+          if (this.state === 'gameover') return;
+        }
+      }
+
+      if (rb.duration <= 0) {
+        this.enemyRotBeams.splice(i, 1);
       }
     }
   }

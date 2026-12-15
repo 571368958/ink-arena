@@ -428,6 +428,45 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
       ensurePlaying();
       engine.bellChallengeArmed = true;
       engine.startWave(Math.max(2, engine.wave));
+    } else if (action === 'cast-boss-skill') {
+      ensurePlaying();
+      const p = engine.player;
+      const sx = Math.max(140, Math.min(ARENA_W - 140, p.x + 240));
+      const sy = Math.max(170, Math.min(ARENA_H - 140, p.y - 20));
+      if (arg === 'elite_slam' || arg === 'elite_whirl') {
+        let el = engine.enemies.find((x) => x.kind === 'elite');
+        if (!el) {
+          engine.spawnEnemy('elite', sx, sy);
+          el = engine.enemies.at(-1);
+        }
+        if (arg === 'elite_slam') {
+          engine.triggerEliteSlam(el);
+          engine.cb.onBanner?.('演武：赤甲大鬼将 · 震地环波（可闪避穿波触发居合反斩！）');
+        } else {
+          engine.triggerEliteWhirlwind(el);
+          engine.cb.onBanner?.('演武：赤甲大鬼将 · 鬼将旋风斩（带墨风吸力，可精准闪避！）');
+        }
+      } else if (arg === 'boss_cross') {
+        let b = engine.enemies.find((x) => x.kind === 'boss' && !x.shrineBoss);
+        if (!b) {
+          engine.spawnEnemy('boss', sx, sy);
+          b = engine.enemies.at(-1);
+        }
+        engine.triggerBossCrossSlash(b);
+        engine.cb.onBanner?.('演武：无面墨尊 · 一闪十字斩界（躲夹缝或卡点精准闪避！）');
+      } else if (arg === 'shrine_solar') {
+        let sb = engine.enemies.find((x) => x.shrineBoss);
+        if (!sb) {
+          engine.wave = 10;
+          engine.endless = false;
+          engine.altarSacrifices = SHRINE_AWAKENING_COUNT;
+          engine.shrineTrial = 'active';
+          engine.spawnEnemy('boss', ARENA_W * 0.5, 240);
+          sb = engine.enemies.at(-1);
+        }
+        engine.triggerShrineSolarBeams(sb);
+        engine.cb.onBanner?.('演武：古佛·无相 · 大日转轮旋转佛光柱！');
+      }
     } else if (action === 'set-kurosawa') {
       if (rendererHd2d) {
         rendererHd2d.setKurosawaOverride(arg);
@@ -519,6 +558,15 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
             <button class="sb-btn" data-act="spawn-mob" data-arg="elite">赤甲大鬼将</button>
             <button class="sb-btn gold" data-act="spawn-mob" data-arg="boss">无面墨尊</button>
             <button class="sb-btn accent" data-act="spawn-mob" data-arg="shrine_boss">隐藏神像 Boss</button>
+          </div>
+        </div>
+        <div>
+          <div class="sb-sec-title"><span>首领 / 精英专属新技能直试</span></div>
+          <div class="sb-grid">
+            <button class="sb-btn accent" data-act="cast-boss-skill" data-arg="elite_slam">大鬼将 · 震地环波</button>
+            <button class="sb-btn accent" data-act="cast-boss-skill" data-arg="elite_whirl">大鬼将 · 旋风斩</button>
+            <button class="sb-btn gold" data-act="cast-boss-skill" data-arg="boss_cross">墨尊 · 十字斩界</button>
+            <button class="sb-btn gold" data-act="cast-boss-skill" data-arg="shrine_solar">古佛 · 旋转佛光柱</button>
           </div>
         </div>
       `;

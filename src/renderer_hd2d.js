@@ -2714,16 +2714,42 @@ export class HD2DRenderer {
         if (slot.flash.material !== fmat) slot.flash.material = fmat;
 
         const h = awakened ? 3.03 : sizeTable[e.kind] || 1.4;
-        const flipX = !awakened && shouldFlipEnemySpriteX(e.kind, e.faceDir);
+        const isWhirling = e.skillState === 'whirl_active';
+        const flipX = !awakened && (isWhirling ? (Math.floor(e.spin * 1.4) % 2 === 0) : shouldFlipEnemySpriteX(e.kind, e.faceDir));
         const sq = e.squash || 1;
         const isFloat = e.kind === 'spitter' || e.kind === 'mitosis' || e.kind === 'boss';
         const efc = mat.userData.frameCount || 1;
         const framePhase = isFloat ? e.spin * 3.8 : e.walkFrame;
         const eFrame = Math.floor(framePhase) % efc;
 
+        // Keyframe skill poses: Elite seismic leap & slam, Whirlwind lean, Boss shadow-crouch iaido!
+        let skillJump = 0;
+        let skillTilt = 0;
+        if (e.skillState === 'slam_windup') {
+          const u = 1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+          skillJump = Math.sin(u * Math.PI * 0.82) * 1.45;
+          skillTilt = (flipX ? 1 : -1) * (0.22 * u);
+        } else if (e.skillState === 'slam_recover') {
+          const u = Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+          skillTilt = (flipX ? -1 : 1) * (0.24 * u);
+        } else if (e.skillState === 'whirl_windup') {
+          const u = 1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+          skillTilt = Math.sin(u * 26) * 0.14;
+        } else if (e.skillState === 'whirl_active') {
+          skillJump = 0.22 + 0.08 * Math.sin(t * 22);
+          skillTilt = Math.sin(e.spin * 1.8) * 0.20;
+        } else if (e.skillState === 'iaido_windup') {
+          const u = 1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+          skillJump = -0.18 * u;
+          skillTilt = (flipX ? 1 : -1) * 0.16 * u;
+        } else if (e.skillState === 'iaido_recover') {
+          const u = Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+          skillTilt = (flipX ? -1 : 1) * 0.20 * u;
+        }
+
         // PixelLab v3 frames already bake natural stride bob/hover -> keep grounded monsters planted cleanly on AO shadow!
-        const bob = awakened ? .26 + .14 * Math.sin(t * 2.6) : isFloat ? (0.14 + Math.sin(e.spin * 2.0) * 0.07) : 0;
-        const wob = 0;
+        const bob = (awakened ? .26 + .14 * Math.sin(t * 2.6) : isFloat ? (0.14 + Math.sin(e.spin * 2.0) * 0.07) : 0) + skillJump;
+        const wob = skillTilt;
 
         const sx = sq * h;
         const sy = Math.max(0.54, 2 - sq) * h;
@@ -2739,15 +2765,16 @@ export class HD2DRenderer {
         slot.body.scale.set(sx, sy, 1);
 
         // Grounding Contact AO Shadow directly underneath each monster's feet
-        const aoFoot = (isFloat ? 0.56 : 0.72) * h * Math.max(0.68, 1 - bob * 0.52);
+        const aoFoot = (isFloat ? 0.56 : 0.72) * h * Math.max(0.55, 1 - Math.max(0, bob) * 0.34);
         slot.contactShadow.scale.set(aoFoot, aoFoot * 0.56, 1);
 
-        if (e.hitFlash > 0) {
+        const skillGlow = e.skillState === 'slam_windup' || e.skillState === 'whirl_windup' || e.skillState === 'iaido_windup';
+        if (e.hitFlash > 0 || skillGlow) {
           slot.flash.visible = true;
           slot.flash.position.y = slot.body.position.y;
           slot.flash.rotation.z = wob;
-          slot.flash.scale.set(sx * 1.01, sy * 1.01, 1);
-          slot.flash.material.opacity = e.hitFlash > 0.08 ? 0.52 : 0.24;
+          slot.flash.scale.set(sx * 1.02, sy * 1.02, 1);
+          slot.flash.material.opacity = e.hitFlash > 0 ? (e.hitFlash > 0.08 ? 0.52 : 0.24) : (0.18 + 0.14 * Math.sin(t * 24));
         } else {
           slot.flash.visible = false;
         }
@@ -3040,7 +3067,7 @@ export class HD2DRenderer {
       ctx.restore();
     }
 
-    // Charge telegraphs use the direction and distance of the actual dash.
+    // Charge telegraphs + Elite Slam/Whirlwind & Boss Iaido telegraphs
     for (const e of engine.enemies || []) {
       if (e.telegraph > 0) {
         const p1 = this.projectToScreen(this.toWorldX(e.x), 0.2, this.toWorldZ(e.y));
@@ -3050,6 +3077,163 @@ export class HD2DRenderer {
           this.toWorldZ(e.y + e.dashVy * e.dashDuration)
         );
         drawChargeLine(ctx, p1, p2, e.kind === 'boss' ? 4.5 : 3.5, [10, 7]);
+      }
+      if (e.skillState === 'slam_windup') {
+        const prog = 1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+        const el = this.projectGroundEllipse(e.x, e.y, 128 * (0.45 + 0.55 * prog));
+        if (el) {
+          ctx.save();
+          ctx.translate(el.x, el.y);
+          ctx.strokeStyle = e.bountyElite ? '#F7C12D' : '#E23728';
+          ctx.lineWidth = 3.5;
+          ctx.setLineDash([10, 6]);
+          ctx.beginPath(); ctx.ellipse(0, 0, el.rx, el.ry, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = e.bountyElite ? 'rgba(247, 193, 45, 0.16)' : 'rgba(226, 55, 40, 0.18)';
+          ctx.beginPath(); ctx.ellipse(0, 0, el.rx * prog, el.ry * prog, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      } else if (e.skillState === 'whirl_windup' || e.skillState === 'whirl_active') {
+        const el = this.projectGroundEllipse(e.x, e.y, 122);
+        if (el) {
+          const isAct = e.skillState === 'whirl_active';
+          ctx.save();
+          ctx.translate(el.x, el.y);
+          ctx.fillStyle = isAct ? 'rgba(180, 24, 18, 0.22)' : 'rgba(226, 55, 40, 0.12)';
+          ctx.beginPath(); ctx.ellipse(0, 0, el.rx, el.ry, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = isAct ? '#FF4B38' : '#E23728';
+          ctx.lineWidth = isAct ? 4 : 2.5;
+          ctx.setLineDash(isAct ? [] : [8, 6]);
+          ctx.beginPath(); ctx.ellipse(0, 0, el.rx, el.ry, 0, 0, Math.PI * 2); ctx.stroke();
+          if (isAct) {
+            ctx.setLineDash([]);
+            // 3 swirling ink-and-crimson blade arcs whipping around the spinning Oni General!
+            for (let k = 0; k < 3; k++) {
+              const a0 = e.spin * 0.95 + (k / 3) * Math.PI * 2;
+              const a1 = a0 + 1.35;
+              ctx.strokeStyle = k === 0 ? '#FFF2D6' : '#E82E1E';
+              ctx.lineWidth = k === 0 ? 4.5 : 7.5;
+              ctx.beginPath();
+              ctx.ellipse(0, 0, el.rx * (0.86 + k * 0.06), el.ry * (0.86 + k * 0.06), 0, a0, a1);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+      } else if (e.skillState === 'iaido_windup') {
+        // Blinding white-crimson star glint on Boss katana hilt while charging Cross-Slash!
+        const pt = this.projectToScreen(this.toWorldX(e.x), 1.35, this.toWorldZ(e.y));
+        if (pt.visible) {
+          const prog = 1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+          const sz = 16 + prog * 28;
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.globalAlpha = 0.85;
+          ctx.strokeStyle = '#E8261C';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.moveTo(-sz, 0); ctx.lineTo(sz, 0); ctx.moveTo(0, -sz * 0.7); ctx.lineTo(0, sz * 0.7); ctx.stroke();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(-sz * 0.75, 0); ctx.lineTo(sz * 0.75, 0); ctx.moveTo(0, -sz * 0.5); ctx.lineTo(0, sz * 0.5); ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // 2A. Elite Expanding Seismic Shockwave Rings (赤甲大鬼将 · 震地环波)
+    for (const sw of engine.enemyShockwaves || []) {
+      const el = this.projectGroundEllipse(sw.x, sw.y, sw.r);
+      if (!el) continue;
+      const fade = Math.max(0.25, 1 - (sw.r / sw.maxR) * 0.65);
+      ctx.save();
+      ctx.translate(el.x, el.y);
+      ctx.globalAlpha = fade;
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.ellipse(0, 0, el.rx, el.ry, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = sw.color || '#E23728';
+      ctx.lineWidth = 7.5;
+      ctx.beginPath(); ctx.ellipse(0, 0, el.rx, el.ry, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#FFF5DC';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.ellipse(0, 0, el.rx, el.ry, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2B. Boss Full-Arena Cross-Slash Lines (无面墨尊 · 一闪十字斩界)
+    for (const sl of engine.enemySlashLines || []) {
+      const p1 = this.projectToScreen(this.toWorldX(sl.x1), 0.18, this.toWorldZ(sl.y1));
+      const p2 = this.projectToScreen(this.toWorldX(sl.x2), 0.18, this.toWorldZ(sl.y2));
+      ctx.save();
+      if (!sl.triggered) {
+        const prog = 1 - Math.max(0, sl.timer / Math.max(0.01, sl.maxTimer));
+        // Razor crimson telegraph line tightening & glowing bright right before cleave!
+        ctx.globalAlpha = 0.28 + prog * 0.55;
+        ctx.strokeStyle = 'rgba(226, 38, 28, 0.35)';
+        ctx.lineWidth = 22 * (1 - prog * 0.45);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = '#E8261C';
+        ctx.lineWidth = 2.4 + prog * 2.4;
+        ctx.setLineDash([14, 8]);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        ctx.setLineDash([]);
+        if (prog > 0.72) {
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        }
+      } else {
+        const alpha = Math.max(0, sl.flashTimer / 0.28);
+        ctx.globalAlpha = alpha;
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 34 * alpha;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        ctx.shadowColor = '#E8261C';
+        ctx.shadowBlur = 18;
+        ctx.strokeStyle = '#E8261C';
+        ctx.lineWidth = 19 * alpha;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 7.5 * alpha;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 2C. Hidden Shrine Boss Rotating Solar Buddha Beams (古佛·无相 · 大日转轮)
+    for (const rb of engine.enemyRotBeams || []) {
+      if (!rb.owner || rb.owner.hp <= 0) continue;
+      const oPt = this.projectToScreen(this.toWorldX(rb.owner.x), 1.15, this.toWorldZ(rb.owner.y));
+      for (let k = 0; k < rb.count; k++) {
+        const a = rb.angle + (k / rb.count) * Math.PI * 2;
+        const ex = rb.owner.x + Math.cos(a) * rb.length;
+        const ey = rb.owner.y + Math.sin(a) * rb.length;
+        const ePt = this.projectToScreen(this.toWorldX(ex), 0.35, this.toWorldZ(ey));
+        ctx.save();
+        ctx.lineCap = 'round';
+        if (rb.windup > 0) {
+          const prog = 1 - Math.max(0, rb.windup / Math.max(0.01, rb.maxWindup));
+          ctx.globalAlpha = 0.35 + prog * 0.55;
+          ctx.strokeStyle = '#F7C12D';
+          ctx.lineWidth = 2.5 + prog * 4;
+          ctx.setLineDash([12, 8]);
+          ctx.beginPath(); ctx.moveTo(oPt.x, oPt.y); ctx.lineTo(ePt.x, ePt.y); ctx.stroke();
+        } else {
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 26;
+          ctx.beginPath(); ctx.moveTo(oPt.x, oPt.y); ctx.lineTo(ePt.x, ePt.y); ctx.stroke();
+          ctx.shadowColor = '#F7C12D';
+          ctx.shadowBlur = 16;
+          ctx.strokeStyle = '#E89B24';
+          ctx.lineWidth = 17;
+          ctx.beginPath(); ctx.moveTo(oPt.x, oPt.y); ctx.lineTo(ePt.x, ePt.y); ctx.stroke();
+          ctx.strokeStyle = '#FFF9DC';
+          ctx.lineWidth = 7;
+          ctx.beginPath(); ctx.moveTo(oPt.x, oPt.y); ctx.lineTo(ePt.x, ePt.y); ctx.stroke();
+        }
+        ctx.restore();
       }
     }
 

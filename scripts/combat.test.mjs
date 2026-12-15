@@ -604,3 +604,63 @@ test('kill streak increments on kills and decays back to zero after inactivity w
   game.update(1.2);
   assert.equal(game.killStreak, 0);
 });
+
+test('Boss and Elite signature skills trigger shockwaves, whirlwinds, cross-slash lines, ink trails, and rotating solar beams', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer');
+  game.weapons = [];
+  game.spawnMarkers = [];
+  game.enemies = [];
+  const p = game.player;
+
+  // 1. Elite Seismic Slam -> expanding shockwave ring + precision dodgeable!
+  game.spawnEnemy('elite', p.x + 120, p.y);
+  const elite = game.enemies[0];
+  game.triggerEliteSlam(elite);
+  assert.equal(elite.skillState, 'slam_windup');
+  for (let i = 0; i < 16; i++) game.update(0.06);
+  assert.equal(game.enemyShockwaves.length, 1, 'Elite slam should spawn an expanding shockwave ring');
+
+  // 2. Elite Whirlwind -> transitions from windup to active spinning state
+  game.triggerEliteWhirlwind(elite);
+  assert.equal(elite.skillState, 'whirl_windup');
+  for (let i = 0; i < 12; i++) game.update(0.06);
+  assert.equal(elite.skillState, 'whirl_active', 'Elite whirlwind should enter active spin phase');
+
+  // 3. Boss Cross-Slash (一闪·十字斩界) -> spawns 2 blade lines (3 in rage phase) and detonates
+  game.enemies = [];
+  game.enemyShockwaves = [];
+  game.spawnEnemy('boss', p.x + 200, p.y);
+  const boss = game.enemies[0];
+  game.triggerBossCrossSlash(boss);
+  assert.equal(game.enemySlashLines.length, 2);
+  // Rage phase spawns 3 intersecting lines
+  game.enemySlashLines = [];
+  boss.hp = Math.round(boss.maxHp * 0.35);
+  game.triggerBossCrossSlash(boss);
+  assert.equal(game.enemySlashLines.length, 3);
+
+  // 4. Boss Charge Ink Trail (滞燃墨迹) -> spawns delayed hazard spots while charging
+  game.hazards = [];
+  boss.skillState = null;
+  boss.dashActive = 0.45;
+  boss.dashVx = -400;
+  boss.dashVy = 0;
+  boss.inkTrailTimer = 0;
+  game.updateEnemies(0.05);
+  assert.ok(game.hazards.some((h) => h.inkTrail), 'Boss charge should leave delayed-detonation ink trail hazards');
+
+  // 5. Hidden Shrine Boss Rotating Solar Beams (大日转轮)
+  game.startWave(10);
+  game.altarSacrifices = SHRINE_AWAKENING_COUNT;
+  game.shrineTrial = 'active';
+  game.enemies = [];
+  game.spawnEnemy('boss', ARENA_W * 0.5, 240);
+  const shrineBoss = game.enemies[0];
+  game.triggerShrineSolarBeams(shrineBoss);
+  assert.equal(game.enemyRotBeams.length, 1);
+  const beam = game.enemyRotBeams[0];
+  const initAngle = beam.angle;
+  for (let i = 0; i < 20; i++) game.update(0.06);
+  assert.ok(beam.windup <= 0 && beam.angle > initAngle, 'Shrine solar beams should activate and rotate clockwise');
+});
