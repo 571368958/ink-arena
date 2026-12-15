@@ -2505,13 +2505,33 @@ export class HD2DRenderer {
     }
 
     this.slashLinePool = [];
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 28; i++) {
       const mat = new THREE.MeshBasicMaterial({ map: ribbonDashTex, color: '#E8261C', transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(ribbonGeo, mat);
       mesh.position.y = 0.062;
       mesh.visible = false;
       this.scene.add(mesh);
       this.slashLinePool.push({ mesh, mat, dashTex: ribbonDashTex, flashTex: ribbonFlashTex });
+    }
+
+    // Spectral Ink-Crimson Hovering Blades for Boss 墨狱剑阵 (true 3D depth!)
+    const swordPlaneGeo = new THREE.PlaneGeometry(1.75, 0.82);
+    swordPlaneGeo.rotateX(-Math.PI / 2);
+    this.swordNodePool = [];
+    for (let i = 0; i < 10; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.weaponMats.katana.map,
+        color: '#FF4638',
+        transparent: true,
+        opacity: 0.94,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(swordPlaneGeo, mat);
+      mesh.position.y = 0.82;
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.swordNodePool.push({ mesh, mat });
     }
 
     this.rotBeamPool = [];
@@ -2822,6 +2842,7 @@ export class HD2DRenderer {
     for (const wh of this.whirlPool || []) wh.g.visible = false;
     for (const sw of this.shockwavePool || []) sw.mesh.visible = false;
     for (const sl of this.slashLinePool || []) sl.mesh.visible = false;
+    for (const sn of this.swordNodePool || []) sn.mesh.visible = false;
     for (const rb of this.rotBeamPool || []) rb.mesh.visible = false;
     if (this.shrineBeamHalo) this.shrineBeamHalo.visible = false;
     for (const ea of this.enemyAfterimagePool || []) ea.visible = false;
@@ -3134,6 +3155,9 @@ export class HD2DRenderer {
         } else if (e.skillState === 'iaido_recover') {
           const u = Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
           skillTilt = (flipX ? -1 : 1) * 0.20 * u;
+        } else if (e.skillState === 'buddha_pulse') {
+          // Solemn floating Buddha ascends slightly while releasing triple golden lotus shockwaves
+          skillJump = 0.58 + 0.14 * Math.sin(t * 9);
         }
 
         // PixelLab v3 frames already bake natural stride bob/hover -> keep grounded monsters planted cleanly on AO shadow!
@@ -3510,16 +3534,48 @@ export class HD2DRenderer {
     for (let i = rbIdx; i < this.rotBeamPool.length; i++) this.rotBeamPool[i].mesh.visible = false;
 
     if (this.shrineBeamHalo) {
-      if (activeSolarOwner && activeSolarOwner.owner) {
-        const ow = activeSolarOwner.owner;
-        const bob = 0.26 + 0.14 * Math.sin(t * 2.6);
+      const pulseBoss = (engine.enemies || []).find((e) => e.shrineBoss && e.skillState === 'buddha_pulse');
+      const haloOwner = activeSolarOwner?.owner || pulseBoss;
+      if (haloOwner) {
+        const bob = 0.26 + 0.14 * Math.sin(t * 2.6) + (pulseBoss ? 0.58 : 0);
+        const fast = activeSolarOwner ? (activeSolarOwner.windup > 0 ? 0.9 : 2.1) : 2.6;
         this.shrineBeamHalo.visible = true;
-        this.shrineBeamHalo.position.set(this.toWorldX(ow.x), 3.03 * 0.48 + bob, this.toWorldZ(ow.y) - 0.38);
-        this.shrineBeamHalo.rotation.set(-0.14, 0, -t * (activeSolarOwner.windup > 0 ? 0.9 : 2.1));
-        const sc = activeSolarOwner.windup > 0 ? 0.85 : 1.12 + 0.07 * Math.sin(t * 14);
+        this.shrineBeamHalo.position.set(this.toWorldX(haloOwner.x), 3.03 * 0.48 + bob, this.toWorldZ(haloOwner.y) - 0.38);
+        this.shrineBeamHalo.rotation.set(-0.14, 0, -t * fast);
+        const sc = activeSolarOwner?.windup > 0 ? 0.85 : 1.18 + 0.09 * Math.sin(t * 14);
         this.shrineBeamHalo.scale.setScalar(sc);
       } else {
         this.shrineBeamHalo.visible = false;
+      }
+    }
+
+    // 4B. Spectral Ink-Crimson Hovering Swords for Boss 墨狱剑阵
+    const snList = engine.enemySwordNodes || [];
+    for (let i = 0; i < (this.swordNodePool || []).length; i++) {
+      const slot = this.swordNodePool[i];
+      if (i < snList.length) {
+        const sn = snList[i];
+        const firing = sn.timer <= 0;
+        const prog = 1 - Math.max(0, sn.timer / Math.max(0.01, sn.maxTimer));
+        const katanaMap = this.weaponMats.katana?.map;
+        if (katanaMap && slot.mat.map !== katanaMap) {
+          slot.mat.map = katanaMap;
+          slot.mat.needsUpdate = true;
+        }
+        const shake = !firing && prog > 0.65 ? Math.sin(t * 58 + i * 3) * 0.12 : 0;
+        const pullback = firing ? 1.4 : -prog * 0.45;
+        slot.mesh.visible = true;
+        slot.mesh.position.set(
+          this.toWorldX(sn.x) + Math.cos(sn.angle) * pullback,
+          0.86 + Math.sin(t * 7 + i) * 0.08,
+          this.toWorldZ(sn.y) + Math.sin(sn.angle) * pullback
+        );
+        slot.mesh.rotation.set(0, -sn.angle + shake, 0);
+        slot.mesh.scale.setScalar(firing ? 1.35 : 0.95 + prog * 0.25);
+        slot.mat.color.set(firing ? '#FFFFFF' : prog > 0.72 ? '#FF8066' : '#E8261C');
+        slot.mat.opacity = firing ? Math.max(0, sn.life / 0.28) : (0.55 + prog * 0.42);
+      } else {
+        slot.mesh.visible = false;
       }
     }
 

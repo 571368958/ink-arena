@@ -91,9 +91,10 @@ export class GameEngine {
     this.enemies = [];
     this.spawnMarkers = [];
     this.hazards = []; // Anti-AFK telegraphed crimson ink-strike zones
-    this.enemyShockwaves = []; // Elite seismic slam expanding rings
-    this.enemySlashLines = []; // Boss Cross-Slash (一闪·十字斩界) full-arena blade lines
+    this.enemyShockwaves = []; // Elite & Buddha seismic expanding rings
+    this.enemySlashLines = []; // Boss Multi-Flash Iaido (连闪·无间居合) & Ink Sword Ring (墨狱剑阵) blade lines
     this.enemyRotBeams = []; // Hidden Shrine Boss rotating Buddha solar beams (大日转轮)
+    this.enemySwordNodes = []; // Boss Ink Sword Ring (墨狱剑阵) orbiting/aiming spectral blades around player
     this.hazardTimer = 3.5;
     this.orbitalBlockCd = 0;
     this.projectiles = [];
@@ -342,6 +343,7 @@ export class GameEngine {
     this.enemyShockwaves = [];
     this.enemySlashLines = [];
     this.enemyRotBeams = [];
+    this.enemySwordNodes = [];
     this.hazardTimer = Math.min(3.0, cfg.hazardInterval * 0.85);
     this.orbitalBlockCd = 0;
     this.projectiles = [];
@@ -1646,6 +1648,11 @@ export class GameEngine {
       whirlHitCd: 0,
       afterimageCd: 0,
       inkTrailTimer: 0,
+      dashChainLeft: 0,
+      iaidoComboLeft: 0,
+      iaidoStepTimer: 0,
+      buddhaWaveLeft: 0,
+      buddhaWaveTimer: 0,
       stealthAlpha: 1,
       untargetable: false,
       lesson,
@@ -1862,27 +1869,38 @@ export class GameEngine {
               e.whirlPrecisionDodged = false;
             }
           } else if (e.skillState === 'iaido_windup') {
-            // Beat 1: Crouching hand-on-hilt stance -> burst into ink shadows and vanish!
+            // Beat 1: Crouching hand-on-hilt stance -> burst into ink shadows and start rapid multi-flash iaido!
             e.vx *= 0.72;
             e.vy *= 0.72;
             e.stealthAlpha = 1;
             e.untargetable = false;
             if (e.skillTimer <= 0) {
               e.skillState = 'iaido_vanish';
-              e.skillMaxTimer = Math.max(0.36, e.iaidoVanishDur || 0.46);
+              const stepGap = e.iaidoStepGap || 0.34;
+              const comboSteps = Math.max(1, e.iaidoComboLeft || 1);
+              e.skillMaxTimer = stepGap * comboSteps + 0.16;
               e.skillTimer = e.skillMaxTimer;
+              e.iaidoStepTimer = 0.04; // Fire first follow-up rapid flash almost immediately on vanish!
               e.stealthAlpha = 0;
               e.untargetable = true;
               this.spawnParticles(e.x, e.y, 20, '#141210', 260, null, true);
-              this.spawnParticles(e.x, e.y, 10, '#E8261C', 220, null, true);
-              this.enemyAfterimages.push({ x: e.x, y: e.y, kind: e.kind, faceDir: e.faceDir, alpha: 0.72, color: '#161312' });
+              this.spawnParticles(e.x, e.y, 12, '#E8261C', 240, null, true);
+              this.enemyAfterimages.push({ x: e.x, y: e.y, kind: e.kind, faceDir: e.faceDir, alpha: 0.76, color: '#161312' });
             }
           } else if (e.skillState === 'iaido_vanish') {
-            // Beat 2: Invisible inside ink shadow while crimson blade-lines tighten across the courtyard!
+            // Beat 2: Rapid multi-flash iaido slashes darting around the player while invisible in ink shadow!
             e.vx = 0;
             e.vy = 0;
             e.stealthAlpha = 0;
             e.untargetable = true;
+            if ((e.iaidoComboLeft || 0) > 0) {
+              e.iaidoStepTimer -= dt;
+              if (e.iaidoStepTimer <= 0) {
+                e.iaidoComboLeft--;
+                e.iaidoStepTimer = e.iaidoStepGap || 0.34;
+                this.spawnBossIaidoFlashBurst(e);
+              }
+            }
             if (e.skillTimer <= 0) {
               // Beat 3: Teleport behind/beside player in dramatic sheathing follow-through pose!
               const oldX = e.x;
@@ -1898,7 +1916,7 @@ export class GameEngine {
                   y: oldY + (targetY - oldY) * u,
                   kind: e.kind,
                   faceDir: targetX >= p.x ? -1 : 1,
-                  alpha: 0.25 + u * 0.45,
+                  alpha: 0.28 + u * 0.48,
                   color: '#1A1414',
                 });
               }
@@ -1908,11 +1926,11 @@ export class GameEngine {
               e.stealthAlpha = 1;
               e.untargetable = false;
               e.skillState = 'iaido_recover';
-              e.skillMaxTimer = 0.56;
-              e.skillTimer = 0.56;
+              e.skillMaxTimer = 0.58;
+              e.skillTimer = 0.58;
               e.squash = 1.28;
               this.spawnParticles(e.x, e.y, 16, '#141210', 220, null, true);
-              this.spawnParticles(e.x, e.y, 10, '#E8261C', 240, null, true);
+              this.spawnParticles(e.x, e.y, 12, '#E8261C', 240, null, true);
             }
           } else if (e.skillState === 'iaido_recover') {
             e.vx *= 0.8;
@@ -1920,12 +1938,42 @@ export class GameEngine {
             e.stealthAlpha = 1;
             e.untargetable = false;
             if (e.skillTimer <= 0) e.skillState = null;
+          } else if (e.skillState === 'buddha_pulse') {
+            // Hidden Shrine Boss Signature Skill ③: 如来万佛震环 (3 staggered golden lotus shockwaves!)
+            e.vx *= 0.78;
+            e.vy *= 0.78;
+            e.buddhaWaveTimer -= dt;
+            if (e.buddhaWaveLeft > 0 && e.buddhaWaveTimer <= 0) {
+              e.buddhaWaveLeft--;
+              e.buddhaWaveTimer = rage ? 0.44 : 0.54;
+              const waveIdx = 3 - e.buddhaWaveLeft;
+              sound.templeBell();
+              this.addCameraImpact(5.5, 1.018, 0.015, false);
+              this.spawnParticles(e.x, e.y, 16, '#F7C12D', 260);
+              this.enemyShockwaves.push({
+                x: e.x,
+                y: e.y,
+                r: 34,
+                maxR: 460,
+                speed: 255 + waveIdx * 36,
+                band: 24,
+                dmg: Math.round(e.dmg * 0.84),
+                color: waveIdx % 2 === 0 ? '#E85334' : '#F7C12D',
+                source: '古佛·无相 · 万佛震环',
+                sourceEnemy: e,
+                hitPlayer: false,
+                precisionDodged: false,
+              });
+            }
+            if (e.skillTimer <= 0 && e.buddhaWaveLeft <= 0) {
+              e.skillState = null;
+            }
           }
         } else if (e.dashActive > 0) {
           e.dashActive -= dt;
           e.vx = e.dashVx;
           e.vy = e.dashVy;
-          // Boss Signature Skill: 滞燃墨迹 — leaves delayed-detonation dark ink spots along charge trail!
+          // Boss Signature Skill ③: 疾风墨痕 · 滞燃连冲 (leaves delayed-detonation dark ink spots + 2nd chain lunge!)
           if (e.kind === 'boss' && !e.shrineBoss) {
             e.inkTrailTimer = (e.inkTrailTimer || 0) - dt;
             if (e.inkTrailTimer <= 0) {
@@ -1941,6 +1989,17 @@ export class GameEngine {
                 inkTrail: true,
               });
             }
+            if (e.dashActive <= 0 && (e.dashChainLeft || 0) > 0) {
+              // Chain immediately into a snappy reverse-angle 2nd dash!
+              e.dashChainLeft--;
+              e.telegraph = 0.32;
+              e.chargeResolved = false;
+              const reAng = Math.atan2(p.y - e.y, p.x - e.x);
+              const dashSpd = rage ? 575 : 530;
+              e.dashVx = Math.cos(reAng) * dashSpd;
+              e.dashVy = Math.sin(reAng) * dashSpd;
+              sound.slash(4);
+            }
           }
         } else if (e.telegraph > 0) {
           e.telegraph -= dt;
@@ -1955,7 +2014,7 @@ export class GameEngine {
           e.vy = Math.sin(ang) * e.speed;
         }
 
-        // Bosses always lunge; Elites unlock their telegraphed heavy charge from Wave 5 onward!
+        // Bosses always lunge (full Boss / rage chains a 2nd dash!); Elites unlock heavy charge from Wave 5 onward
         if (!e.skillState && (e.kind === 'boss' || this.wave >= 5)) {
           e.dashCd -= dt;
           if (e.dashCd <= 0 && e.telegraph <= 0 && e.dashActive <= 0 && d < 540) {
@@ -1965,21 +2024,35 @@ export class GameEngine {
             const dashSpd = e.kind === 'boss' ? 520 : 440;
             e.dashVx = Math.cos(ang) * dashSpd;
             e.dashVy = Math.sin(ang) * dashSpd;
+            if (e.kind === 'boss' && !e.shrineBoss) {
+              e.dashChainLeft = (this.wave >= 10 || rage) ? 1 : 0;
+            }
           }
         }
 
         // Signature Melee / Spatial Skill Scheduler for Elites & Regular Bosses!
         if (!e.skillState && e.telegraph <= 0 && e.dashActive <= 0 && !e.shrineBoss) {
           e.skillCd = (e.skillCd ?? 2.5) - dt;
-          if (e.skillCd <= 0 && d < 620) {
+          if (e.skillCd <= 0 && d < 660) {
             if (e.kind === 'elite') {
               const pickSlam = (e.skillCycle++ % 2 === 0);
               if (pickSlam) this.triggerEliteSlam(e);
               else this.triggerEliteWhirlwind(e);
               e.skillCd = rage ? 5.0 : 6.2;
             } else if (e.kind === 'boss') {
-              this.triggerBossCrossSlash(e);
-              e.skillCd = rage ? 5.2 : 6.4;
+              // Ink Lord rotates between 3 epic signature skills:
+              // 0 -> 连闪·无间居合斩, 1 -> 墨狱剑阵·四方封杀, 2 -> 疾风墨痕·二连瞬冲!
+              const bossStep = e.skillCycle++ % 3;
+              if (bossStep === 0) {
+                this.triggerBossCrossSlash(e);
+                e.skillCd = rage ? 4.4 : 5.4;
+              } else if (bossStep === 1) {
+                this.triggerBossSwordRing(e);
+                e.skillCd = rage ? 4.2 : 5.0;
+              } else {
+                this.triggerBossChainDash(e);
+                e.skillCd = rage ? 3.6 : 4.4;
+              }
             }
           }
         }
@@ -1995,15 +2068,16 @@ export class GameEngine {
                 this.spawnEnemyBullet(e, ang + k * 0.28, (rage ? 258 : 242) * bSpdMult, e.dmg, 8.5);
               }
             } else if (e.shrineBoss) {
-              // Hidden Shrine Boss rotates cleanly: 0 -> breathing volley, 1 -> 无相佛眼 3 fixed curses, 2 -> 大日转轮 rotating solar beams!
-              const step = e.shrineCastCount++ % 3;
+              // Hidden Shrine Boss rotates cleanly across 3 iconic divine skills + light breathing volley:
+              // 0 -> breathing volley, 1 -> 无相佛眼 3-mark (5-mark in rage), 2 -> 大日转轮 rotating beams, 3 -> 万佛震环 triple golden shockwaves!
+              const step = e.shrineCastCount++ % 4;
               if (step === 0) {
                 const spokes = rage ? 10 : 8;
                 e.spiralAngle += 0.54;
                 for (let k = 0; k < spokes; k++) {
                   this.spawnEnemyBullet(e, e.spiralAngle + k / spokes * Math.PI * 2, 222 * bSpdMult, e.dmg, 8.5);
                 }
-                e.shootCd = 1.65;
+                e.shootCd = 1.55;
               } else if (step === 1) {
                 const strikeAxis = ang + Math.PI / 2;
                 const timer = 1.1;
@@ -2014,21 +2088,33 @@ export class GameEngine {
                   this.hazards.push({ x, y, r: offset === 0 ? 74 : 61, timer,
                     maxTimer: timer, dmg: Math.round(e.dmg * 0.88), source: '无相佛眼' });
                 }
+                if (rage) {
+                  // Cross-pattern 2 extra marks along forward/back axis in rage phase!
+                  for (const offset of [-170, 170]) {
+                    const x = p.x + Math.cos(ang) * offset;
+                    const y = p.y + Math.sin(ang) * offset;
+                    if (x < 40 || x > ARENA_W - 40 || y < 40 || y > ARENA_H - 40) continue;
+                    this.hazards.push({ x, y, r: 58, timer: 1.25, maxTimer: 1.25, dmg: Math.round(e.dmg * 0.84), source: '无相佛眼' });
+                  }
+                }
                 this.spawnKanjiBurst(e.x + (e.x > ARENA_W / 2 ? -94 : 94), e.y - 58, '照', '#AE701C', 24);
                 sound.taiko(false);
                 e.shootCd = rage ? 1.85 : 2.15;
-              } else {
+              } else if (step === 2) {
                 this.triggerShrineSolarBeams(e);
                 e.shootCd = rage ? 4.2 : 4.8;
+              } else {
+                this.triggerShrineBuddhaWaves(e);
+                e.shootCd = rage ? 3.0 : 3.6;
               }
             } else {
-              // Boss breathing spiral (less spammy now that Cross-Slash & Ink-Trail carry primary boss pressure!)
-              e.shootCd = rage ? 1.85 : 2.35;
+              // Boss breathing spiral (kept secondary to the 3 signature sword-saint skills!)
+              e.shootCd = rage ? 2.45 : 3.05;
               e.spiralAngle += 0.52;
-              const spokes = rage ? 10 : 8;
+              const spokes = rage ? 9 : 7;
               for (let k = 0; k < spokes; k++) {
                 const a = e.spiralAngle + (k / spokes) * Math.PI * 2;
-                this.spawnEnemyBullet(e, a, (rage ? 255 : 230) * bSpdMult, e.dmg, 8.5);
+                this.spawnEnemyBullet(e, a, (rage ? 250 : 225) * bSpdMult, e.dmg, 8.5);
               }
             }
           }
@@ -2184,27 +2270,31 @@ export class GameEngine {
     sound.taiko(false);
   }
 
+  // Boss Signature Skill ①: 连闪 · 无间居合斩 (rapid multi-blink consecutive iaido slashes across the courtyard!)
   triggerBossCrossSlash(e) {
     if (!e || e.hp <= 0 || !this.player) return;
     const p = this.player;
     const rage = e.hp < e.maxHp * 0.5;
-    const crouchDur = rage ? 0.40 : 0.48;
-    const vanishDur = rage ? 0.52 : 0.57;
-    const totalWindup = crouchDur + vanishDur;
+    const isTrueBoss = this.wave >= 10 || e.name === '无面墨尊';
+    const crouchDur = rage ? 0.36 : 0.44;
     e.skillState = 'iaido_windup';
     e.skillMaxTimer = crouchDur;
     e.skillTimer = crouchDur;
-    e.iaidoVanishDur = vanishDur;
+    // Rapid follow-up blink slashes while vanished: 2 (clone) / 3 (true boss) / +1 in rage!
+    e.iaidoComboLeft = (isTrueBoss ? 3 : 2) + (rage ? 1 : 0);
+    e.iaidoStepGap = rage ? 0.30 : 0.36;
     e.stealthAlpha = 1;
     e.untargetable = false;
     e.telegraph = 0;
     e.dashActive = 0;
-    this.spawnKanjiBurst(e.x, e.y - 54, '闪', '#E8261C', 40);
+    this.spawnKanjiBurst(e.x, e.y - 54, '连闪', '#E8261C', 42);
     sound.iaidoFlash();
 
+    // Opening slash cluster locked immediately during crouch telegraph
     const baseAngle = Math.atan2(p.y - e.y, p.x - e.x);
     const offsets = rage ? [0, Math.PI / 3, -Math.PI / 3] : [0, Math.PI / 2];
     const halfLen = 960;
+    const openWindup = crouchDur + 0.36;
     for (const off of offsets) {
       const a = baseAngle + off;
       this.enemySlashLines.push({
@@ -2212,12 +2302,12 @@ export class GameEngine {
         y1: p.y - Math.sin(a) * halfLen,
         x2: p.x + Math.cos(a) * halfLen,
         y2: p.y + Math.sin(a) * halfLen,
-        timer: totalWindup,
-        maxTimer: totalWindup,
+        timer: openWindup,
+        maxTimer: openWindup,
         flashTimer: 0,
         width: 24,
-        dmg: Math.round(e.dmg * 0.95),
-        source: `${e.name} · 十字斩界`,
+        dmg: Math.round(e.dmg * 0.90),
+        source: `${e.name} · 无间居合`,
         sourceEnemy: e,
         triggered: false,
         precisionDodged: false,
@@ -2225,6 +2315,118 @@ export class GameEngine {
     }
   }
 
+  // Fires one rapid shadow-blink follow-up slash burst during Boss iaido_vanish!
+  spawnBossIaidoFlashBurst(e) {
+    if (!e || e.hp <= 0 || !this.player) return;
+    const p = this.player;
+    const rage = e.hp < e.maxHp * 0.5;
+    // Flash a spectral ink-boss silhouette darting around the player's flank!
+    const ghostAng = rand(0, Math.PI * 2);
+    const gx = clamp(p.x + Math.cos(ghostAng) * 185, 76, ARENA_W - 76);
+    const gy = clamp(p.y + Math.sin(ghostAng) * 185, 96, ARENA_H - 76);
+    if (this.enemyAfterimages.length > 24) this.enemyAfterimages.shift();
+    this.enemyAfterimages.push({
+      x: gx,
+      y: gy,
+      kind: e.kind,
+      faceDir: p.x >= gx ? 1 : -1,
+      alpha: 0.78,
+      color: '#B81C14',
+    });
+    this.spawnParticles(gx, gy, 8, '#E8261C', 220, ghostAng + Math.PI, true);
+    sound.iaidoFlash();
+
+    // Snappy diagonal / X-cross blade line slicing right across the player's current trajectory
+    const aim = Math.atan2(p.y - gy, p.x - gx) + rand(-0.22, 0.22);
+    const offsets = rage ? [-0.36, 0.36] : [0, Math.PI * 0.52];
+    const halfLen = 960;
+    const lineWindup = rage ? 0.54 : 0.62;
+    for (const off of offsets) {
+      const a = aim + off;
+      this.enemySlashLines.push({
+        x1: p.x - Math.cos(a) * halfLen,
+        y1: p.y - Math.sin(a) * halfLen,
+        x2: p.x + Math.cos(a) * halfLen,
+        y2: p.y + Math.sin(a) * halfLen,
+        timer: lineWindup,
+        maxTimer: lineWindup,
+        flashTimer: 0,
+        width: 22,
+        dmg: Math.round(e.dmg * 0.85),
+        source: `${e.name} · 无间居合`,
+        sourceEnemy: e,
+        triggered: false,
+        precisionDodged: false,
+      });
+    }
+  }
+
+  // Boss Signature Skill ②: 墨狱剑阵 · 四方封杀 (summons 4~6 spectral ink blades encircling player, then fires piercing lance lines!)
+  triggerBossSwordRing(e) {
+    if (!e || e.hp <= 0 || !this.player) return;
+    const p = this.player;
+    const rage = e.hp < e.maxHp * 0.5;
+    const isTrueBoss = this.wave >= 10 || e.name === '无面墨尊';
+    const count = (isTrueBoss || rage) ? 6 : 4;
+    const ringR = 235;
+    const windup = rage ? 0.88 : 1.02;
+    const baseAng = rand(0, Math.PI * 2);
+    this.spawnKanjiBurst(e.x, e.y - 54, '剑阵', '#D6281A', 40);
+    sound.taiko(true);
+
+    for (let k = 0; k < count; k++) {
+      const a = baseAng + (k / count) * Math.PI * 2;
+      const sx = clamp(p.x + Math.cos(a) * ringR, 64, ARENA_W - 64);
+      const sy = clamp(p.y + Math.sin(a) * ringR, 82, ARENA_H - 64);
+      const toCenter = Math.atan2(p.y - sy, p.x - sx);
+      const len = 560;
+      const ex = sx + Math.cos(toCenter) * len;
+      const ey = sy + Math.sin(toCenter) * len;
+      this.enemySwordNodes.push({
+        x: sx,
+        y: sy,
+        angle: toCenter,
+        timer: windup,
+        maxTimer: windup,
+        life: windup + 0.28,
+      });
+      this.enemySlashLines.push({
+        x1: sx,
+        y1: sy,
+        x2: ex,
+        y2: ey,
+        timer: windup,
+        maxTimer: windup,
+        flashTimer: 0,
+        width: 20,
+        dmg: Math.round(e.dmg * 0.86),
+        source: `${e.name} · 墨狱剑阵`,
+        sourceEnemy: e,
+        triggered: false,
+        precisionDodged: false,
+      });
+    }
+  }
+
+  // Boss Signature Skill ③: 疾风墨痕 · 二连瞬冲 (rapid double-lunge painting delayed burning ink trail!)
+  triggerBossChainDash(e) {
+    if (!e || e.hp <= 0 || !this.player) return;
+    const p = this.player;
+    const rage = e.hp < e.maxHp * 0.5;
+    e.skillState = null;
+    e.telegraph = 0.44;
+    e.dashActive = 0;
+    e.dashChainLeft = 1; // Always chains into a 2nd reverse lunge!
+    e.chargeResolved = false;
+    const ang = Math.atan2(p.y - e.y, p.x - e.x);
+    const dashSpd = rage ? 565 : 520;
+    e.dashVx = Math.cos(ang) * dashSpd;
+    e.dashVy = Math.sin(ang) * dashSpd;
+    this.spawnKanjiBurst(e.x, e.y - 54, '墨驰', '#141210', 38);
+    sound.taiko(false);
+  }
+
+  // Hidden Shrine Boss Signature Skill ①: 大日转轮 · 圣光扫庭 (3~4 sweeping golden Buddhist solar beams!)
   triggerShrineSolarBeams(e) {
     if (!e || e.hp <= 0) return;
     const rage = e.hp < e.maxHp * 0.5;
@@ -2232,20 +2434,34 @@ export class GameEngine {
     this.enemyRotBeams = this.enemyRotBeams.filter((rb) => rb.owner !== e);
     this.enemyRotBeams.push({
       owner: e,
-      angle: Math.atan2((this.player?.y || ARENA_H / 2) - e.y, (this.player?.x || ARENA_W / 2) - e.x) + 0.55,
-      count: rage ? 3 : 2,
-      angularSpeed: rage ? 0.92 : 0.74,
-      length: 560,
+      angle: Math.atan2((this.player?.y || ARENA_H / 2) - e.y, (this.player?.x || ARENA_W / 2) - e.x) + 0.52,
+      count: rage ? 4 : 3,
+      angularSpeed: rage ? 0.86 : 0.68,
+      length: 580,
       width: 24,
-      windup: 0.95,
-      maxWindup: 0.95,
-      duration: 3.4,
-      dmg: Math.round(e.dmg * 0.95),
+      windup: 1.0,
+      maxWindup: 1.0,
+      duration: 3.8,
+      dmg: Math.round(e.dmg * 0.88),
       source: '古佛·无相 · 大日转轮',
       hitCd: 0,
       precisionDodged: false,
     });
-    this.spawnKanjiBurst(e.x, e.y - 58, '转', '#F2B844', 36);
+    this.spawnKanjiBurst(e.x, e.y - 58, '转轮', '#F2B844', 38);
+    sound.templeBell();
+  }
+
+  // Hidden Shrine Boss Signature Skill ③: 如来神掌 · 万佛震环 (3 staggered golden lotus shockwaves!)
+  triggerShrineBuddhaWaves(e) {
+    if (!e || e.hp <= 0) return;
+    e.skillState = 'buddha_pulse';
+    e.buddhaWaveLeft = 3;
+    e.buddhaWaveTimer = 0.28;
+    e.skillMaxTimer = 1.9;
+    e.skillTimer = 1.9;
+    e.telegraph = 0;
+    e.dashActive = 0;
+    this.spawnKanjiBurst(e.x, e.y - 58, '佛震', '#F7C12D', 42);
     sound.templeBell();
   }
 
@@ -2355,6 +2571,14 @@ export class GameEngine {
       if (rb.duration <= 0) {
         this.enemyRotBeams.splice(i, 1);
       }
+    }
+
+    // 4. Tick Boss Spectral Ink Sword Ring Nodes (墨狱剑阵)
+    for (let i = this.enemySwordNodes.length - 1; i >= 0; i--) {
+      const sn = this.enemySwordNodes[i];
+      sn.timer = Math.max(0, sn.timer - dt);
+      sn.life -= dt;
+      if (sn.life <= 0) this.enemySwordNodes.splice(i, 1);
     }
   }
 

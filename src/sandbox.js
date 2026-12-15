@@ -446,15 +446,24 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
           engine.triggerEliteWhirlwind(el);
           engine.cb.onBanner?.('演武：赤甲大鬼将 · 鬼将旋风斩（带墨风吸力，可精准闪避！）');
         }
-      } else if (arg === 'boss_cross') {
+      } else if (arg === 'boss_cross' || arg === 'boss_swords' || arg === 'boss_dash') {
         let b = engine.enemies.find((x) => x.kind === 'boss' && !x.shrineBoss);
         if (!b) {
+          engine.wave = Math.max(engine.wave, 10);
           engine.spawnEnemy('boss', sx, sy);
           b = engine.enemies.at(-1);
         }
-        engine.triggerBossCrossSlash(b);
-        engine.cb.onBanner?.('演武：无面墨尊 · 一闪十字斩界（躲夹缝或卡点精准闪避！）');
-      } else if (arg === 'shrine_solar') {
+        if (arg === 'boss_cross') {
+          engine.triggerBossCrossSlash(b);
+          engine.cb.onBanner?.('演武：无面墨尊 · 连闪无间居合斩（多段高速瞬斩！）');
+        } else if (arg === 'boss_swords') {
+          engine.triggerBossSwordRing(b);
+          engine.cb.onBanner?.('演武：无面墨尊 · 墨狱剑阵四方封杀！');
+        } else {
+          engine.triggerBossChainDash(b);
+          engine.cb.onBanner?.('演武：无面墨尊 · 疾风墨痕二连瞬冲！');
+        }
+      } else if (arg === 'shrine_solar' || arg === 'shrine_waves') {
         let sb = engine.enemies.find((x) => x.shrineBoss);
         if (!sb) {
           engine.wave = 10;
@@ -464,8 +473,13 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
           engine.spawnEnemy('boss', ARENA_W * 0.5, 240);
           sb = engine.enemies.at(-1);
         }
-        engine.triggerShrineSolarBeams(sb);
-        engine.cb.onBanner?.('演武：古佛·无相 · 大日转轮旋转佛光柱！');
+        if (arg === 'shrine_solar') {
+          engine.triggerShrineSolarBeams(sb);
+          engine.cb.onBanner?.('演武：古佛·无相 · 大日转轮旋转佛光柱！');
+        } else {
+          engine.triggerShrineBuddhaWaves(sb);
+          engine.cb.onBanner?.('演武：古佛·无相 · 如来万佛三连震环！');
+        }
       }
     } else if (action === 'set-kurosawa') {
       if (rendererHd2d) {
@@ -565,8 +579,11 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
           <div class="sb-grid">
             <button class="sb-btn accent" data-act="cast-boss-skill" data-arg="elite_slam">大鬼将 · 震地环波</button>
             <button class="sb-btn accent" data-act="cast-boss-skill" data-arg="elite_whirl">大鬼将 · 旋风斩</button>
-            <button class="sb-btn gold" data-act="cast-boss-skill" data-arg="boss_cross">墨尊 · 十字斩界</button>
-            <button class="sb-btn gold" data-act="cast-boss-skill" data-arg="shrine_solar">古佛 · 旋转佛光柱</button>
+            <button class="sb-btn gold" data-act="cast-boss-skill" data-arg="boss_cross">墨尊 · 连闪居合</button>
+            <button class="sb-btn gold" data-act="cast-boss-skill" data-arg="boss_swords">墨尊 · 墨狱剑阵</button>
+            <button class="sb-btn gold" data-act="cast-boss-skill" data-arg="boss_dash">墨尊 · 二连瞬冲</button>
+            <button class="sb-btn gold" data-act="cast-boss-skill" data-arg="shrine_solar">古佛 · 大日转轮</button>
+            <button class="sb-btn accent" style="grid-column:1/-1;" data-act="cast-boss-skill" data-arg="shrine_waves">古佛 · 如来万佛震环（三连金环）</button>
           </div>
         </div>
       `;

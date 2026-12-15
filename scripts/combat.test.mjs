@@ -627,7 +627,7 @@ test('Boss and Elite signature skills trigger shockwaves, whirlwinds, cross-slas
   for (let i = 0; i < 12; i++) game.update(0.06);
   assert.equal(elite.skillState, 'whirl_active', 'Elite whirlwind should enter active spin phase');
 
-  // 3. Boss Cross-Slash (一闪·十字斩界) -> crouch windup -> vanish invisible -> teleport behind player!
+  // 3. Boss Multi-Flash Iaido (连闪·无间居合) -> crouch -> vanish rapid multi-slashes -> teleport behind player!
   game.enemies = [];
   game.enemyShockwaves = [];
   game.spawnEnemy('boss', p.x + 200, p.y);
@@ -636,20 +636,32 @@ test('Boss and Elite signature skills trigger shockwaves, whirlwinds, cross-slas
   game.triggerBossCrossSlash(boss);
   assert.equal(game.enemySlashLines.length, 2);
   assert.equal(boss.skillState, 'iaido_windup');
+  assert.ok(boss.iaidoComboLeft >= 2, 'Boss should queue multiple rapid follow-up iaido slashes');
   for (let i = 0; i < 9; i++) game.update(0.06);
   assert.equal(boss.skillState, 'iaido_vanish', 'Boss should vanish into ink shadow mid-iaido');
   assert.equal(boss.stealthAlpha, 0);
   assert.equal(boss.untargetable, true);
-  for (let i = 0; i < 11; i++) game.update(0.06);
-  assert.equal(boss.skillState, 'iaido_recover', 'Boss should reappear in sheathing pose after slash');
+  // Advance through all rapid shadow-blink follow-up slashes
+  let maxLinesSeen = game.enemySlashLines.length;
+  let maxAfterimagesSeen = game.enemyAfterimages.length;
+  for (let i = 0; i < 20; i++) {
+    game.update(0.06);
+    maxLinesSeen = Math.max(maxLinesSeen, game.enemySlashLines.length);
+    maxAfterimagesSeen = Math.max(maxAfterimagesSeen, game.enemyAfterimages.length);
+  }
+  assert.ok(maxLinesSeen >= 4, 'Multi-flash iaido should emit rapid follow-up blade lines');
+  assert.equal(boss.skillState, 'iaido_recover', 'Boss should reappear in sheathing pose after rapid combo');
   assert.equal(boss.stealthAlpha, 1);
   assert.ok(Math.abs(boss.x - bossStartX) > 60, 'Boss should teleport behind/flank the player on slash');
-  assert.ok(game.enemyAfterimages.length > 0, 'Boss blink should spawn ink afterimage trail');
-  // Rage phase spawns 3 intersecting lines
+  assert.ok(maxAfterimagesSeen >= 2, 'Boss blink should spawn ink afterimage trail');
+
+  // 3B. Boss Ink Sword Ring (墨狱剑阵) + Chain Dash (二连瞬冲)
   game.enemySlashLines = [];
-  boss.hp = Math.round(boss.maxHp * 0.35);
-  game.triggerBossCrossSlash(boss);
-  assert.equal(game.enemySlashLines.length, 3);
+  game.enemySwordNodes = [];
+  game.triggerBossSwordRing(boss);
+  assert.ok(game.enemySwordNodes.length >= 4 && game.enemySlashLines.length >= 4, 'Boss sword ring should spawn 4+ hovering blades & aiming lines');
+  game.triggerBossChainDash(boss);
+  assert.equal(boss.dashChainLeft, 1, 'Boss chain dash should queue a reverse follow-up dash');
 
   // 4. Boss Charge Ink Trail (滞燃墨迹) -> spawns delayed hazard spots while charging
   game.hazards = [];
@@ -661,17 +673,30 @@ test('Boss and Elite signature skills trigger shockwaves, whirlwinds, cross-slas
   game.updateEnemies(0.05);
   assert.ok(game.hazards.some((h) => h.inkTrail), 'Boss charge should leave delayed-detonation ink trail hazards');
 
-  // 5. Hidden Shrine Boss Rotating Solar Beams (大日转轮)
+  // 5. Hidden Shrine Boss Rotating Solar Beams (大日转轮) + Triple Golden Shockwaves (万佛震环)
   game.startWave(10);
   game.altarSacrifices = SHRINE_AWAKENING_COUNT;
   game.shrineTrial = 'active';
   game.enemies = [];
+  game.enemyShockwaves = [];
   game.spawnEnemy('boss', ARENA_W * 0.5, 240);
   const shrineBoss = game.enemies[0];
   game.triggerShrineSolarBeams(shrineBoss);
   assert.equal(game.enemyRotBeams.length, 1);
   const beam = game.enemyRotBeams[0];
+  assert.ok(beam.count >= 3, 'Shrine solar beams should sweep 3+ pillars');
   const initAngle = beam.angle;
   for (let i = 0; i < 20; i++) game.update(0.06);
   assert.ok(beam.windup <= 0 && beam.angle > initAngle, 'Shrine solar beams should activate and rotate clockwise');
+
+  game.godMode = true;
+  game.enemyRotBeams = [];
+  game.triggerShrineBuddhaWaves(shrineBoss);
+  assert.equal(shrineBoss.skillState, 'buddha_pulse');
+  let maxWavesSeen = 0;
+  for (let i = 0; i < 24; i++) {
+    game.update(0.06);
+    maxWavesSeen = Math.max(maxWavesSeen, game.enemyShockwaves.length);
+  }
+  assert.ok(maxWavesSeen >= 2, 'Shrine Buddha waves should release staggered golden shockwave rings');
 });
