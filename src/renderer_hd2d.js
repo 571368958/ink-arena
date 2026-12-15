@@ -2526,11 +2526,12 @@ export class HD2DRenderer {
       this.rotBeamPool.push({ mesh, mat, dashTex: ribbonDashTex, solarTex: solarBeamTex });
     }
 
-    // Awakened Buddha Upright Dharma-Wheel Halo (flares behind 古佛·无相 when casting 大日转轮!)
+    // Awakened Buddha Upright Dharma-Wheel Halo (parallel -0.14 tilt & cleanly behind 古佛·无相!)
     this.shrineBeamHalo = new THREE.Mesh(
       new THREE.PlaneGeometry(4.6, 4.6),
       new THREE.MeshBasicMaterial({ map: dharmaHaloTex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
     );
+    this.shrineBeamHalo.rotation.x = -0.14;
     this.shrineBeamHalo.visible = false;
     this.scene.add(this.shrineBeamHalo);
 
@@ -3496,10 +3497,11 @@ export class HD2DRenderer {
     if (this.shrineBeamHalo) {
       if (activeSolarOwner && activeSolarOwner.owner) {
         const ow = activeSolarOwner.owner;
+        const bob = 0.26 + 0.14 * Math.sin(t * 2.6);
         this.shrineBeamHalo.visible = true;
-        this.shrineBeamHalo.position.set(this.toWorldX(ow.x), 1.95, this.toWorldZ(ow.y) - 0.18);
-        this.shrineBeamHalo.rotation.z = -t * (activeSolarOwner.windup > 0 ? 0.9 : 2.1);
-        const sc = activeSolarOwner.windup > 0 ? 0.85 : 1.15 + 0.08 * Math.sin(t * 14);
+        this.shrineBeamHalo.position.set(this.toWorldX(ow.x), 3.03 * 0.48 + bob, this.toWorldZ(ow.y) - 0.38);
+        this.shrineBeamHalo.rotation.set(-0.14, 0, -t * (activeSolarOwner.windup > 0 ? 0.9 : 2.1));
+        const sc = activeSolarOwner.windup > 0 ? 0.85 : 1.12 + 0.07 * Math.sin(t * 14);
         this.shrineBeamHalo.scale.setScalar(sc);
       } else {
         this.shrineBeamHalo.visible = false;
@@ -3648,7 +3650,7 @@ export class HD2DRenderer {
       ctx.restore();
     }
 
-    // Airborne Boss Katana Hilt Glint Star + Awakened Buddha Blazing Golden Eyes during 大日转轮!
+    // Airborne Boss Katana Hilt Glint Star (all ground/spatial VFX live in true 3D depth!)
     for (const e of engine.enemies || []) {
       if (e.skillState === 'iaido_windup') {
         const pt = this.projectToScreen(this.toWorldX(e.x), 1.35, this.toWorldZ(e.y));
@@ -3667,26 +3669,6 @@ export class HD2DRenderer {
           ctx.restore();
         }
       }
-    }
-    for (const rb of engine.enemyRotBeams || []) {
-      if (!rb.owner || rb.owner.hp <= 0) continue;
-      const ePt = this.projectToScreen(this.toWorldX(rb.owner.x), 2.15, this.toWorldZ(rb.owner.y));
-      if (!ePt.visible) continue;
-      const glare = rb.windup > 0 ? (1 - rb.windup / Math.max(0.01, rb.maxWindup)) : 1;
-      ctx.save();
-      ctx.translate(ePt.x, ePt.y);
-      ctx.globalAlpha = 0.45 + glare * 0.55;
-      for (const ox of [-9, 9]) {
-        ctx.fillStyle = '#FFF9D6';
-        ctx.shadowColor = '#F7C12D';
-        ctx.shadowBlur = 14;
-        ctx.beginPath(); ctx.ellipse(ox, 0, 5.5 + glare * 3, 2.6 + glare * 1.4, 0, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.strokeStyle = '#FFF2A8';
-      ctx.lineWidth = 1.8;
-      const ray = 14 + glare * 24;
-      ctx.beginPath(); ctx.moveTo(-ray, 0); ctx.lineTo(ray, 0); ctx.stroke();
-      ctx.restore();
     }
 
     // 4. Grand Wild Calligraphic Sword-Qi (狂草剑气 · 破空斩) — Hades-style Build-Style Coloring + Boss Kurosawa White/Crimson!
