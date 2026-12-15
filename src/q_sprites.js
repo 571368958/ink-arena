@@ -525,7 +525,7 @@ export function createCalligraphyEnsoCanvas(size = 520, R = 186) {
   return cv;
 }
 
-const pxUrl = (name) => new URL(`../assets/pixel/${name}.webp?v=10`, import.meta.url).href;
+const pxUrl = (name) => new URL(`../assets/pixel/${name}.webp?v=11`, import.meta.url).href;
 
 export const PIXEL_SPRITE_URLS = {
   hero_wanderer: pxUrl('hero_wanderer'),
@@ -544,11 +544,9 @@ export const PIXEL_SPRITE_URLS = {
   mitosis: pxUrl('mitosis'),
   brute: pxUrl('brute'),
   elite: pxUrl('brute'),
-  elite_raise: pxUrl('elite_raise'),
-  elite_slam: pxUrl('elite_slam'),
+  elite_slam_4f: pxUrl('elite_slam_4f'),
   boss: pxUrl('boss'),
-  boss_crouch: pxUrl('boss_crouch'),
-  boss_draw: pxUrl('boss_draw'),
+  boss_iaido_4f: pxUrl('boss_iaido_4f'),
   shrine_avatar: pxUrl('shrine_avatar'),
   imp_anim: pxUrl('imp_anim'),
   mini_anim: pxUrl('imp_anim'),

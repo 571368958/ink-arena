@@ -1502,11 +1502,9 @@ export class HD2DRenderer {
     }
     makePixelCutout('shrine_avatar', PIXEL_SPRITE_URLS.shrine_avatar, true, this.cutoutMats, false, 1);
     this.cutoutMats.shrine_avatar.emissiveIntensity = .39;
-    // Keyframe attack poses for Red Oni General (raise / slam) & Faceless Ink Lord Boss (iaido crouch / draw)
-    makePixelCutout('elite_raise', PIXEL_SPRITE_URLS.elite_raise, true, this.cutoutMats, false, 1);
-    makePixelCutout('elite_slam', PIXEL_SPRITE_URLS.elite_slam, true, this.cutoutMats, false, 1);
-    makePixelCutout('boss_crouch', PIXEL_SPRITE_URLS.boss_crouch, true, this.cutoutMats, false, 1);
-    makePixelCutout('boss_draw', PIXEL_SPRITE_URLS.boss_draw, true, this.cutoutMats, false, 1);
+    // 4-frame hand-painted Octopath-style attack strips for Red Oni General & Faceless Ink Lord Boss
+    makePixelCutout('elite_slam_4f', PIXEL_SPRITE_URLS.elite_slam_4f, true, this.cutoutMats, false, 4);
+    makePixelCutout('boss_iaido_4f', PIXEL_SPRITE_URLS.boss_iaido_4f, true, this.cutoutMats, false, 4);
     // Reuse imp & brute materials cleanly for mini & elite
     this.cutoutMats.mini = this.cutoutMats.imp;
     this.flashMats.mini = this.flashMats.imp;
@@ -3073,14 +3071,31 @@ export class HD2DRenderer {
         slot.g.position.set(this.toWorldX(e.x) + jx, 0, this.toWorldZ(e.y) + jz);
 
         const awakened = e.shrineBoss && this.cutoutMats.shrine_avatar.map.image.width > 2;
-        // Keyframe pose swap: Red Oni overhead club raise / ground slam & Boss iaido crouch / katana draw!
+        // 4-frame Octopath attack progression:
+        // Red Oni Slam: windup (F0 coiled crouch -> F1 overhead roar), recover (F2 downward cleave -> F3 ground slam!)
+        // Boss Iaido:   windup (F0 ready -> F1 deep crouch), vanish -> recover (F2 horizontal crimson slash -> F3 tall follow-through!)
         let poseKey = e.kind;
-        if (!awakened && e.kind === 'elite') {
-          if (e.skillState === 'slam_windup' && this.cutoutMats.elite_raise?.map?.image?.width > 2) poseKey = 'elite_raise';
-          else if (e.skillState === 'slam_recover' && this.cutoutMats.elite_slam?.map?.image?.width > 2) poseKey = 'elite_slam';
-        } else if (!awakened && e.kind === 'boss') {
-          if (e.skillState === 'iaido_windup' && this.cutoutMats.boss_crouch?.map?.image?.width > 2) poseKey = 'boss_crouch';
-          else if (e.skillState === 'iaido_recover' && this.cutoutMats.boss_draw?.map?.image?.width > 2) poseKey = 'boss_draw';
+        let forcedFrame = -1;
+        if (!awakened && e.kind === 'elite' && this.cutoutMats.elite_slam_4f?.map?.image?.width > 2) {
+          if (e.skillState === 'slam_windup') {
+            const u = 1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+            poseKey = 'elite_slam_4f';
+            forcedFrame = u < 0.34 ? 0 : 1;
+          } else if (e.skillState === 'slam_recover') {
+            const u = 1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+            poseKey = 'elite_slam_4f';
+            forcedFrame = u < 0.28 ? 2 : 3;
+          }
+        } else if (!awakened && e.kind === 'boss' && this.cutoutMats.boss_iaido_4f?.map?.image?.width > 2) {
+          if (e.skillState === 'iaido_windup') {
+            const u = 1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+            poseKey = 'boss_iaido_4f';
+            forcedFrame = u < 0.36 ? 0 : 1;
+          } else if (e.skillState === 'iaido_recover') {
+            const u = 1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+            poseKey = 'boss_iaido_4f';
+            forcedFrame = u < 0.34 ? 2 : 3;
+          }
         }
         const mat = awakened ? this.cutoutMats.shrine_avatar : this.cutoutMats[poseKey] || this.cutoutMats[e.kind] || this.cutoutMats.imp;
         const fmat = awakened ? this.flashMats.shrine_avatar : this.flashMats[poseKey] || this.flashMats[e.kind] || this.flashMats.imp;
@@ -3094,7 +3109,7 @@ export class HD2DRenderer {
         const isFloat = e.kind === 'spitter' || e.kind === 'mitosis' || e.kind === 'boss';
         const efc = mat.userData.frameCount || 1;
         const framePhase = isFloat ? e.spin * 3.8 : e.walkFrame;
-        const eFrame = Math.floor(framePhase) % efc;
+        const eFrame = forcedFrame >= 0 ? (forcedFrame % efc) : (Math.floor(framePhase) % efc);
 
         // Keyframe skill poses: Elite seismic leap & slam, Whirlwind lean, Boss shadow-crouch iaido!
         let skillJump = 0;
