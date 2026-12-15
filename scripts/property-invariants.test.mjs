@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ARENA_W, ARENA_H, GameEngine, SHRINE_AWAKENING_COUNT } from '../src/game.js';
+import { ARENA_W, ARENA_H, COURTYARD_BLOCKERS, clampToCourtyard, isInsideCourtyard, GameEngine, SHRINE_AWAKENING_COUNT } from '../src/game.js';
 import {
   CHARACTERS,
   DIFFICULTIES,
@@ -296,6 +296,32 @@ test('Invariant [Item Tier Scaling]: scaleItemForTier produces finite scaled eff
         assert.ok(Number.isFinite(v), `non-finite scaled effect ${item.id} T${tier}.${k}`);
       }
       assert.ok(Array.isArray(scaled.lines) && scaled.lines.length === item.lines.length);
+    }
+  }
+});
+
+test('Invariant [Phoenix Hall Compound Walkable Bounds]: 300 random points clamped to courtyard never enter any podium blocker and alcoves remain walkable', () => {
+  const rng = createRng(9009);
+  assert.equal(COURTYARD_BLOCKERS.length, 4);
+
+  // Recessed west & east courtyard alcoves flanking Chūdō must be walkable!
+  assert.equal(isInsideCourtyard(240, 90, 20), true, 'west alcove between Chūdō and west wing should be walkable');
+  assert.equal(isInsideCourtyard(1200, 90, 20), true, 'east alcove between Chūdō and east wing should be walkable');
+  // Podium interiors must be blocked!
+  assert.equal(isInsideCourtyard(720, 120, 20), false, 'Chūdō podium interior must be blocked');
+  assert.equal(isInsideCourtyard(720, 210, 20), false, 'front staircase interior must be blocked');
+  assert.equal(isInsideCourtyard(60, 180, 20), false, 'west forward wing arm must be blocked');
+  assert.equal(isInsideCourtyard(1380, 180, 20), false, 'east forward wing arm must be blocked');
+
+  // 300 random points across entire arena + outside margins always resolve outside all 4 podium blockers
+  for (let i = 0; i < 300; i++) {
+    const rx = -100 + rng() * (ARENA_W + 200);
+    const ry = -100 + rng() * (ARENA_H + 200);
+    const p = clampToCourtyard(rx, ry, 44);
+    assert.ok(p.x >= 44 && p.x <= ARENA_W - 44 && p.y >= 44 && p.y <= ARENA_H - 44);
+    for (const b of COURTYARD_BLOCKERS) {
+      const insideRaw = p.x > b.x0 && p.x < b.x1 && p.y < b.y1;
+      assert.equal(insideRaw, false, `clamped point (${p.x},${p.y}) landed inside blocker ${b.id}`);
     }
   }
 });

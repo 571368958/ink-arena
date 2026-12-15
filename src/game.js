@@ -24,6 +24,52 @@ import { sound } from './audio.js';
 export const ARENA_W = 1440;
 export const ARENA_H = 920;
 
+// Exact 3D stone podium blockers of Byōdō-in Phoenix Hall (game px, 1:1 synced with renderer_hd2d.js at z=-11.4, s=0.985).
+// Together with outer courtyard walls, these form the embracing U/T-shaped playable courtyard (可行走区域 / 复合碰撞边界).
+export const COURTYARD_BLOCKERS = [
+  { id: 'chudo',     x0: 385,  y0: 0, x1: 1055, y1: 176 }, // Central Hall (Chūdō) stone podium
+  { id: 'stairs',    x0: 615,  y0: 0, x1: 825,  y1: 251 }, // Front stone staircase apron
+  { id: 'west_wing', x0: 0,    y0: 0, x1: 104,  y1: 280 }, // West forward-turning wing arm
+  { id: 'east_wing', x0: 1336, y0: 0, x1: 1440, y1: 280 }, // East forward-turning wing arm
+];
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+export function clampToCourtyard(x, y, margin = 44) {
+  let cx = clamp(x, margin, ARENA_W - margin);
+  let cy = clamp(y, margin, ARENA_H - margin);
+  const pad = Math.min(margin, 26);
+  for (let pass = 0; pass < 2; pass++) {
+    for (const b of COURTYARD_BLOCKERS) {
+      const lx = b.x0 > 0 ? b.x0 - pad : -1e9;
+      const rx = b.x1 < ARENA_W ? b.x1 + pad : 1e9;
+      const by = b.y1 + pad;
+      if (cx > lx && cx < rx && cy < by) {
+        const dLeft = b.x0 > 0 ? (cx - lx) : 1e9;
+        const dRight = b.x1 < ARENA_W ? (rx - cx) : 1e9;
+        const dSouth = by - cy;
+        if (dSouth <= dLeft && dSouth <= dRight) cy = by;
+        else if (dLeft <= dRight) cx = lx;
+        else cx = rx;
+      }
+    }
+    cx = clamp(cx, margin, ARENA_W - margin);
+    cy = clamp(cy, margin, ARENA_H - margin);
+  }
+  return { x: cx, y: cy };
+}
+
+export function isInsideCourtyard(x, y, margin = 18) {
+  if (x < margin || x > ARENA_W - margin || y < margin || y > ARENA_H - margin) return false;
+  const pad = Math.min(margin, 20);
+  for (const b of COURTYARD_BLOCKERS) {
+    const lx = b.x0 > 0 ? b.x0 - pad : -1e9;
+    const rx = b.x1 < ARENA_W ? b.x1 + pad : 1e9;
+    if (x > lx && x < rx && y < b.y1 + pad) return false;
+  }
+  return true;
+}
+
 const PRECISION_DODGE_WINDOW = 0.22;
 const PRECISION_SLOW_DURATION = 0.85;
 const DODGE_PRACTICE_DURATION = 14;
@@ -33,7 +79,6 @@ const ENEMY_WINDUP = {
   asura: { dasher: 0.39, elite: 0.52, boss: 0.47, curse: 0.94 },
 };
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
 
 function sweepTouchesPoint(x, y, nextX, nextY, px, py, radius) {
@@ -423,21 +468,22 @@ export class GameEngine {
       const ex = startElites === 1
         ? ARENA_W * (cfg.bossCount ? 0.32 : 0.5)
         : ARENA_W * (0.26 + (i / (startElites - 1)) * 0.48);
-      this.queueEnemySpawn('elite', ex, 168);
+      const ePos = clampToCourtyard(ex, 225, 48);
+      this.queueEnemySpawn('elite', ePos.x, ePos.y);
     }
     const bossCount = cfg.bossCount || 0;
     for (let i = 0; i < bossCount; i++) {
       const bx = bossCount === 1 ? ARENA_W * 0.5 : ARENA_W * (0.35 + i * 0.30);
-      this.queueEnemySpawn('boss', shrineFight ? ARENA_W * .33 : bx, shrineFight ? 232 : 185);
+      const bPos = clampToCourtyard(shrineFight ? ARENA_W * .33 : bx, shrineFight ? 245 : 292, 48);
+      this.queueEnemySpawn('boss', bPos.x, bPos.y);
     }
 
     // Feature 5: Spawn gilded Bounty Elite(s) near East Bell Tower when bell challenge is active!
     if (bellActive) {
       const bountyCount = waveNum >= 6 ? 2 : 1;
       for (let i = 0; i < bountyCount; i++) {
-        const bx = ARENA_W - 180;
-        const by = bountyCount === 1 ? ARENA_H * 0.44 : 250 + i * 320;
-        this.queueEnemySpawn('elite', bx, by, false, { bounty: true });
+        const bPos = clampToCourtyard(ARENA_W - 180, bountyCount === 1 ? ARENA_H * 0.46 : 330 + i * 260, 48);
+        this.queueEnemySpawn('elite', bPos.x, bPos.y, false, { bounty: true });
       }
       sound.templeBell();
     }
@@ -486,14 +532,13 @@ export class GameEngine {
 
     // Thunder Breathing "Thunderclap & Flash" (雷之呼吸·霹雳一闪) golden lightning trail!
     const dashLen = this.computedStats.moveSpeed * 3.25 * 0.16;
-    const endX = clamp(p.x + dx * dashLen, 44, ARENA_W - 44);
-    const endY = clamp(p.y + dy * dashLen, 44, ARENA_H - 44);
+    const dashEnd = clampToCourtyard(p.x + dx * dashLen, p.y + dy * dashLen, 44);
     this.slashes.push({
       type: 'thunder_dash',
       x1: p.x,
       y1: p.y,
-      x2: endX,
-      y2: endY,
+      x2: dashEnd.x,
+      y2: dashEnd.y,
       alpha: 1,
       seed: Math.random() * 100,
     });
@@ -796,8 +841,9 @@ export class GameEngine {
       p.vy += (targetVy - p.vy) * accel;
     }
 
-    p.x = clamp(p.x + p.vx * dt, 44, ARENA_W - 44);
-    p.y = clamp(p.y + p.vy * dt, 44, ARENA_H - 44);
+    const nextP = clampToCourtyard(p.x + p.vx * dt, p.y + p.vy * dt, 44);
+    p.x = nextP.x;
+    p.y = nextP.y;
   }
 
   // Throttled camera jolt helper: prevents continuous screen vibration during fast combat
@@ -1303,7 +1349,7 @@ export class GameEngine {
       pr.x += pr.vx * dt;
       pr.y += pr.vy * dt;
 
-      // Arena wall collision / Ricochet (金石弹墙)
+      // Arena wall & Phoenix Hall podium collision / Ricochet (金石弹墙)
       let hitWall = false;
       if (pr.x < 28 || pr.x > ARENA_W - 28) {
         if (pr.bounces > 0) {
@@ -1321,6 +1367,21 @@ export class GameEngine {
         if (pr.bounces > 0) {
           pr.vy = -pr.vy;
           pr.y = clamp(pr.y, 30, ARENA_H - 30);
+          pr.bounces--;
+          pr.dmg = Math.round(pr.dmg * 1.28);
+          pr.hitIds.clear();
+          this.spawnParticles(pr.x, pr.y, 5, '#C9963B', 130);
+        } else {
+          hitWall = true;
+        }
+      }
+      if (!hitWall && !pr.boomerang && !isInsideCourtyard(pr.x, pr.y, 14)) {
+        if (pr.bounces > 0) {
+          const pushed = clampToCourtyard(pr.x, pr.y, 18);
+          if (Math.abs(pushed.x - pr.x) > Math.abs(pushed.y - pr.y)) pr.vx = -pr.vx;
+          else pr.vy = -pr.vy;
+          pr.x = pushed.x;
+          pr.y = pushed.y;
           pr.bounces--;
           pr.dmg = Math.round(pr.dmg * 1.28);
           pr.hitIds.clear();
@@ -1488,18 +1549,16 @@ export class GameEngine {
     const ringR = 370;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + rand(-0.2, 0.2);
-      const sx = clamp(this.player.x + Math.cos(a) * ringR, 70, ARENA_W - 70);
-      const sy = clamp(this.player.y + Math.sin(a) * ringR, 70, ARENA_H - 70);
+      const pos = clampToCourtyard(this.player.x + Math.cos(a) * ringR, this.player.y + Math.sin(a) * ringR, 64);
       let kind = (i % 3 === 0 && curSpitters < maxSpitters) ? 'spitter' : (i % 3 === 1 ? 'dasher' : pick(this.waveCfg.pool));
       if (kind === 'spitter' && curSpitters >= maxSpitters) kind = 'dasher';
       if (kind === 'spitter') curSpitters++;
-      this.queueEnemySpawn(kind, sx, sy);
+      this.queueEnemySpawn(kind, pos.x, pos.y);
     }
     for (let i = 0; i < midElites; i++) {
       const a = rand(0, Math.PI * 2);
-      const sx = clamp(this.player.x + Math.cos(a) * 410, 120, ARENA_W - 120);
-      const sy = clamp(this.player.y + Math.sin(a) * 320, 140, ARENA_H - 120);
-      this.queueEnemySpawn('elite', sx, sy);
+      const pos = clampToCourtyard(this.player.x + Math.cos(a) * 410, this.player.y + Math.sin(a) * 320, 84);
+      this.queueEnemySpawn('elite', pos.x, pos.y);
     }
   }
 
@@ -1517,9 +1576,10 @@ export class GameEngine {
         for (let i = 0; i < count; i++) {
           const ox = i === 0 ? 0 : rand(-140, 140);
           const oy = i === 0 ? 0 : rand(-140, 140);
+          const hPos = clampToCourtyard(p.x + ox, p.y + oy, 64);
           this.hazards.push({
-            x: clamp(p.x + ox, 70, ARENA_W - 70),
-            y: clamp(p.y + oy, 70, ARENA_H - 70),
+            x: hPos.x,
+            y: hPos.y,
             r: 58,
             timer: this.enemyWindup.curse,
             maxTimer: this.enemyWindup.curse,
@@ -1593,10 +1653,19 @@ export class GameEngine {
     let x = forceX;
     let y = forceY;
     if (x === null || y === null) {
-      for (let tries = 0; tries < 10; tries++) {
-        x = rand(80, ARENA_W - 80);
-        y = rand(80, ARENA_H - 80);
-        if (dist(x, y, this.player.x, this.player.y) > 220) break;
+      for (let tries = 0; tries < 16; tries++) {
+        const candX = rand(80, ARENA_W - 80);
+        const candY = rand(60, ARENA_H - 80);
+        if (isInsideCourtyard(candX, candY, 54) && dist(candX, candY, this.player.x, this.player.y) > 220) {
+          x = candX;
+          y = candY;
+          break;
+        }
+      }
+      if (x === null || y === null) {
+        const safe = clampToCourtyard(rand(120, ARENA_W - 120), rand(300, ARENA_H - 80), 56);
+        x = safe.x;
+        y = safe.y;
       }
     }
     const delay = kind === 'boss' ? 1.1 : 0.72;
@@ -1814,9 +1883,8 @@ export class GameEngine {
               if (e.bountyElite) {
                 for (let g = 0; g < 3; g++) {
                   const ga = (g / 3) * Math.PI * 2 + rand(-0.3, 0.3);
-                  const gx = clamp(e.x + Math.cos(ga) * 96, 70, ARENA_W - 70);
-                  const gy = clamp(e.y + Math.sin(ga) * 96, 70, ARENA_H - 70);
-                  this.pickups.push({ type: 'gold', x: gx, y: gy, value: 3, xp: 0, magnet: false });
+                  const gPos = clampToCourtyard(e.x + Math.cos(ga) * 96, e.y + Math.sin(ga) * 96, 60);
+                  this.pickups.push({ type: 'gold', x: gPos.x, y: gPos.y, value: 3, xp: 0, magnet: false });
                 }
                 this.hazards.push({
                   x: e.x,
@@ -1850,8 +1918,9 @@ export class GameEngine {
             e.spin += dt * 16;
             if (d > 48 && d < 225 && p.dashTime <= 0) {
               const pull = 58 * dt;
-              p.x = clamp(p.x - Math.cos(ang) * pull, 44, ARENA_W - 44);
-              p.y = clamp(p.y - Math.sin(ang) * pull, 44, ARENA_H - 44);
+              const pulled = clampToCourtyard(p.x - Math.cos(ang) * pull, p.y - Math.sin(ang) * pull, 44);
+              p.x = pulled.x;
+              p.y = pulled.y;
             }
             e.whirlHitCd = Math.max(0, (e.whirlHitCd || 0) - dt);
             const whirlR = 114 + p.radius;
@@ -1925,8 +1994,9 @@ export class GameEngine {
               const oldX = e.x;
               const oldY = e.y;
               const blinkAng = Math.atan2(p.y - oldY, p.x - oldX);
-              const targetX = clamp(p.x + Math.cos(blinkAng) * 168, 92, ARENA_W - 92);
-              const targetY = clamp(p.y + Math.sin(blinkAng) * 168, 110, ARENA_H - 92);
+              const bPos = clampToCourtyard(p.x + Math.cos(blinkAng) * 168, p.y + Math.sin(blinkAng) * 168, 76);
+              const targetX = bPos.x;
+              const targetY = bPos.y;
               for (let k = 1; k <= 4; k++) {
                 const u = k / 5;
                 if (this.enemyAfterimages.length > 24) this.enemyAfterimages.shift();
@@ -2194,8 +2264,9 @@ export class GameEngine {
 
       // Apply bind slow (缚魂迟缓 -32% move speed) + punchy knockback glide
       const slowMult = e.bindTimer > 0 ? 0.68 : 1.0;
-      const nextX = clamp(e.x + (e.vx * slowMult + e.kbx) * dt, 36, ARENA_W - 36);
-      const nextY = clamp(e.y + (e.vy * slowMult + e.kby) * dt, 36, ARENA_H - 36);
+      const nextE = clampToCourtyard(e.x + (e.vx * slowMult + e.kbx) * dt, e.y + (e.vy * slowMult + e.kby) * dt, 36);
+      const nextX = nextE.x;
+      const nextY = nextE.y;
       const contactRadius = e.radius + p.radius - 3;
       const contactCanHit = !practiceBull || charging;
       if (this.precisionDash && contactCanHit && charging && !e.chargeResolved) {
@@ -2249,7 +2320,7 @@ export class GameEngine {
       b.y += b.vy * dt;
       b.life -= dt;
 
-      if (b.life <= 0 || b.x < 16 || b.x > ARENA_W - 16 || b.y < 16 || b.y > ARENA_H - 16) {
+      if (b.life <= 0 || !isInsideCourtyard(b.x, b.y, 16)) {
         this.enemyBullets.splice(i, 1);
         continue;
       }

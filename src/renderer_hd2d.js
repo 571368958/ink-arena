@@ -1009,16 +1009,10 @@ export class HD2DRenderer {
     const southZ = HALF_H + 1.0;
     const wallX = HALF_W + 1.1;       // Exact East/West retaining wall centerline (~17.19)
     const southWallZ = southZ + 0.4;  // Exact South parapet centerline (~12.70)
-    const ewSpanZ = southWallZ - (northZ - 0.3);
-    const ewMidZ = (southWallZ + (northZ - 0.3)) * 0.5;
-
-    // North continuous mossy stone retaining walls flanking the central temple stairway (both sides flush with seamless valley_hills.glb!)
-    addBox(13.6, 1.55, 1.15, matStoneWall, -11.0, 0.78, northZ - 0.3);
-    addBox(14.0, 0.24, 1.38, matCopingX, -11.0, 1.62, northZ - 0.3);
-    addBox(13.6, 1.55, 1.15, matStoneWall, 11.0, 0.78, northZ - 0.3);
-    addBox(14.0, 0.24, 1.38, matCopingX, 11.0, 1.62, northZ - 0.3);
-
-    // East & West weathered stone retaining walls joining cleanly from north wall to south bastion!
+    // East & West weathered stone retaining walls joining cleanly from the Phoenix Hall wing flanks to the south bastion!
+    const ewStartZ = -11.4;
+    const ewSpanZ = southWallZ - ewStartZ;
+    const ewMidZ = (southWallZ + ewStartZ) * 0.5;
     addBox(1.15, 1.15, ewSpanZ, matStoneWallZ, -wallX, 0.56, ewMidZ);
     addBox(1.38, 0.22, ewSpanZ + 0.2, matCopingZ, -wallX, 1.20, ewMidZ);
     addBox(1.15, 1.15, ewSpanZ, matStoneWallZ, wallX, 0.56, ewMidZ);
@@ -1116,6 +1110,9 @@ export class HD2DRenderer {
       gate_lacquer: makePbrMat('oak_wood_planks', 0.85, 0.65, {
         ...painted, roughness: 0.86, color: new THREE.Color(2.35, 1.62, 1.32),
       }),
+      gate_plaster: makePbrMat('damaged_plaster', 1.1, 1.1, {
+        ...painted, roughness: 0.90, color: new THREE.Color(1.42, 1.38, 1.30),
+      }),
       gate_slate: makePbrMat('clay_roof_tiles_02', 1.2, 1.2, {
         ...painted, color: new THREE.Color(0.76, 1.39, 2.12),
       }),
@@ -1202,82 +1199,75 @@ export class HD2DRenderer {
     // A0) Seamless Blender-sculpted surrounding autumn foothills & terrace terrain (eliminates ALL map-edge seams!)
     loadGlbInstances('../assets/models/valley_hills.glb', [{ x: 0, y: 0, z: 0, s: 1.0 }], null, false);
 
-    // A1) Unified Blender Vermilion Temple Wings & Covered Corridors (physically joins vermilion_gate.glb into ONE grand temple!)
-    loadGlbInstances('../assets/models/temple_wings.glb', [{ x: 0, y: 0, z: northZ, s: 1.0 }]);
-
-    // The two linked Blender lamp meshes pivot independently from the eaves.
-    loadGlbInstances('../assets/models/vermilion_gate.glb', [{ x: 0, z: northZ }], (gate) => {
+    // A1) Byōdō-in Phoenix Hall Complete Temple Complex (Chūdō + L-Shaped Embracing Wings + Twin Corner Towers + Birō + Swinging SilkLeft/SilkRight Lamps!)
+    // Placed at z = -11.4, s = 0.985 -> 1:1 aligned with COURTYARD_BLOCKERS in src/game.js!
+    const phoenixZ = -11.4;
+    loadGlbInstances('../assets/models/phoenix_hall.glb', [{ x: 0, y: 0, z: phoenixZ, s: 0.985 }], (hall) => {
       for (const name of ['SilkLeft', 'SilkRight']) {
-        const lamp = gate.getObjectByName(name);
+        const lamp = hall.getObjectByName(name);
+        if (!lamp) continue;
         lamp.matrixAutoUpdate = true;
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-          map: this.warmHaloTex, color: '#FF5121', opacity: 0.34,
+          map: this.warmHaloTex, color: '#FF5121', opacity: 0.36,
           transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
         }));
-        halo.scale.set(2.7, 2.7, 1);
-        halo.position.set(0, -1.13, 0.67);
+        halo.scale.set(2.5, 2.5, 1);
+        halo.position.set(0, -1.13, 0);
         lamp.add(halo);
         this.gateLamps.push(lamp);
       }
     });
 
-    // Performance-engineered PointLight + Stylized Temple Bokeh Beacon Array:
-    // Every lantern, bronze fire brazier, bell-tower interior lamp & stair votive candle carries a luminous
-    // HDR core + warm halo sprite so the upper Circular-Bokeh Tilt-Shift lens turns them into glowing bokeh orbs!
+    // Performance-engineered PointLight + Stylized Temple Bokeh Beacon Array aligned to Phoenix Hall sanctuary & Twin Corner Towers
     const addVisualHaloSpot = (x, y, z, isCandle = false, scale = 1.75, tint = '#FFB85C') => {
       const pos = new THREE.Vector3(x, y, z);
       this.lanternLights.push({ pl: null, pos, bulbMat: matHearth, isCandle, isPorch: false, haloScale: scale, haloTint: tint });
       return pos;
     };
-    const porchLight = new THREE.PointLight('#FF9E3D', 3.4, 24, 1.45);
-    porchLight.position.set(0, 3.35, northZ + 0.55);
+    const porchLight = new THREE.PointLight('#FF9E3D', 3.6, 26, 1.45);
+    porchLight.position.set(0, 3.15, phoenixZ + 5.1);
     this.scene.add(porchLight);
-    this.lanternLights.push({ pl: porchLight, pos: porchLight.position, bulbMat: matHearth, isCandle: false, isPorch: true, haloScale: 2.6, haloTint: '#FF8A34' });
+    this.lanternLights.push({ pl: porchLight, pos: porchLight.position, bulbMat: matHearth, isCandle: false, isPorch: true, haloScale: 2.8, haloTint: '#FF9A38' });
 
-    // Dedicated warm amber Bell Tower interior light (east side landmark glow -> rich upper-right tilt-shift bokeh!)
+    // Dedicated warm amber East Corner Tower (东翼隅楼 + 悬钟) light
     if (!this.isMobileLike) {
-      const bellLight = new THREE.PointLight('#FFA63E', 3.2, 16, 1.5);
-      bellLight.position.set(12.4, 4.6, northZ - 5.2);
+      const bellLight = new THREE.PointLight('#FFA63E', 3.2, 18, 1.5);
+      bellLight.position.set(14.9, 6.4, phoenixZ + 0.2);
       this.scene.add(bellLight);
-      this.lanternLights.push({ pl: bellLight, pos: bellLight.position, bulbMat: matHearth, isCandle: false, isPorch: true, haloScale: 3.1, haloTint: '#FF9E3A' });
+      this.lanternLights.push({ pl: bellLight, pos: bellLight.position, bulbMat: matHearth, isCandle: false, isPorch: true, haloScale: 3.0, haloTint: '#FF9E3A' });
     } else {
-      addVisualHaloSpot(12.4, 4.6, northZ - 5.2, false, 3.1, '#FF9E3A');
+      addVisualHaloSpot(14.9, 6.4, phoenixZ + 0.2, false, 3.0, '#FF9E3A');
     }
 
-    // Twin Bronze Fire Braziers flanking the central stairs (fiery warm ember glow!)
-    addVisualHaloSpot(-5.2, 1.18, northZ + 0.85, false, 2.55, '#FF6824');
-    addVisualHaloSpot( 5.2, 1.18, northZ + 0.85, false, 2.55, '#FF6824');
-
-    // Low Tiled Courtyard Wall Hanging Palace Lanterns + Bell Tower Twin Eave Lanterns (upper circular bokeh jewels!)
+    // West Corner Tower & Wing Gallery warm lantern accents
     for (const [lx, ly, lz, sc, tint] of [
-      [-14.2, 2.55, northZ - 1.45, 2.15, '#FF6E2A'],
-      [ -8.2, 2.55, northZ - 1.45, 2.15, '#FF6E2A'],
-      [  8.2, 2.55, northZ - 1.45, 2.15, '#FF6E2A'],
-      [ 14.2, 2.55, northZ - 1.45, 2.15, '#FF6E2A'],
-      [ 11.2, 5.25, northZ - 5.05, 2.35, '#FFB244'],
-      [ 13.6, 5.25, northZ - 5.05, 2.35, '#FFB244'],
+      [-14.9, 6.4, phoenixZ + 0.2, 2.8, '#FFB244'],
+      [-14.9, 4.4, phoenixZ + 6.2, 2.1, '#FF8A34'],
+      [ 14.9, 4.4, phoenixZ + 6.2, 2.1, '#FF8A34'],
+      [-10.4, 4.4, phoenixZ + 1.1, 1.9, '#FF8E3A'],
+      [ 10.4, 4.4, phoenixZ + 1.1, 1.9, '#FF8E3A'],
     ]) {
       addVisualHaloSpot(lx, ly, lz, false, sc, tint);
     }
 
-    // Delicate Stair-Balustrade Votive Candle Points (阶梯长明供灯 -> sharp amber gems up close, creamy discs in bokeh!)
+    // Delicate Stair-Cheek Votive Candle Points flanking the Phoenix Hall central stairs
     const candleGeo = new THREE.SphereGeometry(0.085, 6, 6);
     const candleMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.55, 0.72) });
     for (const sx of [-1, 1]) {
-      for (const [cy, cz] of [[0.78, northZ + 0.78], [1.28, northZ - 0.35], [1.78, northZ - 1.48]]) {
+      for (const [cy, cz] of [[0.45, phoenixZ + 6.7], [0.85, phoenixZ + 5.95], [1.22, phoenixZ + 5.25]]) {
         const cm = new THREE.Mesh(candleGeo, candleMat);
-        cm.position.set(sx * 3.51, cy + 0.16, cz);
+        cm.position.set(sx * 2.28, cy, cz);
         this.scene.add(cm);
-        addVisualHaloSpot(sx * 3.51, cy + 0.16, cz, true, 1.15, '#FFD06A');
+        addVisualHaloSpot(sx * 2.28, cy, cz, true, 1.15, '#FFD06A');
       }
     }
 
-    // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) with warm glowing fireboxes!
+    // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) flanking Phoenix Hall stairs & courtyard corners
     const lanternSpots = [
-      { x: -4.4, y: 0.0, z: northZ + 0.85, s: 1.15 },
-      { x:  4.4, y: 0.0, z: northZ + 0.85, s: 1.15 },
-      { x: -HALF_W - 0.15, y: 0.0, z: -4.6, s: 1.02 },
-      { x:  HALF_W + 0.15, y: 0.0, z: -4.6, s: 1.02 },
+      { x: -3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08 },
+      { x:  3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08 },
+      { x: -HALF_W - 0.15, y: 0.0, z: -2.6, s: 1.02 },
+      { x:  HALF_W + 0.15, y: 0.0, z: -2.6, s: 1.02 },
       { x: -HALF_W - 0.15, y: 0.0, z:  5.2, s: 1.02 },
       { x:  HALF_W + 0.15, y: 0.0, z:  5.2, s: 1.02 },
       { x: -3.6, y: 1.25, z: southWallZ, s: 0.88 },

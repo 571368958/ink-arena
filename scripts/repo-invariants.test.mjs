@@ -68,23 +68,17 @@ test('Q active skill remains removed from input, HUD, and engine', () => {
 test('GLB 3D models satisfy renderer node and material binding contracts', () => {
   const rendererSrc = readRepo('src/renderer_hd2d.js');
   const glbRefs = [...rendererSrc.matchAll(/loadGlbInstances\(\s*'\.\.\/([^']+\.glb)'/g)].map((m) => m[1]);
-  assert.ok(glbRefs.length >= 8, 'expected courtyard GLB model references');
+  assert.ok(glbRefs.length >= 7, 'expected courtyard GLB model references');
   for (const rel of glbRefs) {
     assert.ok(fs.existsSync(path.join(ROOT, rel)), `missing GLB asset: ${rel}`);
   }
 
-  const gate = readGlbJson('assets/models/vermilion_gate.glb');
-  const gateNodes = new Set((gate.nodes || []).map((n) => n.name));
-  const gateMats = new Set((gate.materials || []).map((m) => m.name));
-  assert.ok(gateNodes.has('SilkLeft') && gateNodes.has('SilkRight'), 'vermilion_gate.glb must keep SilkLeft/SilkRight lantern pivot nodes');
-  for (const m of ['gate_bronze', 'gate_granite', 'gate_lacquer', 'gate_paper', 'gate_silk', 'gate_slate']) {
-    assert.ok(gateMats.has(m), `vermilion_gate.glb missing required material ${m}`);
-  }
-
-  const wings = readGlbJson('assets/models/temple_wings.glb');
-  const wingMats = new Set((wings.materials || []).map((m) => m.name));
-  for (const m of ['gate_granite', 'gate_lacquer', 'gate_slate']) {
-    assert.ok(wingMats.has(m), `temple_wings.glb missing required material ${m}`);
+  const hall = readGlbJson('assets/models/phoenix_hall.glb');
+  const hallNodes = new Set((hall.nodes || []).map((n) => n.name));
+  const hallMats = new Set((hall.materials || []).map((m) => m.name));
+  assert.ok(hallNodes.has('SilkLeft') && hallNodes.has('SilkRight'), 'phoenix_hall.glb must keep SilkLeft/SilkRight lantern pivot nodes');
+  for (const m of ['gate_bronze', 'gate_granite', 'gate_lacquer', 'gate_paper', 'gate_plaster', 'gate_silk', 'gate_slate']) {
+    assert.ok(hallMats.has(m), `phoenix_hall.glb missing required material ${m}`);
   }
 
   const maple = readGlbJson('assets/models/autumn_maple_red.glb');
