@@ -58,6 +58,9 @@ const ATTRIBUTE_FORMAT = {
   bindChance: ['迟缓几率', 100, '%'],
 };
 
+const MR_WEAPON_CAPACITY = 6;
+const MR_HP_VIEWBOX_WIDTH = 260;
+
 export class UIController {
   constructor(engine) {
     this.engine = engine;
@@ -66,6 +69,9 @@ export class UIController {
     this._lastStreakShown = 0;
     this._forgedWeaponUid = null;
     this._recordedThisRun = false;
+    this._mrPreviousWeapons = new Map();
+    this._mrWeaponSlots = [];
+    this._mrSlotState = Array(MR_WEAPON_CAPACITY).fill(null);
     try {
       this.introComplete = localStorage.getItem(INTRO_COMPLETE_KEY) === '1';
     } catch {
@@ -195,10 +201,25 @@ export class UIController {
     }
     const bgmPct = Math.round((sound.bgmMuted ? 0 : sound.bgmVolume) * 100);
     const sfxPct = Math.round((sound.sfxMuted ? 0 : sound.sfxVolume) * 100);
-    if (this.el.sliderBgm) this.el.sliderBgm.value = String(bgmPct);
+    if (this.el.sliderBgm) {
+      this.el.sliderBgm.value = String(bgmPct);
+      this.paintPauseSlider(this.el.sliderBgm);
+    }
     if (this.el.valBgm) this.el.valBgm.textContent = `${bgmPct}%`;
-    if (this.el.sliderSfx) this.el.sliderSfx.value = String(sfxPct);
+    if (this.el.sliderSfx) {
+      this.el.sliderSfx.value = String(sfxPct);
+      this.paintPauseSlider(this.el.sliderSfx);
+    }
     if (this.el.valSfx) this.el.valSfx.textContent = `${sfxPct}%`;
+  }
+
+  paintPauseSlider(slider) {
+    if (!slider) return;
+    const min = Number(slider.min);
+    const max = Number(slider.max);
+    const val = Number(slider.value);
+    const pct = max > min ? Math.max(0, Math.min(1, (val - min) / (max - min))) * 100 : 0;
+    slider.style.setProperty('--mr-range-pct', `${pct}%`);
   }
 
   bindElements() {
@@ -236,8 +257,12 @@ export class UIController {
       goldText: document.getElementById('gold-text'),
       hudSynergies: document.getElementById('hud-synergies'),
       hudWeapons: document.getElementById('hud-weapons'),
+      hudWeaponCount: document.getElementById('hud-weapon-count'),
+      mrWave: document.querySelector('#hud .mr-wave'),
+      mrDashArc: document.querySelector('#dash-indicator .mr-dash-arc'),
 
       btnAimMode: document.getElementById('btn-aim-mode'),
+      btnSettings: document.getElementById('btn-settings'),
       btnPause: document.getElementById('btn-pause'),
 
       screenTitle: document.getElementById('screen-title'),
@@ -290,6 +315,7 @@ export class UIController {
       valBgm: document.getElementById('val-bgm'),
       sliderSfx: document.getElementById('slider-sfx'),
       valSfx: document.getElementById('val-sfx'),
+      sliderFov: document.getElementById('slider-fov'),
       pauseBuildSummary: document.getElementById('pause-build-summary'),
       btnResume: document.getElementById('btn-resume'),
       btnRestartPause: document.getElementById('btn-restart-pause'),
@@ -382,6 +408,13 @@ export class UIController {
     });
 
     this.el.btnPause.addEventListener('click', () => this.togglePause());
+    this.el.btnSettings?.addEventListener('click', () => this.togglePause());
+    this.el.sliderFov?.addEventListener('input', () => this.paintPauseSlider(this.el.sliderFov));
+    this.el.hudWeapons?.addEventListener('animationend', (ev) => {
+      if (ev.animationName !== 'talismanStamp') return;
+      ev.target.closest('.hud-weapon-slot')?.classList.remove('just-stamped');
+    });
+    this.createTalismanSlots();
     this.el.btnResume.addEventListener('click', () => this.togglePause());
     this.el.btnRestartPause.addEventListener('click', () => {
       sound.stamp();
@@ -700,6 +733,7 @@ export class UIController {
     if (phase === 'title') {
       this.engine.state = 'title';
       this._recordedThisRun = false;
+      this.resetHudLoadoutTracking();
       this.el.hud.classList.add('hidden');
       this.el.screenTitle.classList.remove('hidden');
       this.renderCharacterSelect();
@@ -740,9 +774,9 @@ export class UIController {
     const p = e.player;
     if (!p) return;
 
-    // 1. Stylized Vermilion Brushstroke HP Bar + Gold Shield Extension
+    // 1. Stylized Vermilion Dry-Brush HP Bar + Gold Shield Extension
     const totalCap = Math.max(p.maxHp, p.hp + p.shield);
-    const barMaxW = 316;
+    const barMaxW = MR_HP_VIEWBOX_WIDTH;
     const hpW = Math.max(0, Math.min(barMaxW, (p.hp / totalCap) * barMaxW));
     const trailW = Math.max(hpW, Math.min(barMaxW, (p.hpTrail / totalCap) * barMaxW));
     const shieldW = Math.max(0, Math.min(barMaxW - hpW, (p.shield / totalCap) * barMaxW));
@@ -757,6 +791,7 @@ export class UIController {
       this.el.shieldText.textContent = `+${Math.ceil(p.shield)} 鎏盾`;
       this.el.shieldText.classList.remove('hidden');
     } else {
+      this.el.shieldText.textContent = '';
       this.el.shieldText.classList.add('hidden');
     }
 
@@ -771,18 +806,22 @@ export class UIController {
       this.el.lowHpVignette.style.setProperty('--low-hp-tension', tension.toFixed(3));
     }
 
-    // 2. XP & Dash Cooldown Progress Bar (Desktop HUD + Mobile Radial Seal)
+    // 2. XP & Feather Dash Cooldown Progress (Desktop HUD + Mobile Radial Seal)
     this.el.lvlText.textContent = `境·${toChineseNum(e.level)}`;
     this.el.xpFill.style.width = `${Math.min(100, (e.xp / e.xpNext) * 100).toFixed(1)}%`;
 
     const dashReadyRatio = p.dashMaxCd > 0 ? Math.max(0, Math.min(1, 1 - p.dashCd / p.dashMaxCd)) : 1;
     const isCooling = p.dashCd > 0.02;
     this.el.dashInd.classList.toggle('cooling', isCooling);
+    this.el.dashInd.classList.toggle('is-ready', !isCooling);
+    if (this.el.mrDashArc) {
+      this.el.mrDashArc.setAttribute('stroke-dashoffset', (100 * (1 - dashReadyRatio)).toFixed(1));
+    }
     if (this.el.dashCdFill) {
       this.el.dashCdFill.style.width = `${(dashReadyRatio * 100).toFixed(1)}%`;
     }
     if (this.el.dashCdText) {
-      this.el.dashCdText.textContent = isCooling ? `墨影 ${p.dashCd.toFixed(1)}s` : '墨影 就绪';
+      this.el.dashCdText.textContent = isCooling ? `${p.dashCd.toFixed(1)}s` : '';
     }
     if (this.el.touchDashBtn && this.el.touchDashRing && this.el.touchDashLabel) {
       this.el.touchDashBtn.classList.toggle('cooling', isCooling);
@@ -791,11 +830,12 @@ export class UIController {
       this.el.touchDashLabel.textContent = isCooling ? `${p.dashCd.toFixed(1)}` : '闪';
     }
 
-    // 3. Enso Brush Ring Wave Timer
-    const ratio = e.waveDuration > 0 ? e.waveTimeLeft / e.waveDuration : 0;
-    const circum = 245;
-    this.el.ensoRing.setAttribute('stroke-dashoffset', (circum * (1 - ratio)).toFixed(1));
-    this.el.ensoRing.classList.toggle('urgent', e.waveTimeLeft <= 5 && e.waveTimeLeft > 0);
+    // 3. Floating Ancient-Gold Enso Brush Ring Wave Timer (pathLength = 100)
+    const ratio = e.waveDuration > 0 ? Math.max(0, Math.min(1, e.waveTimeLeft / e.waveDuration)) : 0;
+    const isUrgent = e.waveTimeLeft <= 5 && e.waveTimeLeft > 0;
+    this.el.ensoRing.setAttribute('stroke-dashoffset', (100 * (1 - ratio)).toFixed(1));
+    this.el.ensoRing.classList.toggle('urgent', isUrgent);
+    this.el.mrWave?.classList.toggle('is-urgent', isUrgent);
     this.el.waveLabel.textContent = `第 ${toChineseNum(e.wave)} 波`;
     this.el.waveTime.textContent = e.shrineTrial === 'active' && e.waveTimeLeft <= 0
       ? '决' : `${Math.ceil(e.waveTimeLeft)}`;
@@ -831,10 +871,66 @@ export class UIController {
     this.el.goldText.textContent = `${e.gold}`;
 
     // 6. Structural HUD elements (weapons, synergies, mutations) — rebuild only on change
-    const hash = `${e.weapons.map((w) => `${w.id}${w.tier}`).join(',')}|${[...e.mutations].join(',')}`;
+    const hash = `${e.weapons.map((w) => `${w.uid}:${w.id}:${w.tier}`).join(',')}|${[...e.mutations].join(',')}`;
     if (forceStruct || hash !== this.lastHudStructHash) {
       this.lastHudStructHash = hash;
       this.renderHudLoadout();
+    }
+  }
+
+  createTalismanSlots() {
+    if (!this.el.hudWeapons) return;
+    const frag = document.createDocumentFragment();
+    this._mrWeaponSlots = [];
+    for (let i = 0; i < MR_WEAPON_CAPACITY; i++) {
+      const slot = document.createElement('div');
+      slot.className = 'hud-weapon-slot is-empty';
+      slot.dataset.slot = String(i);
+      slot.setAttribute('role', 'listitem');
+      slot.setAttribute('aria-label', `佩器位 ${i + 1}，空`);
+      frag.appendChild(slot);
+      this._mrWeaponSlots.push(slot);
+    }
+    this.el.hudWeapons.replaceChildren(frag);
+    this._mrSlotState = Array(MR_WEAPON_CAPACITY).fill(null);
+  }
+
+  resetHudLoadoutTracking() {
+    this._mrPreviousWeapons.clear();
+    this.lastHudStructHash = '';
+    this.createTalismanSlots();
+    if (this.el.hudWeaponCount) this.el.hudWeaponCount.textContent = `0/${MR_WEAPON_CAPACITY}`;
+  }
+
+  paintTalismanSlot(slot, def, tier, shouldStamp) {
+    const tierText = TIER_ROMAN[tier] || 'I';
+    const evoTip = tier >= 4 && def.tier4Evo ? ` · 四阶成器「${def.tier4Evo.name}」${def.tier4Evo.desc}` : '';
+    slot.className = `hud-weapon-slot is-equipped tier-${tier}`;
+    slot.dataset.tier = String(tier);
+    slot.title = `${def.name} (${TIER_NAMES[tier]})${evoTip}`;
+    slot.setAttribute('aria-label', `${def.name}，${tierText} 阶`);
+
+    const glyphNode = document.createElement('span');
+    glyphNode.className = 'mr-talisman-glyph';
+    glyphNode.textContent = def.glyph;
+    glyphNode.setAttribute('aria-hidden', 'true');
+
+    const tierNode = document.createElement('span');
+    tierNode.className = 'mr-talisman-tier';
+    tierNode.textContent = tierText;
+    tierNode.setAttribute('aria-hidden', 'true');
+
+    const frag = document.createDocumentFragment();
+    frag.append(glyphNode, tierNode);
+    if (tier >= 4) {
+      const mark = document.createElement('span');
+      mark.className = 'mr-talisman-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      frag.appendChild(mark);
+    }
+    slot.replaceChildren(frag);
+    if (shouldStamp && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      slot.classList.add('just-stamped');
     }
   }
 
@@ -851,24 +947,59 @@ export class UIController {
       .map(([tag, s]) => `<span class="syn-badge ${s.activeTier >= 0 ? 'active' : ''}">${tag} ${s.count}/${s.thresholds[Math.min(2, Math.max(0, s.activeTier + 1))]}</span>`)
       .join('');
 
-    // 6 Weapon Slots
-    let html = '';
-    for (let i = 0; i < 6; i++) {
-      const w = e.weapons[i];
-      if (w) {
-        const def = WEAPONS[w.id];
-        const evoTip = w.tier >= 4 && def.tier4Evo ? ` · 四阶成器「${def.tier4Evo.name}」${def.tier4Evo.desc}` : '';
-        html += `
-          <div class="hud-weapon-slot tier-${w.tier}" title="${def.name} (${TIER_NAMES[w.tier]})${evoTip}">
-            <span class="weapon-glyph">${def.glyph}</span>
-            <span class="weapon-tier-tag">${TIER_ROMAN[w.tier]}</span>
-          </div>
-        `;
-      } else {
-        html += `<div class="hud-weapon-slot empty"></div>`;
+    // 6 Persistent Vertical Talisman Weapon Slots (with UID/tier vermilion seal stamp animation!)
+    if (!this._mrWeaponSlots.length) this.createTalismanSlots();
+    const prev = this._mrPreviousWeapons;
+    const curr = new Map();
+    let count = 0;
+
+    for (let i = 0; i < MR_WEAPON_CAPACITY; i++) {
+      let slot = this._mrWeaponSlots[i];
+      if (!slot) continue;
+      const w = e.weapons[i] ?? null;
+      const oldSlot = this._mrSlotState[i];
+
+      if (!w) {
+        if (oldSlot !== null) {
+          slot.className = 'hud-weapon-slot is-empty';
+          slot.removeAttribute('data-tier');
+          slot.removeAttribute('data-uid');
+          slot.removeAttribute('title');
+          slot.setAttribute('aria-label', `佩器位 ${i + 1}，空`);
+          slot.replaceChildren();
+          this._mrSlotState[i] = null;
+        }
+        continue;
       }
+
+      count++;
+      const def = WEAPONS[w.id];
+      const uid = `uid:${w.uid}`;
+      const tier = Math.min(4, Math.max(1, Math.floor(Number(w.tier) || 1)));
+      const prevTier = prev.get(uid);
+      const shouldStamp = prevTier === undefined || tier > prevTier;
+      curr.set(uid, tier);
+
+      if (oldSlot && oldSlot.uid === uid && oldSlot.tier === tier && oldSlot.id === w.id) {
+        continue;
+      }
+      if (shouldStamp && slot.classList.contains('just-stamped')) {
+        const replacement = document.createElement('div');
+        replacement.dataset.slot = String(i);
+        replacement.setAttribute('role', 'listitem');
+        slot.replaceWith(replacement);
+        this._mrWeaponSlots[i] = replacement;
+        slot = replacement;
+      }
+      slot.dataset.uid = uid;
+      this.paintTalismanSlot(slot, def, tier, shouldStamp);
+      this._mrSlotState[i] = { uid, tier, id: w.id };
     }
-    this.el.hudWeapons.innerHTML = html;
+
+    if (this.el.hudWeaponCount) {
+      this.el.hudWeaponCount.textContent = `${count}/${MR_WEAPON_CAPACITY}`;
+    }
+    this._mrPreviousWeapons = curr;
   }
 
   // ==================== LEVEL-UP SCREEN (DYNAMIC 4-TIER BUILD-AWARE RARITY!) ====================
@@ -1199,6 +1330,7 @@ export class UIController {
   // ==================== PAUSE SUMMARY ====================
   renderPauseSummary() {
     this.syncAudioControls();
+    this.paintPauseSlider(this.el.sliderFov);
     if (!this.el.pauseBuildSummary) return;
     const e = this.engine;
     const s = e.computedStats;

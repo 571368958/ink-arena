@@ -3380,3 +3380,2112 @@ body.is-touch .skill-control kbd { display: none; }
   .end-stats-grid { grid-template-columns: 1fr; }
   .end-bar-row { grid-template-columns: 64px 1fr 82px; font-size: 11px; }
 }
+
+/* ==================== MIRROR-RAIN HUD & PAUSE OVERHAUL ==================== */
+/* ==========================================================
+   墨刹 · PART C · 镜雨悬刹
+   Combat HUD and unified pause screen
+   ========================================================== */
+
+#hud,
+#screen-pause {
+  --mr-ink: #151B22;
+  --mr-red: #C63224;
+  --mr-gold: #D5AA60;
+  --mr-moon: #F0E9D8;
+  --mr-slate: #607C89;
+  --mr-jade: #354F50;
+
+  --mr-paper: #EFE5CF;
+  --mr-foil: #F4D58D;
+
+  --mr-serif:
+    "Noto Serif SC",
+    "Source Han Serif SC",
+    "Songti SC",
+    "SimSun",
+    serif;
+
+  --mr-calligraphy:
+    "STKaiti",
+    "KaiTi",
+    "Kaiti SC",
+    "FangSong",
+    var(--mr-serif);
+
+  --mr-ink-shadow:
+    0 1px 2px rgba(21, 27, 34, .98),
+    0 2px 5px rgba(21, 27, 34, .85);
+
+  --mr-edge-x: clamp(16px, 2.2vw, 36px);
+  --mr-edge-y: clamp(14px, 2.2vh, 28px);
+
+  font-family: var(--mr-serif);
+  color: var(--mr-moon);
+}
+
+#hud *,
+#hud *::before,
+#hud *::after,
+#screen-pause *,
+#screen-pause *::before,
+#screen-pause *::after {
+  box-sizing: border-box;
+}
+
+/* Preserve the existing screen visibility contract. */
+
+#hud.hidden,
+#hud .hidden,
+#hud [hidden],
+#screen-pause.hidden,
+#screen-pause[hidden],
+#screen-pause .hidden {
+  display: none !important;
+}
+
+/* ==========================================================
+   01 · HUD shell
+   ========================================================== */
+
+#hud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#hud button {
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#hud svg {
+  display: block;
+}
+
+#hud button:focus-visible,
+#screen-pause button:focus-visible,
+#screen-pause input:focus-visible {
+  outline: 2px solid var(--mr-foil);
+  outline-offset: 4px;
+}
+
+/* ==========================================================
+   02 · 命印 / HP
+   ========================================================== */
+
+#hud .mr-vitals {
+  position: absolute;
+  top: calc(var(--mr-edge-y) + env(safe-area-inset-top, 0px));
+  left: calc(var(--mr-edge-x) + env(safe-area-inset-left, 0px));
+
+  width: min(342px, calc(50% - 85px));
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+#hud .mr-life-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#hud #ming-seal {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(213, 170, 96, .85);
+  border-radius: 3px;
+
+  color: var(--mr-moon);
+
+  background:
+    linear-gradient(
+      132deg,
+      rgba(240, 233, 216, .13),
+      transparent 32%,
+      rgba(21, 27, 34, .24) 100%
+    ),
+    var(--mr-red);
+
+  box-shadow:
+    inset 0 0 0 3px var(--mr-ink),
+    inset 0 0 0 4px rgba(213, 170, 96, .52),
+    inset 0 0 12px rgba(21, 27, 34, .48),
+    0 3px 7px rgba(21, 27, 34, .5);
+
+  transform: rotate(-3deg);
+  isolation: isolate;
+}
+
+#hud #ming-seal::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+
+  border: 1px solid rgba(240, 233, 216, .37);
+
+  clip-path: polygon(
+    0 0, 72% 0, 72% 3%, 83% 3%,
+    83% 0, 100% 0, 100% 100%,
+    30% 100%, 30% 97%, 20% 97%,
+    20% 100%, 0 100%
+  );
+
+  pointer-events: none;
+}
+
+#hud #ming-seal span {
+  font-family: var(--mr-calligraphy);
+  font-size: 33px;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(21, 27, 34, .7);
+}
+
+#hud .mr-life-body {
+  flex: 1;
+  min-width: 0;
+}
+
+#hud .mr-hp-stroke {
+  position: relative;
+  width: 100%;
+  height: 38px;
+  isolation: isolate;
+}
+
+#hud #hp-brush-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+
+  filter: drop-shadow(0 2px 2px rgba(21, 27, 34, .55));
+}
+
+#hud #hp-fill-rect {
+  fill: url("#mr-hp-red");
+}
+
+#hud #hp-trail-rect {
+  fill: var(--mr-gold);
+}
+
+#hud #shield-fill-rect {
+  fill: url("#mr-hp-ward");
+}
+
+#hud #hp-text {
+  position: absolute;
+  inset: 0 12% 0 4%;
+
+  display: grid;
+  place-items: center;
+
+  width: auto;
+  height: auto;
+  transform: none;
+  margin: 0;
+  padding: 0;
+
+  background: transparent;
+  border: 0;
+
+  color: var(--mr-moon);
+  font-family: var(--mr-serif);
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .065em;
+  line-height: 1;
+  white-space: nowrap;
+
+  text-shadow: var(--mr-ink-shadow);
+}
+
+#hud #shield-text {
+  position: absolute;
+  right: 7%;
+  top: 50%;
+  transform: translateY(-50%);
+
+  color: var(--mr-moon);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+
+  background: transparent;
+  border: 0;
+  text-shadow: var(--mr-ink-shadow);
+}
+
+#hud #shield-text:empty {
+  display: none;
+}
+
+/* ==========================================================
+   03 · 境界 / XP
+   ========================================================== */
+
+#hud .mr-xp-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 1px;
+  padding-right: 10%;
+}
+
+#hud #lvl-text {
+  position: static;
+  flex: none;
+  margin: 0;
+  padding: 0;
+
+  color: var(--mr-gold);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+
+  font-family: var(--mr-calligraphy);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .08em;
+  white-space: nowrap;
+  text-shadow: var(--mr-ink-shadow);
+}
+
+#hud .mr-xp-track {
+  flex: 1;
+  min-width: 0;
+  height: 3px;
+
+  overflow: hidden;
+  border-radius: 0;
+
+  background: rgba(21, 27, 34, .75);
+  box-shadow: 0 1px 2px rgba(21, 27, 34, .45);
+}
+
+#hud #xp-fill {
+  position: relative;
+  width: 0%;
+  height: 100%;
+  margin: 0;
+
+  background: var(--mr-gold);
+  border: 0;
+  border-radius: 0;
+
+  box-shadow: 0 0 5px rgba(213, 170, 96, .6);
+  transition: width .16s ease-out;
+}
+
+/* ==========================================================
+   04 · 身法 / Feather dash
+   ========================================================== */
+
+#hud .mr-secondary-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 7px;
+}
+
+#hud #dash-indicator {
+  --mr-dash-progress: 100;
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  width: auto;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  margin: 0;
+
+  color: var(--mr-slate);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+
+  transition: color .18s ease;
+}
+
+#hud #dash-indicator .mr-feather {
+  width: 36px;
+  height: 36px;
+  flex: none;
+
+  filter: drop-shadow(0 1px 2px var(--mr-ink));
+}
+
+#hud .mr-dash-arc {
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc(100 - var(--mr-dash-progress));
+  opacity: .85;
+}
+
+#hud #dash-indicator.is-ready {
+  color: var(--mr-moon);
+}
+
+#hud #dash-indicator.is-ready .mr-feather {
+  filter:
+    drop-shadow(0 1px 2px var(--mr-ink))
+    drop-shadow(0 0 4px rgba(213, 170, 96, .5));
+}
+
+#hud #dash-indicator.is-ready .mr-dash-arc {
+  opacity: 0;
+}
+
+#hud .mr-dash-track {
+  position: relative;
+  width: 48px;
+  height: 2px;
+  background: rgba(21, 27, 34, .66);
+}
+
+#hud #dash-cd-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+  height: 2px;
+
+  background: var(--mr-slate);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+#hud #dash-indicator.is-ready #dash-cd-fill {
+  background: var(--mr-gold);
+  box-shadow: 0 0 6px rgba(213, 170, 96, .8);
+}
+
+#hud #dash-cd-text {
+  position: static;
+  padding: 0;
+  margin: 0;
+
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--mr-moon);
+  text-shadow: var(--mr-ink-shadow);
+
+  background: transparent;
+  border: 0;
+}
+
+#hud #dash-indicator.is-ready #dash-cd-text {
+  display: none;
+}
+
+#hud #hud-mutations {
+  position: static;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+#hud #hud-mutations > * {
+  font-size: 12px;
+  color: var(--mr-moon);
+
+  padding: 2px 5px;
+  background: rgba(53, 79, 80, .78);
+  border: 1px solid rgba(213, 170, 96, .36);
+  border-radius: 2px;
+}
+
+/* ==========================================================
+   05 · 金色圆相 / Wave Enso
+   ========================================================== */
+
+#hud .mr-wave {
+  position: absolute;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+
+  width: 116px;
+  height: 116px;
+  padding: 0;
+  margin: 0;
+
+  color: var(--mr-gold);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+
+  isolation: isolate;
+}
+
+#hud .mr-enso-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+
+  overflow: visible;
+  background: transparent;
+  filter: drop-shadow(0 1px 2px rgba(21, 27, 34, .95));
+}
+
+#hud #enso-ring {
+  fill: none;
+  stroke: currentColor;
+
+  background: transparent;
+  box-shadow: none;
+
+  transition: stroke .24s ease;
+}
+
+#hud .mr-wave-copy {
+  position: absolute;
+  inset: 0;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding-top: 3px;
+
+  color: var(--mr-moon);
+  background: transparent;
+  border: 0;
+
+  text-align: center;
+  text-shadow: var(--mr-ink-shadow);
+}
+
+#hud #wave-label {
+  position: static;
+  margin: 0;
+  padding: 0;
+
+  color: var(--mr-moon);
+  font-family: var(--mr-serif);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: .08em;
+  white-space: nowrap;
+
+  background: transparent;
+  border: 0;
+  text-shadow: var(--mr-ink-shadow);
+}
+
+#hud #wave-time {
+  position: static;
+  margin: 0;
+  padding: 0;
+
+  font-family: var(--mr-serif);
+  font-size: 40px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.06;
+  letter-spacing: -.035em;
+  color: var(--mr-moon);
+
+  background: transparent;
+  border: 0;
+  text-shadow: var(--mr-ink-shadow);
+}
+
+#hud .mr-wave.is-urgent {
+  color: var(--mr-red);
+}
+
+#hud .mr-wave.is-urgent .mr-enso-brush {
+  fill: var(--mr-red);
+}
+
+#hud .mr-wave.is-urgent #wave-time {
+  animation: mrWaveUrgent 1s ease-in-out infinite;
+}
+
+@keyframes mrWaveUrgent {
+  0%, 100% {
+    transform: scale(1);
+    text-shadow: var(--mr-ink-shadow);
+  }
+
+  45% {
+    transform: scale(1.075);
+    text-shadow:
+      0 2px 3px var(--mr-ink),
+      0 0 10px rgba(198, 50, 36, .8);
+  }
+}
+
+#hud #bell-active-badge {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 50%;
+  transform: translateX(-50%);
+
+  width: max-content;
+  max-width: 170px;
+  padding: 3px 10px;
+  margin: 0;
+
+  border: 1px solid rgba(213, 170, 96, .65);
+  border-radius: 1px;
+  background: rgba(21, 27, 34, .82);
+
+  color: var(--mr-gold);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-shadow: var(--mr-ink-shadow);
+}
+
+/* ==========================================================
+   06 · 魂印 / Settings / Pause
+   ========================================================== */
+
+#hud .mr-console {
+  position: absolute;
+  top: calc(var(--mr-edge-y) + env(safe-area-inset-top, 0px));
+  right: calc(var(--mr-edge-x) + env(safe-area-inset-right, 0px));
+
+  display: flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+
+  width: auto;
+  padding: 0;
+  margin: 0;
+
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+#hud .mr-soul {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 5px;
+  padding: 0;
+
+  background: transparent;
+  border: 0;
+}
+
+#hud .mr-soul svg {
+  width: 32px;
+  height: 32px;
+  flex: none;
+
+  filter: drop-shadow(0 2px 2px rgba(21, 27, 34, .85));
+}
+
+#hud #gold-text {
+  position: static;
+  margin: 0;
+  padding: 0;
+
+  color: var(--mr-moon);
+  font-family: var(--mr-serif);
+  font-size: 23px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: .025em;
+  white-space: nowrap;
+
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-shadow: var(--mr-ink-shadow);
+}
+
+#hud #btn-settings,
+#hud #btn-pause {
+  appearance: none;
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0;
+  margin: 0;
+
+  color: var(--mr-moon);
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(240, 233, 216, .055),
+      transparent 55%
+    ),
+    rgba(21, 27, 34, .94);
+
+  border: 1px solid rgba(213, 170, 96, .78);
+  border-radius: 3px;
+
+  box-shadow:
+    inset 0 0 0 2px rgba(21, 27, 34, .72),
+    0 2px 5px rgba(21, 27, 34, .42);
+
+  cursor: pointer;
+  transform: none;
+
+  transition:
+    color .16s ease,
+    border-color .16s ease,
+    box-shadow .16s ease,
+    transform .12s ease;
+}
+
+#hud .mr-icon-button svg {
+  width: 23px;
+  height: 23px;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  #hud #btn-settings:hover,
+  #hud #btn-pause:hover {
+    color: var(--mr-foil);
+    border-color: var(--mr-foil);
+
+    box-shadow:
+      inset 0 0 10px rgba(213, 170, 96, .12),
+      0 0 9px rgba(213, 170, 96, .24);
+  }
+}
+
+#hud #btn-settings:active,
+#hud #btn-pause:active {
+  transform: scale(.94);
+}
+
+/* ==========================================================
+   07 · Boss and surge announcements
+   ========================================================== */
+
+#hud #boss-banner,
+#hud #surge-banner {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+
+  width: max-content;
+  max-width: 82%;
+  margin: 0;
+  padding: 6px 22px;
+
+  background:
+    linear-gradient(
+      90deg,
+      transparent,
+      rgba(21, 27, 34, .82) 22%,
+      rgba(21, 27, 34, .82) 78%,
+      transparent
+    );
+
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+
+  font-family: var(--mr-calligraphy);
+  font-size: clamp(19px, 2vw, 30px);
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-align: center;
+  text-shadow: var(--mr-ink-shadow);
+}
+
+#hud #boss-banner {
+  top: 21%;
+  color: var(--mr-moon);
+}
+
+#hud #surge-banner {
+  top: 29%;
+  color: var(--mr-gold);
+}
+
+/* ==========================================================
+   08 · 佩器 / Six vertical talismans
+   ========================================================== */
+
+#hud .mr-loadout {
+  position: absolute;
+  bottom: calc(var(--mr-edge-y) + env(safe-area-inset-bottom, 0px));
+  left: calc(var(--mr-edge-x) + env(safe-area-inset-left, 0px));
+
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+
+  width: max-content;
+  max-width: calc(100% - 32px);
+
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+#hud .mr-loadout-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  color: var(--mr-moon);
+  font-family: var(--mr-calligraphy);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  line-height: 1;
+
+  text-shadow: var(--mr-ink-shadow);
+}
+
+#hud .mr-loadout-title::before {
+  content: "";
+  width: 14px;
+  height: 1px;
+  background: var(--mr-gold);
+}
+
+#hud #hud-weapon-count {
+  font-family: var(--mr-serif);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .05em;
+  color: var(--mr-gold);
+}
+
+#hud #hud-weapons {
+  position: static;
+  display: grid;
+  grid-template-columns: repeat(6, 38px);
+  grid-auto-rows: 64px;
+  gap: 7px;
+
+  width: auto;
+  height: auto;
+
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+#hud #hud-weapons .hud-weapon-slot {
+  --mr-slot-accent: rgba(213, 170, 96, .45);
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+
+  width: 38px;
+  min-width: 0;
+  height: 64px;
+  min-height: 0;
+
+  margin: 0;
+  padding: 6px 2px 5px;
+  overflow: hidden;
+  isolation: isolate;
+
+  background: rgba(21, 27, 34, .72);
+  border: 1px solid rgba(213, 170, 96, .35);
+  border-radius: 2px;
+
+  color: var(--mr-gold);
+  opacity: 1;
+
+  box-shadow:
+    inset 0 0 9px rgba(21, 27, 34, .45),
+    0 2px 4px rgba(21, 27, 34, .36);
+
+  transform-origin: 50% 75%;
+}
+
+/* Delicate inner corner ornaments */
+
+#hud #hud-weapons .hud-weapon-slot::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+
+  background:
+    linear-gradient(var(--mr-slot-accent), var(--mr-slot-accent))
+      left top / 7px 1px no-repeat,
+    linear-gradient(var(--mr-slot-accent), var(--mr-slot-accent))
+      left top / 1px 7px no-repeat,
+    linear-gradient(var(--mr-slot-accent), var(--mr-slot-accent))
+      right top / 7px 1px no-repeat,
+    linear-gradient(var(--mr-slot-accent), var(--mr-slot-accent))
+      right top / 1px 7px no-repeat,
+    linear-gradient(var(--mr-slot-accent), var(--mr-slot-accent))
+      left bottom / 7px 1px no-repeat,
+    linear-gradient(var(--mr-slot-accent), var(--mr-slot-accent))
+      left bottom / 1px 7px no-repeat,
+    linear-gradient(var(--mr-slot-accent), var(--mr-slot-accent))
+      right bottom / 7px 1px no-repeat,
+    linear-gradient(var(--mr-slot-accent), var(--mr-slot-accent))
+      right bottom / 1px 7px no-repeat;
+
+  pointer-events: none;
+  z-index: 1;
+}
+
+#hud #hud-weapons .hud-weapon-slot.is-empty {
+  background: rgba(21, 27, 34, .72);
+  border: 1px solid rgba(213, 170, 96, .35);
+}
+
+#hud .mr-talisman-glyph {
+  position: relative;
+  z-index: 2;
+
+  display: grid;
+  place-items: center;
+
+  font-family: var(--mr-calligraphy);
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.15;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+}
+
+#hud .mr-talisman-tier {
+  position: relative;
+  z-index: 2;
+
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: .06em;
+}
+
+/* T1 · Warm Xuan paper */
+
+#hud #hud-weapons .hud-weapon-slot[data-tier="1"] {
+  --mr-slot-accent: rgba(198, 50, 36, .45);
+
+  color: var(--mr-ink);
+
+  background:
+    repeating-linear-gradient(
+      101deg,
+      transparent 0 5px,
+      rgba(21, 27, 34, .025) 5px 6px
+    ),
+    var(--mr-paper);
+
+  border-color: var(--mr-gold);
+
+  box-shadow:
+    inset 0 0 7px rgba(53, 79, 80, .23),
+    0 2px 5px rgba(21, 27, 34, .45);
+}
+
+#hud .hud-weapon-slot[data-tier="1"] .mr-talisman-glyph {
+  color: var(--mr-red);
+}
+
+/* T2 · Vermilion talisman */
+
+#hud #hud-weapons .hud-weapon-slot[data-tier="2"] {
+  --mr-slot-accent: rgba(240, 233, 216, .55);
+
+  color: var(--mr-moon);
+
+  background:
+    linear-gradient(
+      165deg,
+      rgba(198, 50, 36, .96),
+      rgba(21, 27, 34, .48)
+    ),
+    var(--mr-red);
+
+  border-color: var(--mr-gold);
+
+  box-shadow:
+    inset 0 0 8px rgba(21, 27, 34, .45),
+    0 2px 5px rgba(21, 27, 34, .5);
+}
+
+/* T3 / T4 · Gold foil lacquer */
+
+#hud #hud-weapons .hud-weapon-slot[data-tier="3"],
+#hud #hud-weapons .hud-weapon-slot[data-tier="4"] {
+  --mr-slot-accent: var(--mr-gold);
+
+  color: var(--mr-gold);
+
+  background:
+    linear-gradient(
+      150deg,
+      rgba(53, 79, 80, .6),
+      rgba(21, 27, 34, .15) 52%
+    ),
+    var(--mr-ink);
+
+  border-color: var(--mr-gold);
+
+  box-shadow:
+    inset 0 0 0 2px rgba(213, 170, 96, .13),
+    inset 0 0 10px rgba(213, 170, 96, .12),
+    0 2px 5px rgba(21, 27, 34, .6);
+}
+
+#hud #hud-weapons .hud-weapon-slot[data-tier="4"] {
+  --mr-slot-accent: var(--mr-foil);
+
+  color: var(--mr-foil);
+  border-color: var(--mr-foil);
+
+  box-shadow:
+    inset 0 0 0 2px rgba(213, 170, 96, .25),
+    inset 0 0 13px rgba(213, 170, 96, .18),
+    0 0 7px rgba(213, 170, 96, .34);
+}
+
+/* One traveling reflection, composited with transform */
+
+#hud .hud-weapon-slot[data-tier="3"]::after,
+#hud .hud-weapon-slot[data-tier="4"]::after {
+  content: "";
+  position: absolute;
+  inset: -35% -65%;
+  z-index: 3;
+
+  background: linear-gradient(
+    110deg,
+    transparent 39%,
+    rgba(244, 213, 141, .08) 45%,
+    rgba(244, 213, 141, .44) 50%,
+    rgba(244, 213, 141, .08) 55%,
+    transparent 61%
+  );
+
+  transform: translateX(-85%);
+  animation: mrGoldFoil 5.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+#hud .hud-weapon-slot[data-tier="4"]::after {
+  animation-duration: 4.2s;
+}
+
+@keyframes mrGoldFoil {
+  0%, 65% {
+    transform: translateX(-85%);
+  }
+
+  90%, 100% {
+    transform: translateX(85%);
+  }
+}
+
+/* Tiny vermilion carved seal on T4 */
+
+#hud .mr-talisman-mark {
+  position: absolute;
+  right: 5px;
+  top: 6px;
+  z-index: 2;
+
+  width: 7px;
+  height: 9px;
+
+  background: var(--mr-red);
+  border: 1px solid rgba(240, 233, 216, .67);
+  border-radius: 1px;
+
+  box-shadow: 0 0 4px rgba(198, 50, 36, .65);
+  transform: rotate(-7deg);
+
+  animation: mrSealGlint 3.1s ease-in-out infinite;
+}
+
+@keyframes mrSealGlint {
+  0%, 75%, 100% {
+    opacity: .8;
+  }
+
+  85% {
+    opacity: 1;
+    box-shadow: 0 0 7px rgba(198, 50, 36, .95);
+  }
+}
+
+/* ==========================================================
+   09 · Acquisition / upgrade seal stamp
+   ========================================================== */
+
+#hud #hud-weapons .hud-weapon-slot.just-stamped {
+  animation: talismanStamp .38s cubic-bezier(.2, .76, .32, 1) both;
+}
+
+@keyframes talismanStamp {
+  0% {
+    opacity: 0;
+    transform: translateY(-24px) scale(1.36) rotate(-8deg);
+  }
+
+  42% {
+    opacity: 1;
+    transform: translateY(3px) scale(.91, .88) rotate(1deg);
+
+    box-shadow:
+      0 0 0 2px var(--mr-red),
+      0 0 19px rgba(198, 50, 36, .8);
+  }
+
+  66% {
+    transform: translateY(-3px) scale(1.045) rotate(-1deg);
+  }
+
+  84% {
+    transform: translateY(1px) scale(.985);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1) rotate(0);
+  }
+}
+
+/* ==========================================================
+   10 · Synergies
+   ========================================================== */
+
+#hud #hud-synergies {
+  position: static;
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+
+  max-width: 310px;
+  margin: 0;
+  padding: 0;
+
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+#hud #hud-synergies:empty {
+  display: none;
+}
+
+#hud #hud-synergies > * {
+  padding: 2px 7px;
+
+  color: var(--mr-gold);
+  font-family: var(--mr-serif);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+
+  background: rgba(21, 27, 34, .72);
+  border: 1px solid rgba(213, 170, 96, .36);
+  border-radius: 1px;
+
+  text-shadow: var(--mr-ink-shadow);
+}
+
+/* ==========================================================
+   11 · 连斩
+   ========================================================== */
+
+#hud #streak-indicator {
+  position: absolute;
+  right: calc(var(--mr-edge-x) + env(safe-area-inset-right, 0px));
+  top: 44%;
+
+  width: auto;
+  min-width: 0;
+  height: auto;
+
+  margin: 0;
+  padding: 0;
+
+  color: var(--mr-gold);
+
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+
+  text-align: right;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+#hud #streak-count {
+  display: inline-block;
+  vertical-align: baseline;
+
+  color: var(--mr-gold);
+  font-family: var(--mr-calligraphy);
+  font-size: clamp(42px, 4.5vw, 76px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  letter-spacing: -.06em;
+
+  text-shadow:
+    0 2px 2px var(--mr-ink),
+    0 3px 6px rgba(21, 27, 34, .9),
+    0 0 12px rgba(213, 170, 96, .48);
+}
+
+#hud .mr-streak-label {
+  display: inline-block;
+  margin-left: 5px;
+
+  color: var(--mr-moon);
+  font-family: var(--mr-calligraphy);
+  font-size: clamp(18px, 1.75vw, 29px);
+  font-weight: 800;
+  letter-spacing: .04em;
+
+  text-shadow: var(--mr-ink-shadow);
+}
+
+/* ==========================================================
+   12 · Unified pause modal
+   ========================================================== */
+
+#screen-pause {
+  position: absolute;
+  inset: 0;
+  z-index: 100;
+
+  /* Retain the application's existing display/hidden logic. */
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  background: rgba(21, 27, 34, .68);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+
+  pointer-events: auto;
+}
+
+#screen-pause .mr-pause-frame {
+  position: relative;
+
+  width: min(100%, 520px);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+
+  margin: auto;
+  padding: 7px;
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  background:
+    linear-gradient(
+      145deg,
+      rgba(53, 79, 80, .36),
+      transparent 47%
+    ),
+    var(--mr-ink);
+
+  border: 1px solid var(--mr-gold);
+  border-radius: 3px;
+
+  box-shadow:
+    inset 0 0 0 3px var(--mr-ink),
+    inset 0 0 0 4px rgba(213, 170, 96, .42),
+    0 18px 65px rgba(21, 27, 34, .7);
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--mr-gold) var(--mr-ink);
+}
+
+#screen-pause .mr-pause-header {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+
+  padding: 16px 23px 18px;
+  color: var(--mr-moon);
+}
+
+#screen-pause .mr-pause-header h2 {
+  margin: 0;
+  padding: 0;
+
+  font-family: var(--mr-calligraphy);
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: .22em;
+  line-height: 1.1;
+  color: var(--mr-moon);
+}
+
+#screen-pause .mr-pause-header p {
+  margin: 5px 0 0;
+  padding: 0;
+
+  color: var(--mr-gold);
+  font-size: 12px;
+  letter-spacing: .3em;
+}
+
+#screen-pause .mr-pause-seal {
+  display: grid;
+  place-items: center;
+
+  width: 42px;
+  height: 42px;
+
+  color: var(--mr-moon);
+  background: var(--mr-red);
+  border: 1px solid var(--mr-gold);
+
+  box-shadow:
+    inset 0 0 0 3px var(--mr-red),
+    inset 0 0 0 4px rgba(240, 233, 216, .53);
+
+  font-family: var(--mr-calligraphy);
+  font-size: 27px;
+  font-weight: 900;
+  line-height: 1;
+
+  transform: rotate(-4deg);
+}
+
+#screen-pause .mr-pause-ornament {
+  margin-left: auto;
+  color: var(--mr-gold);
+  font-size: 27px;
+  opacity: .7;
+}
+
+#screen-pause .mr-pause-paper {
+  padding: 20px 25px;
+
+  color: var(--mr-ink);
+
+  background:
+    repeating-linear-gradient(
+      102deg,
+      transparent 0 7px,
+      rgba(53, 79, 80, .018) 7px 8px
+    ),
+    linear-gradient(
+      130deg,
+      rgba(213, 170, 96, .13),
+      transparent 45%,
+      rgba(96, 124, 137, .08)
+    ),
+    var(--mr-paper);
+
+  border: 1px solid rgba(213, 170, 96, .82);
+
+  box-shadow:
+    inset 0 0 22px rgba(53, 79, 80, .13);
+}
+
+#screen-pause .mr-pause-section + .mr-pause-section {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(53, 79, 80, .24);
+}
+
+#screen-pause .mr-pause-section h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin: 0 0 13px;
+  padding: 0;
+
+  color: var(--mr-jade);
+  font-family: var(--mr-serif);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  line-height: 1.35;
+}
+
+#screen-pause .mr-pause-section h3::before {
+  content: "";
+  width: 4px;
+  height: 14px;
+  background: var(--mr-red);
+}
+
+/* ==========================================================
+   13 · Pause sliders
+   ========================================================== */
+
+#screen-pause .mr-setting {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 58px;
+  align-items: center;
+  gap: 15px;
+
+  min-height: 38px;
+  margin: 3px 0;
+}
+
+#screen-pause .mr-setting label {
+  color: var(--mr-ink);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+#screen-pause .mr-setting output {
+  color: var(--mr-jade);
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+#screen-pause input[type="range"] {
+  --mr-range-pct: 50%;
+
+  appearance: none;
+  -webkit-appearance: none;
+
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+  accent-color: var(--mr-red);
+}
+
+#screen-pause input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 0;
+
+  background: linear-gradient(
+    to right,
+    var(--mr-red) 0%,
+    var(--mr-red) var(--mr-range-pct),
+    rgba(53, 79, 80, .27) var(--mr-range-pct),
+    rgba(53, 79, 80, .27) 100%
+  );
+}
+
+#screen-pause input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+
+  border: 2px solid var(--mr-gold);
+  border-radius: 2px;
+  background: var(--mr-red);
+
+  box-shadow: 0 1px 3px rgba(21, 27, 34, .4);
+  transform: rotate(45deg);
+}
+
+#screen-pause input[type="range"]::-moz-range-track {
+  height: 4px;
+  background: rgba(53, 79, 80, .27);
+  border: 0;
+}
+
+#screen-pause input[type="range"]::-moz-range-progress {
+  height: 4px;
+  background: var(--mr-red);
+}
+
+#screen-pause input[type="range"]::-moz-range-thumb {
+  width: 13px;
+  height: 13px;
+
+  background: var(--mr-red);
+  border: 2px solid var(--mr-gold);
+  border-radius: 2px;
+
+  transform: rotate(45deg);
+}
+
+#screen-pause input[type="range"]:focus-visible {
+  outline-color: var(--mr-jade);
+  outline-offset: 2px;
+}
+
+/* ==========================================================
+   14 · Pause quick controls
+   ========================================================== */
+
+#screen-pause .mr-quick-settings {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+
+#screen-pause .mr-quick-setting {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+#screen-pause .mr-quick-setting > span {
+  color: var(--mr-jade);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .16em;
+}
+
+#screen-pause button {
+  appearance: none;
+  position: static;
+
+  min-width: 0;
+  margin: 0;
+
+  font-family: var(--mr-serif);
+  font-weight: 700;
+  text-shadow: none;
+
+  cursor: pointer;
+  touch-action: manipulation;
+
+  transition:
+    background-color .16s ease,
+    border-color .16s ease,
+    color .16s ease,
+    transform .12s ease;
+}
+
+#screen-pause .mr-quick-setting button,
+#screen-pause #btn-fov {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 5px;
+
+  color: var(--mr-jade);
+  font-size: 14px;
+  line-height: 1.25;
+
+  background: rgba(53, 79, 80, .055);
+  border: 1px solid rgba(53, 79, 80, .48);
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+#screen-pause .mr-fov-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 3px;
+}
+
+#screen-pause #btn-fov {
+  width: auto;
+  min-height: 30px;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+
+#screen-pause .mr-quick-setting button[aria-pressed="true"] {
+  background: var(--mr-jade);
+  color: var(--mr-moon);
+}
+
+#screen-pause .mr-quick-setting button:focus-visible,
+#screen-pause #btn-fov:focus-visible {
+  outline-color: var(--mr-jade);
+}
+
+@media (hover: hover) {
+  #screen-pause .mr-quick-setting button:hover,
+  #screen-pause #btn-fov:hover {
+    color: var(--mr-moon);
+    background: var(--mr-jade);
+    border-color: var(--mr-jade);
+  }
+}
+
+/* ==========================================================
+   15 · Build summary and modal actions
+   ========================================================== */
+
+#screen-pause #pause-build-summary {
+  position: static;
+  margin: 0;
+  padding: 0;
+
+  max-height: 144px;
+  overflow: auto;
+  overscroll-behavior: contain;
+
+  color: var(--mr-ink);
+  font-size: 14px;
+  line-height: 1.85;
+
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--mr-slate) transparent;
+}
+
+#screen-pause #pause-build-summary strong,
+#screen-pause #pause-build-summary b {
+  color: var(--mr-red);
+}
+
+#screen-pause .mr-pause-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 18px 20px 10px;
+}
+
+#screen-pause #btn-resume,
+#screen-pause #btn-restart-pause {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px;
+
+  border: 1px solid var(--mr-gold);
+  border-radius: 2px;
+
+  font-family: var(--mr-calligraphy);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+#screen-pause #btn-resume {
+  background: var(--mr-red);
+  color: var(--mr-moon);
+
+  box-shadow:
+    inset 0 0 0 3px rgba(21, 27, 34, .15),
+    inset 0 0 0 4px rgba(240, 233, 216, .2);
+}
+
+#screen-pause #btn-restart-pause {
+  background: var(--mr-ink);
+  color: var(--mr-gold);
+  box-shadow: none;
+}
+
+@media (hover: hover) {
+  #screen-pause #btn-resume:hover,
+  #screen-pause #btn-restart-pause:hover {
+    border-color: var(--mr-foil);
+    color: var(--mr-foil);
+    transform: translateY(-1px);
+  }
+}
+
+#screen-pause button:active {
+  transform: scale(.97);
+}
+
+#screen-pause .mr-pause-hint {
+  padding: 4px 0 10px;
+
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: .17em;
+  color: var(--mr-gold);
+  opacity: .85;
+}
+
+/* ==========================================================
+   16 · Tablet
+   ========================================================== */
+
+@media (max-width: 900px) {
+  #hud {
+    --mr-edge-x: 15px;
+    --mr-edge-y: 14px;
+  }
+
+  #hud .mr-vitals {
+    width: min(290px, calc(50% - 72px));
+  }
+
+  #hud #ming-seal {
+    flex-basis: 46px;
+    width: 46px;
+    height: 46px;
+  }
+
+  #hud #ming-seal span {
+    font-size: 29px;
+  }
+
+  #hud .mr-hp-stroke {
+    height: 34px;
+  }
+
+  #hud #hp-text {
+    font-size: 16px;
+  }
+
+  #hud .mr-wave {
+    width: 100px;
+    height: 100px;
+  }
+
+  #hud #wave-label {
+    font-size: 13px;
+  }
+
+  #hud #wave-time {
+    font-size: 34px;
+  }
+
+  #hud .mr-console {
+    gap: 7px;
+  }
+
+  #hud #btn-settings,
+  #hud #btn-pause {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    min-height: 38px;
+  }
+
+  #hud .mr-soul svg {
+    width: 27px;
+    height: 27px;
+  }
+
+  #hud #gold-text {
+    font-size: 19px;
+  }
+}
+
+/* ==========================================================
+   17 · Mobile
+   ========================================================== */
+
+@media (max-width: 600px) {
+  #hud {
+    --mr-edge-x: 9px;
+    --mr-edge-y: 10px;
+  }
+
+  #hud .mr-vitals {
+    width: calc(50% - 50px);
+  }
+
+  #hud .mr-life-row {
+    gap: 5px;
+  }
+
+  #hud #ming-seal {
+    flex-basis: 34px;
+    width: 34px;
+    height: 34px;
+  }
+
+  #hud #ming-seal::before {
+    inset: 5px;
+  }
+
+  #hud #ming-seal span {
+    font-size: 21px;
+  }
+
+  #hud .mr-hp-stroke {
+    height: 27px;
+  }
+
+  #hud #hp-text {
+    font-size: clamp(10px, 3.2vw, 14px);
+    letter-spacing: 0;
+  }
+
+  #hud #shield-text {
+    top: 100%;
+    right: 0;
+    font-size: 10px;
+  }
+
+  #hud .mr-xp-row {
+    gap: 5px;
+    padding-right: 0;
+  }
+
+  #hud #lvl-text {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+
+  #hud .mr-secondary-row {
+    gap: 5px;
+    margin-top: 5px;
+  }
+
+  #hud #dash-indicator {
+    height: 28px;
+    gap: 5px;
+  }
+
+  #hud #dash-indicator .mr-feather {
+    width: 28px;
+    height: 28px;
+  }
+
+  #hud .mr-dash-track {
+    width: 30px;
+  }
+
+  #hud #dash-cd-text {
+    font-size: 10px;
+  }
+
+  #hud #hud-mutations > * {
+    font-size: 10px;
+    padding: 1px 3px;
+  }
+
+  #hud .mr-wave {
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    width: 76px;
+    height: 76px;
+  }
+
+  #hud #wave-label {
+    font-size: 11px;
+    letter-spacing: .03em;
+  }
+
+  #hud #wave-time {
+    font-size: 26px;
+  }
+
+  #hud #bell-active-badge {
+    font-size: 10px;
+    padding: 2px 5px;
+  }
+
+  #hud .mr-console {
+    gap: 5px;
+  }
+
+  #hud .mr-soul {
+    gap: 3px;
+    margin-right: 0;
+  }
+
+  #hud .mr-soul svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  #hud #gold-text {
+    font-size: 16px;
+  }
+
+  #hud #btn-settings,
+  #hud #btn-pause {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    min-height: 34px;
+  }
+
+  #hud .mr-icon-button svg {
+    width: 19px;
+    height: 19px;
+  }
+
+  #hud #hud-weapons {
+    grid-template-columns: repeat(6, 31px);
+    grid-auto-rows: 52px;
+    gap: 5px;
+  }
+
+  #hud #hud-weapons .hud-weapon-slot {
+    width: 31px;
+    height: 52px;
+    gap: 2px;
+    padding: 5px 1px;
+  }
+
+  #hud .mr-talisman-glyph {
+    font-size: 21px;
+  }
+
+  #hud .mr-talisman-tier {
+    font-size: 10px;
+  }
+
+  #hud .mr-talisman-mark {
+    right: 4px;
+    top: 5px;
+    width: 5px;
+    height: 7px;
+  }
+
+  #hud .mr-loadout {
+    gap: 5px;
+  }
+
+  #hud .mr-loadout-title {
+    font-size: 13px;
+  }
+
+  #hud #hud-synergies {
+    max-width: 220px;
+  }
+
+  #hud #hud-synergies > * {
+    font-size: 10px;
+  }
+
+  #hud #streak-count {
+    font-size: 38px;
+  }
+
+  #hud .mr-streak-label {
+    font-size: 16px;
+  }
+
+  #screen-pause {
+    padding: 10px;
+  }
+
+  #screen-pause .mr-pause-frame {
+    max-height: calc(100vh - 20px);
+    max-height: calc(100dvh - 20px);
+    padding: 5px;
+  }
+
+  #screen-pause .mr-pause-header {
+    padding: 12px 15px;
+  }
+
+  #screen-pause .mr-pause-header h2 {
+    font-size: 29px;
+  }
+
+  #screen-pause .mr-pause-paper {
+    padding: 15px;
+  }
+
+  #screen-pause .mr-setting {
+    grid-template-columns: 38px minmax(0, 1fr) 48px;
+    gap: 9px;
+  }
+
+  #screen-pause .mr-setting label {
+    font-size: 13px;
+  }
+
+  #screen-pause .mr-quick-settings {
+    gap: 6px;
+  }
+
+  #screen-pause .mr-quick-setting button {
+    font-size: 12px;
+  }
+
+  #screen-pause .mr-pause-actions {
+    padding: 14px 10px 8px;
+    gap: 8px;
+  }
+
+  #screen-pause #btn-resume,
+  #screen-pause #btn-restart-pause {
+    font-size: 17px;
+  }
+}
+
+/* Very narrow screens */
+
+@media (max-width: 359px) {
+  #hud .mr-console {
+    gap: 3px;
+  }
+
+  #hud #btn-settings,
+  #hud #btn-pause {
+    width: 29px;
+    min-width: 29px;
+    height: 30px;
+    min-height: 30px;
+  }
+
+  #hud .mr-soul svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  #hud #gold-text {
+    font-size: 13px;
+  }
+
+  #hud .mr-wave {
+    width: 68px;
+    height: 68px;
+  }
+}
+
+/* Landscape phones */
+
+@media (max-height: 500px) {
+  #hud {
+    --mr-edge-y: 8px;
+  }
+
+  #hud .mr-wave {
+    width: 76px;
+    height: 76px;
+  }
+
+  #hud #wave-label {
+    font-size: 11px;
+  }
+
+  #hud #wave-time {
+    font-size: 26px;
+  }
+
+  #hud #hud-weapons {
+    grid-template-columns: repeat(6, 30px);
+    grid-auto-rows: 48px;
+    gap: 5px;
+  }
+
+  #hud #hud-weapons .hud-weapon-slot {
+    width: 30px;
+    height: 48px;
+  }
+
+  #hud .mr-talisman-glyph {
+    font-size: 20px;
+  }
+
+  #hud .mr-talisman-tier {
+    font-size: 9px;
+  }
+
+  #screen-pause .mr-pause-header {
+    padding-block: 10px;
+  }
+
+  #screen-pause .mr-pause-paper {
+    padding-block: 12px;
+  }
+}
+
+/* ==========================================================
+   18 · Accessibility
+   ========================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  #hud *,
+  #hud *::before,
+  #hud *::after,
+  #screen-pause *,
+  #screen-pause *::before,
+  #screen-pause *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Dark lacquer bottom-right controls hint matching Mirror-Rain HUD */
+#hud .hud-bottom-right {
+  background: rgba(21, 27, 34, 0.74);
+  border: 1px solid rgba(213, 170, 96, 0.34);
+  color: rgba(240, 233, 216, 0.84);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+}

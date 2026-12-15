@@ -32,7 +32,13 @@ function syncMoodButton() {
   const btnFov = document.getElementById('btn-fov');
   if (btnFov) btnFov.textContent = `视野 ${fov}°`;
   const sliderFov = document.getElementById('slider-fov');
-  if (sliderFov) sliderFov.value = String(fov);
+  if (sliderFov) {
+    sliderFov.value = String(fov);
+    const min = Number(sliderFov.min) || 22;
+    const max = Number(sliderFov.max) || 46;
+    const pct = max > min ? Math.max(0, Math.min(1, (fov - min) / (max - min))) * 100 : 0;
+    sliderFov.style.setProperty('--mr-range-pct', `${pct}%`);
+  }
   const valFov = document.getElementById('val-fov');
   if (valFov) valFov.textContent = `${fov}°`;
 }

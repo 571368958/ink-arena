@@ -177,7 +177,9 @@ test('realistic PBR mode, adjustable FOV, pause-only audio controls, and restrai
   assert.ok(rendererSrc.includes('setFov(') && rendererSrc.includes('cycleFov(') && rendererSrc.includes('ink-sanctum-fov-v1'));
   const indexHtml = readRepo('index.html');
   assert.ok(indexHtml.includes('id="btn-fov"') && indexHtml.includes('id="slider-fov"'));
+  assert.ok(indexHtml.includes('id="btn-settings"') && indexHtml.includes('id="hud-weapon-count"'));
   assert.ok(indexHtml.includes('id="slider-bgm"') && indexHtml.includes('id="slider-sfx"'));
+  assert.ok(rendererSrc.includes('MirrorRainBackdrop') && rendererSrc.includes('computeSevenZoneBlur'));
   assert.equal(indexHtml.includes('id="btn-art-style"'), false, 'HUD art-style toggle must stay removed');
   assert.equal(indexHtml.includes('id="btn-bgm"'), false, 'HUD bgm toggle must stay removed');
   assert.equal(indexHtml.includes('id="btn-mute"'), false, 'HUD sfx toggle must stay removed');

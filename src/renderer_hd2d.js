@@ -15,6 +15,7 @@ import { drawChargeLine } from './courtyard.js';
 import { drawPrecisionAura } from './precision_vfx.js';
 import { shrineStage } from './shrine.js';
 import { ShrineVista } from './shrine_hd2d.js';
+import { MirrorRainBackdrop } from './mirror_pool.js';
 import { CinemaAtmosphere } from './cinema_atmosphere.js';
 import {
   Q_HERO_SVGS,
@@ -59,14 +60,30 @@ const TiltShiftPreShader = {
       return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
     }
 
+    // 7-zone Octopath HD-2D miniature Depth-of-Field curve:
+    // Far peaks/sky (0.88..1.0) > Main roof (0.62..0.88) > Corridors/lanterns (0.24..0.62)
+    // > Sanctuary/steps (0.0..0.24) > Combat plane (0.0) < Parapet (0.0..0.45) < Macro pool/leaves (0.45..0.85)
+    float computeSevenZoneBlur(vec2 uv) {
+      float y = uv.y;
+      float vb = 0.0;
+      if (y > 0.52) {
+        float z1 = smoothstep(0.52, 0.63, y) * 0.24;
+        float z2 = smoothstep(0.63, 0.77, y) * 0.38;
+        float z3 = smoothstep(0.77, 0.89, y) * 0.26;
+        float z4 = smoothstep(0.89, 1.00, y) * 0.12;
+        vb = clamp((z1 + z2 + z3 + z4) * clamp(uUpperBoost, 0.85, 1.25), 0.0, 1.0);
+      } else if (y < 0.36) {
+        float f1 = smoothstep(0.36, 0.22, y) * 0.45;
+        float f2 = smoothstep(0.22, 0.00, y) * 0.40;
+        vb = clamp(f1 + f2, 0.0, 0.88);
+      }
+      vec2 cornerDv = (uv - vec2(0.5, uFocusY)) * vec2(1.0, 1.15);
+      float cornerBlur = clamp((length(cornerDv) - 0.52) * 2.1, 0.0, 1.0) * 0.38;
+      return clamp(max(vb, cornerBlur), 0.0, 1.0);
+    }
+
     void main() {
-      float dy = vUv.y - uFocusY;
-      float rawDist = max(0.0, abs(dy) - uSharpBand);
-      float sideBoost = dy > 0.0 ? uUpperBoost : 1.05;
-      float vertBlur = clamp(rawDist * 3.1 * sideBoost, 0.0, 1.0);
-      vec2 cornerDv = (vUv - vec2(0.5, uFocusY)) * vec2(1.0, 1.15);
-      float cornerBlur = clamp((length(cornerDv) - 0.50) * 2.2, 0.0, 1.0) * 0.42;
-      float blurNorm = clamp(max(vertBlur, cornerBlur), 0.0, 1.0);
+      float blurNorm = computeSevenZoneBlur(vUv);
       float radiusPx = blurNorm * blurNorm * uMaxRadius;
 
       if (radiusPx < 0.35) {
@@ -148,19 +165,28 @@ const TiltShiftShader = {
       return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
     }
 
-    void main() {
-      // True miniature Tilt-Shift depth of field:
-      // Crisp razor-sharp center combat plane (vUv.y around uFocusY),
-      // smooth creamy circular f/1.4 bokeh ramping up BOTH the upper temple zone & lower foreground!
-      float dy = vUv.y - uFocusY;
-      float rawDist = max(0.0, abs(dy) - uSharpBand);
-      float sideBoost = dy > 0.0 ? uUpperBoost : 1.05;
-      float vertBlur = clamp(rawDist * 3.1 * sideBoost, 0.0, 1.0);
+    float computeSevenZoneBlur(vec2 uv) {
+      float y = uv.y;
+      float vb = 0.0;
+      if (y > 0.52) {
+        float z1 = smoothstep(0.52, 0.63, y) * 0.24;
+        float z2 = smoothstep(0.63, 0.77, y) * 0.38;
+        float z3 = smoothstep(0.77, 0.89, y) * 0.26;
+        float z4 = smoothstep(0.89, 1.00, y) * 0.12;
+        vb = clamp((z1 + z2 + z3 + z4) * clamp(uUpperBoost, 0.85, 1.25), 0.0, 1.0);
+      } else if (y < 0.36) {
+        float f1 = smoothstep(0.36, 0.22, y) * 0.45;
+        float f2 = smoothstep(0.22, 0.00, y) * 0.40;
+        vb = clamp(f1 + f2, 0.0, 0.88);
+      }
+      vec2 cornerDv = (uv - vec2(0.5, uFocusY)) * vec2(1.0, 1.15);
+      float cornerBlur = clamp((length(cornerDv) - 0.52) * 2.1, 0.0, 1.0) * 0.38;
+      return clamp(max(vb, cornerBlur), 0.0, 1.0);
+    }
 
-      // Subtle 4-corner cinema-lens radial softness (keeps horizontal combat lanes sharp)
-      vec2 cornerDv = (vUv - vec2(0.5, uFocusY)) * vec2(1.0, 1.15);
-      float cornerBlur = clamp((length(cornerDv) - 0.50) * 2.2, 0.0, 1.0) * 0.42;
-      float blurNorm = clamp(max(vertBlur, cornerBlur), 0.0, 1.0);
+    void main() {
+      // 7-zone Octopath HD-2D miniature Tilt-Shift Depth of Field
+      float blurNorm = computeSevenZoneBlur(vUv);
       float radiusPx = blurNorm * blurNorm * uMaxRadius;
 
       vec3 col;
@@ -428,109 +454,110 @@ export class HD2DRenderer {
   setMood(mode) {
     this.activeMood = mode;
     if (mode === 'noon') {
-      // 苍山流岚 (Ghost of Yōtei cool pearl-ice sky + diagonal side-raking sun keeping center combat crisp & luminous!)
-      this.scene.background.set('#7D9BB8');
-      this.scene.fog.color.set('#A7BED4');
-      this.sunLight.color.set('#F5F8FF');
-      this.sunLight.intensity = 3.25;
-      // High diagonal side-raking sun from East-North-East -> long dramatic side shadows WITHOUT burying center under gate!
+      // 镜雨悬刹 · Cool misty rain-slate (60% #607C89/#354F50 cool atmosphere, 25% #151B22 dark architecture, 10% vermilion, 5% restrained gold!)
+      this.scene.background.set('#607C89');
+      this.scene.fog.color.set('#47606E');
+      this.sunLight.color.set('#D5E6EE');
+      this.sunLight.intensity = 2.15;
       this.sunOffset = new THREE.Vector3(26, 22, -7);
-      this.hemiLight.color.set('#B4D0EC');
-      this.hemiLight.groundColor.set('#566270');
-      this.hemiLight.intensity = 1.34;
-      if (this.bloomPass) { this.bloomPass.strength = 0.34; this.bloomPass.threshold = 0.68; }
+      this.hemiLight.color.set('#A5BCC5');
+      this.hemiLight.groundColor.set('#354F50');
+      this.hemiLight.intensity = 1.12;
+      if (this.renderer) this.renderer.toneMappingExposure = 0.94;
+      if (this.bloomPass) { this.bloomPass.strength = 0.28; this.bloomPass.radius = 0.36; this.bloomPass.threshold = 0.76; }
       if (this.vBlur) {
         this.vBlur.uniforms.uVignette.value = 0.24;
         this.vBlur.uniforms.uCinemaContrast.value = 0.66;
-        this.vBlur.uniforms.uBokehBoost.value = 3.2;
+        this.vBlur.uniforms.uBokehBoost.value = 2.8;
       }
-      if (this.matWindow) this.matWindow.emissiveIntensity = 1.05;
+      if (this.matWindow) this.matWindow.emissiveIntensity = 0.72;
       if (this.heroLight) this.heroLight.intensity = 1.45;
       if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.14;
-      if (this.dustPoints) { this.dustPoints.material.color.set('#EEF6FF'); this.dustPoints.material.opacity = 0.54; this.dustPoints.material.size = 0.22; }
+      if (this.dustPoints) { this.dustPoints.material.color.set('#F0E9D8'); this.dustPoints.material.opacity = 0.48; this.dustPoints.material.size = 0.20; }
       for (const l of this.lanternLights || []) {
-        if (l.pl) l.pl.intensity = l.isCandle ? 1.2 : (l.isPorch ? 2.4 : 1.9);
-        l.bulbMat.emissiveIntensity = 1.85;
-        if (l.halo) l.halo.material.opacity = 0.24;
+        if (l.pl) { l.pl.color.set('#D5AA60'); l.pl.intensity = l.isCandle ? 1.0 : (l.isPorch ? 2.0 : 1.65); }
+        l.bulbMat.emissiveIntensity = 1.35;
+        if (l.halo) l.halo.material.opacity = 0.22;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.uniforms.uColor.value.set('#EBF4FF');
-        sh.baseOpacity = 0.22;
+        sh.mat.uniforms.uColor.value.set('#D5E6EE');
+        sh.baseOpacity = 0.18;
         sh.m.rotation.z = -0.44;
       }
       for (const bk of this.bokehOrbs || []) {
         bk.baseOpacity = 0.05;
       }
     } else if (mode === 'dusk') {
-      // 血枫残阳 (Ghost of Tsushima backlit crimson autumn dusk + dramatic diagonal sunset shafts!)
-      this.scene.background.set('#7A564D');
-      this.scene.fog.color.set('#B88567');
-      this.sunLight.color.set('#FFC57E');
-      this.sunLight.intensity = 3.25;
-      // Diagonal sunset raking across the open eastern valley -> crisp warm rim light + long shadows across courtyard!
+      // 血枫残阳 · Muted slate-dusk with restrained warm rim & crimson maples
+      this.scene.background.set('#526A75');
+      this.scene.fog.color.set('#3A505A');
+      this.sunLight.color.set('#D7C49C');
+      this.sunLight.intensity = 1.85;
       this.sunOffset = new THREE.Vector3(28, 17.5, -6);
-      this.hemiLight.color.set('#AE8A8E');
-      this.hemiLight.groundColor.set('#58413A');
-      this.hemiLight.intensity = 1.15;
-      if (this.bloomPass) { this.bloomPass.strength = 0.42; this.bloomPass.threshold = 0.62; }
+      this.hemiLight.color.set('#91A5AD');
+      this.hemiLight.groundColor.set('#354F50');
+      this.hemiLight.intensity = 0.96;
+      if (this.renderer) this.renderer.toneMappingExposure = 0.92;
+      if (this.bloomPass) { this.bloomPass.strength = 0.30; this.bloomPass.radius = 0.36; this.bloomPass.threshold = 0.75; }
       if (this.vBlur) {
         this.vBlur.uniforms.uVignette.value = 0.30;
-        this.vBlur.uniforms.uCinemaContrast.value = 0.76;
-        this.vBlur.uniforms.uBokehBoost.value = 4.2;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.74;
+        this.vBlur.uniforms.uBokehBoost.value = 3.2;
       }
-      if (this.matWindow) this.matWindow.emissiveIntensity = 1.45;
-      if (this.heroLight) this.heroLight.intensity = 2.6;
-      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.34;
-      if (this.dustPoints) { this.dustPoints.material.color.set('#FFD48A'); this.dustPoints.material.opacity = 0.70; this.dustPoints.material.size = 0.26; }
+      if (this.matWindow) this.matWindow.emissiveIntensity = 0.88;
+      if (this.heroLight) this.heroLight.intensity = 2.2;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.28;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#F0E9D8'); this.dustPoints.material.opacity = 0.56; this.dustPoints.material.size = 0.22; }
       for (const l of this.lanternLights || []) {
-        if (l.pl) l.pl.intensity = l.isPorch ? 3.9 : 3.4;
-        l.bulbMat.emissiveIntensity = 2.5;
-        if (l.halo) l.halo.material.opacity = 0.40;
+        if (l.pl) { l.pl.color.set('#D5AA60'); l.pl.intensity = l.isPorch ? 2.8 : 2.3; }
+        l.bulbMat.emissiveIntensity = 1.65;
+        if (l.halo) l.halo.material.opacity = 0.30;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.uniforms.uColor.value.set('#FFC47E');
-        sh.baseOpacity = 0.26;
+        sh.mat.uniforms.uColor.value.set('#E2C79B');
+        sh.baseOpacity = 0.20;
         sh.m.rotation.z = -0.46;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = 0.10;
+        bk.baseOpacity = 0.08;
       }
     } else {
-      // 晦夜骤雨 (Near-monochrome silver-blue moonlit rainstorm + lone warm lantern anchors!)
-      this.scene.background.set('#0B1320');
-      this.scene.fog.color.set('#1E324A');
-      this.sunLight.color.set('#B4D4FA');
-      this.sunLight.intensity = 2.05;
-      // Diagonal moonbeams from East-North-East illuminating the wet stone & characters cleanly!
+      // 晦夜骤雨 · Deep obsidian moonlit rain (#0D141C / #151B22) + glowing ancient-gold lantern anchors
+      this.scene.background.set('#0D141C');
+      this.scene.fog.color.set('#151B22');
+      this.sunLight.color.set('#9EBCCB');
+      this.sunLight.intensity = 1.55;
       this.sunOffset = new THREE.Vector3(24, 21, -5);
-      this.hemiLight.color.set('#6A94C8');
-      this.hemiLight.groundColor.set('#28364A');
-      this.hemiLight.intensity = 0.96;
-      if (this.bloomPass) { this.bloomPass.strength = 0.44; this.bloomPass.threshold = 0.60; }
+      this.hemiLight.color.set('#607C89');
+      this.hemiLight.groundColor.set('#151B22');
+      this.hemiLight.intensity = 0.78;
+      if (this.renderer) this.renderer.toneMappingExposure = 0.91;
+      if (this.bloomPass) { this.bloomPass.strength = 0.32; this.bloomPass.radius = 0.36; this.bloomPass.threshold = 0.74; }
       if (this.vBlur) {
-        this.vBlur.uniforms.uVignette.value = 0.38;
-        this.vBlur.uniforms.uCinemaContrast.value = 0.82;
-        this.vBlur.uniforms.uBokehBoost.value = 4.6;
+        this.vBlur.uniforms.uVignette.value = 0.36;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.78;
+        this.vBlur.uniforms.uBokehBoost.value = 3.5;
       }
-      if (this.matWindow) this.matWindow.emissiveIntensity = 1.30;
-      if (this.heroLight) this.heroLight.intensity = 3.5;
-      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.36;
-      if (this.dustPoints) { this.dustPoints.material.color.set('#DCEEFF'); this.dustPoints.material.opacity = 0.66; this.dustPoints.material.size = 0.24; }
+      if (this.matWindow) this.matWindow.emissiveIntensity = 0.95;
+      if (this.heroLight) this.heroLight.intensity = 2.8;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.32;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#DCEEFF'); this.dustPoints.material.opacity = 0.56; this.dustPoints.material.size = 0.22; }
       for (const l of this.lanternLights || []) {
         const isCandle = l.isCandle;
-        if (l.pl) l.pl.intensity = isCandle ? 2.1 : (l.isPorch ? 4.2 : 3.4);
-        l.bulbMat.emissiveIntensity = isCandle ? 2.1 : 2.5;
-        if (l.halo) l.halo.material.opacity = isCandle ? 0.30 : 0.42;
+        if (l.pl) { l.pl.color.set('#D5AA60'); l.pl.intensity = isCandle ? 1.5 : (l.isPorch ? 3.2 : 2.6); }
+        l.bulbMat.emissiveIntensity = isCandle ? 1.55 : 1.75;
+        if (l.halo) l.halo.material.opacity = isCandle ? 0.24 : 0.34;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.uniforms.uColor.value.set('#9AC8FA');
-        sh.baseOpacity = 0.20;
+        sh.mat.uniforms.uColor.value.set('#9EBCCB');
+        sh.baseOpacity = 0.16;
         sh.m.rotation.z = -0.38;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = 0.14;
+        bk.baseOpacity = 0.11;
       }
     }
+    this.mirrorBackdrop?.setMood(mode);
   }
 
   cycleMood() {
@@ -708,15 +735,15 @@ export class HD2DRenderer {
       return mat;
     };
 
-    // 7 Real Poly Haven CC0 Photogrammetry PBR Material Sets — crisp slate flagstones with clear combat readability!
-    const matCobble = makePbrMat('mossy_cobblestone', 9.5, 7.0, { color: '#C6CBD2', roughness: 0.72, normalScale: 1.38, aoIntensity: 0.85 });
-    const matForestFloor = makePbrMat('forest_leaves_02', 16, 12, { color: '#9D958E', roughness: 0.92, normalScale: 1.25 });
-    const matHillFloor = makePbrMat('forest_leaves_02', 3.4, 4.8, { color: '#968E87', roughness: 0.92, normalScale: 1.25 });
-    const matStoneWall = makePbrMat('japanese_stone_wall', 4.0, 0.72, { color: '#B8BEC6', roughness: 0.84, normalScale: 1.45 });
-    const matStoneWallZ = makePbrMat('japanese_stone_wall', 7.2, 0.58, { color: '#B8BEC6', roughness: 0.84, normalScale: 1.45 });
-    const matCopingX = makePbrMat('japanese_stone_wall', 4.2, 0.42, { color: '#AEB4BC', roughness: 0.84, normalScale: 1.30 });
-    const matCopingZ = makePbrMat('japanese_stone_wall', 0.42, 7.6, { color: '#AEB4BC', roughness: 0.84, normalScale: 1.30 });
-    const matStoneUnit = makePbrMat('japanese_stone_wall', 1.2, 1.2, { color: '#B4BAC2', roughness: 0.85, normalScale: 1.35 });
+    // 镜雨悬刹 · Rain-wet blue-slate flagstones, cool obsidian-moss abyss floor & low-roughness wet reflections!
+    const matCobble = makePbrMat('mossy_cobblestone', 9.5, 7.0, { color: '#5F747D', roughness: 0.40, metalness: 0.035, normalScale: 1.32, aoIntensity: 0.85 });
+    const matForestFloor = makePbrMat('forest_leaves_02', 16, 12, { color: '#1F2C34', roughness: 0.82, normalScale: 1.05 });
+    const matHillFloor = makePbrMat('forest_leaves_02', 3.4, 4.8, { color: '#273842', roughness: 0.86, normalScale: 1.05 });
+    const matStoneWall = makePbrMat('japanese_stone_wall', 4.0, 0.72, { color: '#6E818B', roughness: 0.62, normalScale: 1.38 });
+    const matStoneWallZ = makePbrMat('japanese_stone_wall', 7.2, 0.58, { color: '#6E818B', roughness: 0.62, normalScale: 1.38 });
+    const matCopingX = makePbrMat('japanese_stone_wall', 4.2, 0.42, { color: '#647680', roughness: 0.56, normalScale: 1.25 });
+    const matCopingZ = makePbrMat('japanese_stone_wall', 0.42, 7.6, { color: '#647680', roughness: 0.56, normalScale: 1.25 });
+    const matStoneUnit = makePbrMat('japanese_stone_wall', 1.2, 1.2, { color: '#6A7B84', roughness: 0.60, normalScale: 1.30 });
     const matRoof = makePbrMat('clay_roof_tiles_02', 2.6, 1.8, { color: '#8A8D96', roughness: 0.78, normalScale: 1.35 });
     const matWood = makePbrMat('oak_wood_planks', 1.6, 1.6, { color: '#8F7158', roughness: 0.86, normalScale: 1.15 });
     const matRedWood = makePbrMat('oak_wood_planks', 1.2, 2.0, { color: '#7D3025', roughness: 0.72, normalScale: 1.05 });
@@ -767,9 +794,10 @@ export class HD2DRenderer {
     }
     const edgeAlphaTex = new THREE.CanvasTexture(edgeCv);
     const matLeafDrift = makePbrMat('forest_leaves_02', 6.5, 5.0, {
-      color: '#C8A582',
-      roughness: 0.95,
-      normalScale: 1.2,
+      color: '#2D3C42',
+      roughness: 0.44,
+      metalness: 0.015,
+      normalScale: 1.1,
       alphaMap: edgeAlphaTex,
       depthWrite: false,
     });
@@ -788,9 +816,10 @@ export class HD2DRenderer {
     pactx.fillRect(0, 0, 64, 128);
     const pathAlphaTex = new THREE.CanvasTexture(pathAlphaCv);
     const matPathStone = makePbrMat('mossy_cobblestone', 1.6, 6.2, {
-      color: '#B6ACA0',
-      roughness: 0.84,
-      normalScale: 1.45,
+      color: '#4E626A',
+      roughness: 0.36,
+      metalness: 0.045,
+      normalScale: 1.35,
       alphaMap: pathAlphaTex,
       depthWrite: false,
     });
@@ -925,28 +954,50 @@ export class HD2DRenderer {
 
     // --- 3. LOAD REAL 3D .GLB ARCHITECTURE, AUTUMN FOREST & PHOTOGRAMMETRY PROPS VIA GLTFLOADER! ---
     this.shrine = new ShrineVista(this.scene, HALF_W * 2, HALF_H * 2, matStoneUnit);
+    this.mirrorBackdrop = new MirrorRainBackdrop(this.scene, {
+      halfW: HALF_W,
+      halfH: HALF_H,
+      wallX,
+      southWallZ,
+    });
+    this.mirrorBackdrop.setMood(this.activeMood || 'noon');
+    this.mirrorBackdrop.setForegroundBand(0.22);
     this.gateLamps = [];
     this.windTrees = [];
     const painted = { vertexColors: true, aoIntensity: 0.4, normalScale: 0.74 };
     const pbrNameMap = {
       gate_granite: makePbrMat('damaged_plaster', 1.1, 1.1, {
-        ...painted, color: new THREE.Color(1.28, 1.42, 1.62),
+        ...painted, color: new THREE.Color(0.88, 1.02, 1.16),
       }),
       gate_lacquer: makePbrMat('oak_wood_planks', 0.85, 0.65, {
-        ...painted, roughness: 0.86, color: new THREE.Color(2.35, 1.62, 1.32),
+        ...painted, roughness: 0.78, color: new THREE.Color(1.85, 1.18, 0.96),
       }),
       gate_plaster: makePbrMat('damaged_plaster', 1.1, 1.1, {
-        ...painted, roughness: 0.90, color: new THREE.Color(1.42, 1.38, 1.30),
+        ...painted, roughness: 0.88, color: new THREE.Color(1.08, 1.10, 1.08),
       }),
       gate_slate: makePbrMat('clay_roof_tiles_02', 1.2, 1.2, {
-        ...painted, color: new THREE.Color(0.76, 1.39, 2.12),
+        ...painted, roughness: 0.46, color: new THREE.Color(0.56, 0.96, 1.38),
       }),
-      gate_bronze: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.43, metalness: 0.27 }),
-      // Boosted HDR-like warm amber shoji windows & glowing crimson-gold lanterns so upper tilt-shift blooms into circular bokeh jewels!
-      gate_paper: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.42, 1.15, 0.78) }),
-      gate_silk: new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(1.75, 1.18, 0.82) }),
+      gate_bronze: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.34 }),
+      // Controlled ancient-gold shoji windows & vermilion silk lanterns — prevents blown-out white wash while forming round bokeh!
+      gate_paper: new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        color: new THREE.Color('#D5AA60'),
+        emissive: new THREE.Color('#D5AA60'),
+        emissiveIntensity: 0.56,
+        roughness: 0.75,
+        metalness: 0,
+      }),
+      gate_silk: new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        color: new THREE.Color('#C63224'),
+        emissive: new THREE.Color('#C63224'),
+        emissiveIntensity: 0.72,
+        roughness: 0.68,
+        metalness: 0,
+      }),
       valley_terrain: makePbrMat('forest_leaves_02', 1.0, 1.0, {
-        ...painted, color: new THREE.Color(1.75, 1.65, 1.55), roughness: 0.94, normalScale: 1.25,
+        ...painted, color: new THREE.Color(0.54, 0.68, 0.74), roughness: 0.88, normalScale: 1.10,
       }),
       susuki_foliage: new THREE.MeshStandardMaterial({
         vertexColors: true, roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide,
@@ -2900,6 +2951,7 @@ export class HD2DRenderer {
     const windBoost = 1.0 + this.bossCinemaMix * 0.85;
     const breeze = (Math.sin(t * 0.82) + 0.42 * Math.sin(t * 1.71)) * windBoost;
     this.cinemaAtmo?.update(t, dt, this.activeMood, this.bossCinemaMix, camAnchorX, this.scene.fog.color);
+    this.mirrorBackdrop?.update(t, stage, this.activeMood);
     for (const { tree, phase, isClump } of this.windTrees) {
       const swayMult = isClump ? 2.4 : 1.0;
       tree.rotation.z = (-0.024 * windBoost + 0.016 * breeze + 0.009 * Math.sin(t * 1.3 + phase)) * swayMult;
@@ -4116,23 +4168,59 @@ export class HD2DRenderer {
       ctx.restore();
     }
 
-    // 8. Clean Elastic Damage Popups
+    // 8. 墨书伤害飘字 · Calligraphy damage typography (月白 regular / 浓墨古金 crit, zero bulky circle backdrop!)
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.miterLimit = 2;
+    const dmgFont = '"Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", Georgia, serif';
     for (const pop of engine.popups || []) {
       const pt = this.projectToScreen(this.toWorldX(pop.x), 1.55, this.toWorldZ(pop.y));
       if (!pt.visible) continue;
-      ctx.globalAlpha = Math.min(1, pop.life * 2.6);
+      const text = String(pop.text ?? '');
+      if (!text) continue;
+      const alpha = Math.min(1, pop.life * 2.6);
+      if (alpha <= 0) continue;
       const age = pop.age || 0;
-      const popEase = age < 0.08 ? 1 + (1 - age / 0.08) * 0.48 : 1;
-      const sz = Math.round(18 * pop.scale * popEase);
-      ctx.font = `900 ${sz}px "Noto Serif SC", Georgia, serif`;
-      ctx.strokeStyle = '#FAF4E6';
-      ctx.lineWidth = 4.4;
-      ctx.strokeText(pop.text, pt.x, pt.y);
-      ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, pt.x, pt.y);
+      const popEase = age < 0.08 ? 1 + (1 - age / 0.08) * 0.26 : 1;
+      const rawColor = String(pop.color || '').toLowerCase();
+      const isCrit = pop.crit === true || Number(pop.scale) >= 1.15 || text.includes('!') || text.includes('！')
+        || rawColor === '#d5aa60' || rawColor === '#f5d68e' || rawColor === '#c9963b'
+        || rawColor === '#d9a441' || rawColor === '#d63324' || rawColor === '#e53935' || rawColor === '#f7c12d';
+      const baseSz = isCrit ? 28 : 21;
+      const sz = Math.round(baseSz * Math.min(1.22, Math.max(0.75, (pop.scale || 1) * popEase)));
+      const px = Math.round(pt.x);
+      const py = Math.round(pt.y);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = `${isCrit ? 700 : 600} ${sz}px ${dmgFont}`;
+      if (isCrit) {
+        ctx.shadowColor = 'rgba(213, 170, 96, 0.34)';
+        ctx.shadowBlur = 4.5;
+        ctx.strokeStyle = '#151B22';
+        ctx.lineWidth = 3.8;
+        ctx.strokeText(text, px, py);
+        ctx.shadowColor = 'rgba(0, 0, 0, 0)';
+        ctx.shadowBlur = 0;
+        const gold = ctx.createLinearGradient(px, py - sz * 0.5, px, py + sz * 0.5);
+        gold.addColorStop(0, '#F5D68E');
+        gold.addColorStop(0.35, '#F5D68E');
+        gold.addColorStop(1, '#D5AA60');
+        ctx.fillStyle = gold;
+        ctx.fillText(text, px, py);
+      } else {
+        ctx.shadowColor = 'rgba(0, 0, 0, 0)';
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#151B22';
+        ctx.lineWidth = 2.6;
+        ctx.strokeText(text, px, py);
+        ctx.fillStyle = '#F0E9D8';
+        ctx.fillText(text, px, py);
+      }
+      ctx.restore();
     }
     ctx.restore();
 
