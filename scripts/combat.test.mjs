@@ -394,24 +394,48 @@ test('the hidden boss marks fixed curse circles and records a real defeat', () =
   assert.equal(game.shrineEnding, null);
 });
 
-test('universal precision dodge triggers slow-mo and Iaido counter-slash on regular melee contact attacks', () => {
+test('precision dodge ignores passive walking contact but triggers slow-mo + Iaido counter on fast bull charges', () => {
   const game = new GameEngine();
   game.startNewRun('wanderer');
   game.weapons = [];
   game.spawnMarkers = [];
   game.spawnTimer = 100;
   const p = game.player;
-  game.spawnEnemy('brute', p.x + 58, p.y);
-  const [ogre] = game.enemies;
-  const startHp = ogre.hp;
 
+  // 1. Passive walking Red Ogre must NOT trigger precision dodge
+  game.spawnEnemy('brute', p.x + 56, p.y);
   game.keys.add('KeyA');
   game.triggerDash();
   game.update(0.03);
-  assert.ok(game.precisionSlowTime > 0, 'melee graze dash should trigger slow-mo');
-  assert.equal(game.precisionDash, null);
+  assert.equal(game.precisionSlowTime, 0, 'passive melee walking contact must not trigger slow-mo');
+  assert.equal(game.slashes.some((s) => s.type === 'iaido_flash'), false);
+
+  // 2. Fast combat Bull charge (665 speed) MUST trigger slow-mo + Iaido counter-slash
+  game.enemies = [];
+  p.dashCd = 0;
+  p.dashTime = 0;
+  game.precisionDash = null;
+  game.precisionSlowTime = 0;
+  game.spawnEnemy('dasher', p.x + 180, p.y);
+  const [bull] = game.enemies;
+  bull.dashCd = 0;
+  game.updateEnemies(0.01);
+  assert.ok(Math.hypot(bull.dashVx, bull.dashVy) >= 660, 'combat bull charge speed should be boosted (~665)');
+
+  bull.x = p.x + 52;
+  bull.telegraph = 0;
+  bull.dashActive = 0.4;
+  bull.dashVx = -665;
+  bull.dashVy = 0;
+  const startHp = bull.hp;
+  game.keys.clear();
+  game.keys.add('KeyW');
+  game.triggerDash();
+  game.update(0.03);
+  assert.ok(game.precisionSlowTime > 0, 'fast bull charge dodge should trigger slow-mo');
+  assert.equal(bull.chargeResolved, true);
   assert.ok(game.slashes.some((s) => s.type === 'iaido_flash'), 'should emit straight-line Iaido flash');
-  assert.ok(ogre.hp < startHp, 'Iaido counter-slash should deal immediate damage to the dodged attacker');
+  assert.ok(bull.hp < startHp, 'Iaido counter-slash should damage the dodged charging bull');
 });
 
 test('boss execution triggers slow-mo freeze, vermilion stamp callback, and build style tinting classifies cleanly', () => {

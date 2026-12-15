@@ -1565,8 +1565,9 @@ export class GameEngine {
             e.telegraph = practiceBull ? 0.86 : this.enemyWindup.dasher;
             e.chargeResolved = false;
             if (practiceBull) this.cb.onBanner?.('等牛妖冲到身前，再横移按空格或点「闪」');
-            e.dashVx = Math.cos(ang) * 510 * (this.waveCfg?.speedMult || 1);
-            e.dashVy = Math.sin(ang) * 510 * (this.waveCfg?.speedMult || 1);
+            const bullSpd = (practiceBull ? 590 : 665) * (this.waveCfg?.speedMult || 1);
+            e.dashVx = Math.cos(ang) * bullSpd;
+            e.dashVy = Math.sin(ang) * bullSpd;
           }
         }
       } else if (e.kind === 'elite' || e.kind === 'boss') {
@@ -1705,23 +1706,16 @@ export class GameEngine {
       const nextY = clamp(e.y + (e.vy * slowMult + e.kby) * dt, 36, ARENA_H - 36);
       const contactRadius = e.radius + p.radius - 3;
       const contactCanHit = !practiceBull || charging;
-      if (this.precisionDash && contactCanHit && (!lockedCharge || (charging && !e.chargeResolved))) {
-        // Universal Precision Dodge: BOTH charging lunges AND close-quarters melee/contact attacks trigger slow-mo + Iaido Counter!
-        const grazeRadius = charging
-          ? (practiceBull ? contactRadius : contactRadius + 12)
-          : (contactRadius + 28);
-        const approachingDashStart = dist(nextX, nextY, this.precisionDash.x, this.precisionDash.y)
-          < dist(e.x, e.y, this.precisionDash.x, this.precisionDash.y) + 2;
-        const canTriggerContact = charging || approachingDashStart || dist(e.x, e.y, this.precisionDash.x, this.precisionDash.y) <= grazeRadius;
-        if (canTriggerContact) {
-          const precise = this.tryPrecisionDodge(
-            e.x, e.y, nextX, nextY, grazeRadius,
-            false,
-            practiceBull,
-            e
-          );
-          if (charging && precise) e.chargeResolved = true;
-        }
+      if (this.precisionDash && contactCanHit && charging && !e.chargeResolved) {
+        // Precision Dodge triggers on active attacks (charges, bullets, curse rings), NOT passive walking contact!
+        const grazeRadius = practiceBull ? contactRadius : contactRadius + 14;
+        const precise = this.tryPrecisionDodge(
+          e.x, e.y, nextX, nextY, grazeRadius,
+          false,
+          practiceBull,
+          e
+        );
+        if (precise) e.chargeResolved = true;
       }
       e.x = nextX;
       e.y = nextY;
