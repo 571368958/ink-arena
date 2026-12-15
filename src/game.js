@@ -29,8 +29,8 @@ const PRECISION_SLOW_DURATION = 0.85;
 const DODGE_PRACTICE_DURATION = 14;
 export const SHRINE_AWAKENING_COUNT = 5;
 const ENEMY_WINDUP = {
-  normal: { dasher: 0.40, elite: 0.55, boss: 0.50, curse: 0.98 },
-  asura: { dasher: 0.37, elite: 0.52, boss: 0.47, curse: 0.94 },
+  normal: { dasher: 0.46, elite: 0.55, boss: 0.50, curse: 0.98 },
+  asura: { dasher: 0.39, elite: 0.52, boss: 0.47, curse: 0.94 },
 };
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -178,7 +178,7 @@ export class GameEngine {
       hitFlash: 0,
       dashTime: 0,
       dashCd: 0,
-      dashMaxCd: 3.2,
+      dashMaxCd: 2.4,
       dashDirX: 1,
       dashDirY: 0,
       walkPhase: 0,
@@ -579,9 +579,10 @@ export class GameEngine {
     if (enteringOnly && dist(x, y, dash.x, dash.y) <= radius && !touchedSweep) return false;
     if (!touchedStart && !touchedSweep) return false;
 
-    // Spend this dash's precision reward once -> Ink-Wash Slow-Mo + Iaido Counter-Slash!
+    // Spend this dash's precision reward once -> Ink-Wash Slow-Mo + 1.0s Dash CD Refund + Iaido Counter-Slash!
     this.precisionDash = null;
     this.precisionSlowTime = PRECISION_SLOW_DURATION;
+    if (p) p.dashCd = Math.max(0, p.dashCd - 1.0);
     this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: 84, fromCenter: true, alpha: 1, color: '#F2CB72' });
     this.popups.push({ x: p.x, y: p.y - 32, text: '精准闪避', color: '#F2CB72', scale: 1.45, life: 0.48, vy: -85 });
     sound.precisionDodge();
@@ -1677,6 +1678,7 @@ export class GameEngine {
     const p = this.player;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e) continue;
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.hitJitter = Math.max(0, (e.hitJitter || 0) - dt);
       e.squash = (e.squash || 1) + (1 - (e.squash || 1)) * Math.min(1, dt * 16);
@@ -1772,10 +1774,10 @@ export class GameEngine {
                 x: e.x,
                 y: e.y,
                 r: 28,
-                maxR: rage ? 380 : 335,
-                speed: rage ? 395 : 350,
-                band: 26,
-                dmg: Math.round(e.dmg * 1.15),
+                maxR: rage ? 355 : 315,
+                speed: rage ? 305 : 265,
+                band: 24,
+                dmg: Math.round(e.dmg * 0.88),
                 color: e.bountyElite ? '#F7C12D' : '#E23728',
                 source: `${e.name} · 震地环波`,
                 sourceEnemy: e,
@@ -1820,21 +1822,21 @@ export class GameEngine {
             e.vx = Math.cos(ang) * e.speed * 0.84;
             e.vy = Math.sin(ang) * e.speed * 0.84;
             e.spin += dt * 16;
-            if (d > 48 && d < 245 && p.dashTime <= 0) {
-              const pull = 92 * dt;
+            if (d > 48 && d < 225 && p.dashTime <= 0) {
+              const pull = 58 * dt;
               p.x = clamp(p.x - Math.cos(ang) * pull, 44, ARENA_W - 44);
               p.y = clamp(p.y - Math.sin(ang) * pull, 44, ARENA_H - 44);
             }
             e.whirlHitCd = Math.max(0, (e.whirlHitCd || 0) - dt);
-            const whirlR = 118 + p.radius;
+            const whirlR = 114 + p.radius;
             if (this.precisionDash && !e.whirlPrecisionDodged) {
               if (this.tryPrecisionDodge(e.x, e.y, e.x, e.y, whirlR + 18, false, false, e)) {
                 e.whirlPrecisionDodged = true;
               }
             }
             if (e.whirlHitCd <= 0 && d <= whirlR) {
-              e.whirlHitCd = 0.42;
-              this.damagePlayer(Math.round(e.dmg * 0.88), `${e.name} · 鬼将旋风斩`);
+              e.whirlHitCd = 0.52;
+              this.damagePlayer(Math.round(e.dmg * 0.72), `${e.name} · 鬼将旋风斩`);
               if (this.state === 'gameover') return;
             }
             // Spawn rapid spinning crimson afterimages & swirling sumi-ink wind droplets!
@@ -1927,14 +1929,14 @@ export class GameEngine {
           if (e.kind === 'boss' && !e.shrineBoss) {
             e.inkTrailTimer = (e.inkTrailTimer || 0) - dt;
             if (e.inkTrailTimer <= 0) {
-              e.inkTrailTimer = 0.11;
+              e.inkTrailTimer = 0.16;
               this.hazards.push({
                 x: clamp(e.x, 64, ARENA_W - 64),
                 y: clamp(e.y, 64, ARENA_H - 64),
-                r: 44,
-                timer: 1.05,
-                maxTimer: 1.05,
-                dmg: Math.round(e.dmg * 0.82),
+                r: 38,
+                timer: 1.12,
+                maxTimer: 1.12,
+                dmg: Math.round(e.dmg * 0.74),
                 source: `${e.name} · 滞燃墨迹`,
                 inkTrail: true,
               });
@@ -1974,10 +1976,10 @@ export class GameEngine {
               const pickSlam = (e.skillCycle++ % 2 === 0);
               if (pickSlam) this.triggerEliteSlam(e);
               else this.triggerEliteWhirlwind(e);
-              e.skillCd = rage ? 3.8 : 4.8;
+              e.skillCd = rage ? 5.0 : 6.2;
             } else if (e.kind === 'boss') {
               this.triggerBossCrossSlash(e);
-              e.skillCd = rage ? 4.2 : 5.4;
+              e.skillCd = rage ? 5.2 : 6.4;
             }
           }
         }
@@ -2162,8 +2164,8 @@ export class GameEngine {
   triggerEliteSlam(e) {
     if (!e || e.hp <= 0) return;
     e.skillState = 'slam_windup';
-    e.skillMaxTimer = 0.78;
-    e.skillTimer = 0.78;
+    e.skillMaxTimer = 0.92;
+    e.skillTimer = 0.92;
     e.telegraph = 0;
     e.dashActive = 0;
     this.spawnKanjiBurst(e.x, e.y - 42, '震', e.bountyElite ? '#F7C12D' : '#E23728', 32);
@@ -2186,8 +2188,8 @@ export class GameEngine {
     if (!e || e.hp <= 0 || !this.player) return;
     const p = this.player;
     const rage = e.hp < e.maxHp * 0.5;
-    const crouchDur = rage ? 0.34 : 0.40;
-    const vanishDur = rage ? 0.44 : 0.48;
+    const crouchDur = rage ? 0.40 : 0.48;
+    const vanishDur = rage ? 0.52 : 0.57;
     const totalWindup = crouchDur + vanishDur;
     e.skillState = 'iaido_windup';
     e.skillMaxTimer = crouchDur;
@@ -2214,7 +2216,7 @@ export class GameEngine {
         maxTimer: totalWindup,
         flashTimer: 0,
         width: 24,
-        dmg: Math.round(e.dmg * 1.15),
+        dmg: Math.round(e.dmg * 0.95),
         source: `${e.name} · 十字斩界`,
         sourceEnemy: e,
         triggered: false,

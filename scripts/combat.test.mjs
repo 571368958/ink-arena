@@ -137,8 +137,8 @@ test('combat charge and curse warnings use the shorter timing, while practice st
   assert.equal(trainer.telegraph, 0.86);
 
   const modes = [
-    { difficulty: 'normal', dasher: 0.40, elite: 0.55, boss: 0.50, curse: 0.98 },
-    { difficulty: 'asura', dasher: 0.37, elite: 0.52, boss: 0.47, curse: 0.94 },
+    { difficulty: 'normal', dasher: 0.46, elite: 0.55, boss: 0.50, curse: 0.98 },
+    { difficulty: 'asura', dasher: 0.39, elite: 0.52, boss: 0.47, curse: 0.94 },
   ];
   for (const mode of modes) {
     game.difficulty = mode.difficulty;
@@ -166,7 +166,7 @@ test('charge facing stays locked when the player crosses behind the enemy', () =
   const [charger] = game.enemies;
   charger.dashCd = 0;
   game.updateEnemies(0.02);
-  assert.equal(charger.telegraph, 0.40);
+  assert.equal(charger.telegraph, 0.46);
   assert.equal(charger.faceDir, 1);
 
   game.player.x = charger.x - 140;
@@ -618,7 +618,7 @@ test('Boss and Elite signature skills trigger shockwaves, whirlwinds, cross-slas
   const elite = game.enemies[0];
   game.triggerEliteSlam(elite);
   assert.equal(elite.skillState, 'slam_windup');
-  for (let i = 0; i < 16; i++) game.update(0.06);
+  for (let i = 0; i < 18; i++) game.update(0.06);
   assert.equal(game.enemyShockwaves.length, 1, 'Elite slam should spawn an expanding shockwave ring');
 
   // 2. Elite Whirlwind -> transitions from windup to active spinning state
@@ -636,11 +636,11 @@ test('Boss and Elite signature skills trigger shockwaves, whirlwinds, cross-slas
   game.triggerBossCrossSlash(boss);
   assert.equal(game.enemySlashLines.length, 2);
   assert.equal(boss.skillState, 'iaido_windup');
-  for (let i = 0; i < 8; i++) game.update(0.06);
+  for (let i = 0; i < 9; i++) game.update(0.06);
   assert.equal(boss.skillState, 'iaido_vanish', 'Boss should vanish into ink shadow mid-iaido');
   assert.equal(boss.stealthAlpha, 0);
   assert.equal(boss.untargetable, true);
-  for (let i = 0; i < 10; i++) game.update(0.06);
+  for (let i = 0; i < 11; i++) game.update(0.06);
   assert.equal(boss.skillState, 'iaido_recover', 'Boss should reappear in sheathing pose after slash');
   assert.equal(boss.stealthAlpha, 1);
   assert.ok(Math.abs(boss.x - bossStartX) > 60, 'Boss should teleport behind/flank the player on slash');

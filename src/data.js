@@ -653,7 +653,7 @@ export const DIFFICULTIES = {
     name: '入墨·标准',
     desc: '走位拾印，波间整备。适合熟悉兵器与妖阵。',
     hpMult: 0.96,
-    dmgMult: 0.91,
+    dmgMult: 0.84,
     speedMult: 1.01,
     spawnRateMult: 0.98,
     bulletSpeedMult: 1.03,
@@ -664,7 +664,7 @@ export const DIFFICULTIES = {
     name: '血劫·修罗',
     desc: '刷怪更密，敌人更耐打，弹幕更快。魂印奖励更高。',
     hpMult: 1.22,
-    dmgMult: 1.06,
+    dmgMult: 1.00,
     speedMult: 1.09,
     spawnRateMult: 1.18,
     bulletSpeedMult: 1.15,
@@ -680,12 +680,12 @@ export function getWaveConfig(wave, diffId = 'normal') {
   const bossCount = wave >= 15 && isBoss ? 2 : isBoss ? 1 : 0;
   const bossHpScale = wave === 5 ? 0.36 : wave === 8 ? 0.56 : 1.0;
 
-  // Escalating Elites starting Wave 3 -> 11 Elites + 3 Bosses across a full 10-wave run!
+  // Smoothly escalating Elites starting Wave 3 (no Wave 4-5 difficulty cliff!)
   let startElites = 0;
   let midElites = 0;
   if (wave === 3) { startElites = 1; midElites = 0; }
-  else if (wave === 4) { startElites = 1; midElites = 1; }
-  else if (wave === 5) { startElites = 0; midElites = 1; }
+  else if (wave === 4) { startElites = 1; midElites = 0; }
+  else if (wave === 5) { startElites = 0; midElites = 0; }
   else if (wave === 6 || wave === 7) { startElites = 1; midElites = 1; }
   else if (wave === 8) { startElites = 1; midElites = 0; }
   else if (wave === 9) { startElites = 2; midElites = 1; }
