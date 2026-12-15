@@ -5,7 +5,9 @@
   "main": "index.js",
   "scripts": {
     "build:offline": "node scripts/build-offline.mjs",
-    "test": "node --test scripts/combat.test.mjs"
+    "test": "node --test scripts/combat.test.mjs",
+    "check": "node --test scripts/combat.test.mjs scripts/repo-invariants.test.mjs",
+    "balance": "node scripts/simulate_balance.mjs"
   },
   "keywords": [],
   "author": "",

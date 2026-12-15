@@ -6,7 +6,7 @@
 
 - [Blender 源模型](../assets/models/vermilion_gate.blend) 和 [运行时 GLB](../assets/models/vermilion_gate.glb)。源模型含顶点着色和 UV；木材、瓦面和石材的 PBR 贴图、光晕及风动由游戏渲染器补上。
 - 从仓库根目录运行 `blender -b --factory-startup --python scripts/build_gate.py` 重建 GLB。追加 ` -- --blend-copy` 会同时重建源模型；如已手工编辑，请先另存。
-- 保留灯笼节点名称 SilkLeft / SilkRight、檐下悬点及 gate_ 材质名，供渲染器绑定。
+- 节点（`SilkLeft` / `SilkRight`）与 `gate_*` 材质绑定契约由 `npm run check`（`scripts/repo-invariants.test.mjs`）自动校验。
 
 ## 历史概念图
 
