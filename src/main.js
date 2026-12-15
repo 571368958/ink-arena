@@ -28,6 +28,10 @@ function syncMoodButton() {
     const m = rendererHd2d.activeMood;
     btnMood.textContent = m === 'dusk' ? '昏' : m === 'night' ? '夜' : '昼';
   }
+  const btnArt = document.getElementById('btn-art-style');
+  if (btnArt && rendererHd2d) {
+    btnArt.textContent = rendererHd2d.renderStyle === 'cel' ? '3渲2' : '写实';
+  }
 }
 syncMoodButton();
 
@@ -120,7 +124,15 @@ if (window.location?.search?.includes('test=1')) {
   }).catch((err) => console.error('[Sandbox] init failed:', err));
 }
 
-// Courtyard Time-of-Day Controls
+// Courtyard Art Style (3-to-2 Cel vs PBR) & Time-of-Day Controls
+document.getElementById('btn-art-style')?.addEventListener('click', () => {
+  if (!rendererHd2d) return;
+  const next = rendererHd2d.toggleRenderStyle();
+  sound.stamp();
+  syncMoodButton();
+  ui?.showBanner(next === 'cel' ? '画风：3渲2 动画风' : '画风：写实光影');
+});
+
 document.getElementById('btn-time-mood')?.addEventListener('click', () => {
   if (!rendererHd2d) return;
   const next = rendererHd2d.cycleMood();
