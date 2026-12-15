@@ -30,6 +30,74 @@ const WORLD_SCALE = 1 / 46; // 1480x1040 -> ~32.2 x 22.6 3D courtyard units
 const HALF_W = (ARENA_W * WORLD_SCALE) * 0.5;
 const HALF_H = (ARENA_H * WORLD_SCALE) * 0.5;
 
+const TiltShiftPreShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uResolution: { value: new THREE.Vector2(1280, 720) },
+    uFocusY: { value: 0.43 },
+    uSharpBand: { value: 0.16 },
+    uMaxRadius: { value: 11.5 },
+    uUpperBoost: { value: 1.18 },
+    uCelMode: { value: 1.0 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform float uFocusY;
+    uniform float uSharpBand;
+    uniform float uMaxRadius;
+    uniform float uUpperBoost;
+    uniform float uCelMode;
+    varying vec2 vUv;
+
+    float ignNoise(vec2 p) {
+      return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+    }
+
+    void main() {
+      float dy = vUv.y - uFocusY;
+      float rawDist = max(0.0, abs(dy) - uSharpBand);
+      float sideBoost = dy > 0.0 ? uUpperBoost : 1.05;
+      float vertBlur = clamp(rawDist * 3.1 * sideBoost, 0.0, 1.0);
+      vec2 cornerDv = (vUv - vec2(0.5, uFocusY)) * vec2(1.0, 1.15);
+      float cornerBlur = clamp((length(cornerDv) - 0.50) * 2.2, 0.0, 1.0) * 0.42;
+      float blurNorm = clamp(max(vertBlur, cornerBlur), 0.0, 1.0);
+      float celBlurScale = mix(1.0, 0.56, uCelMode);
+      float radiusPx = blurNorm * blurNorm * uMaxRadius * celBlurScale;
+
+      if (radiusPx < 0.35) {
+        gl_FragColor = texture2D(tDiffuse, vUv);
+        return;
+      }
+
+      // Dual-ring IGN-jittered radial pre-soften (melts 1px sparkles & lattice bars before bokeh disc)
+      vec2 texel = 1.0 / max(vec2(1.0), uResolution);
+      float baseAng = ignNoise(gl_FragCoord.xy) * 6.2831853;
+      vec3 accum = texture2D(tDiffuse, vUv).rgb * 1.4;
+      float wSum = 1.4;
+      float r1 = radiusPx * 0.36;
+      float r2 = radiusPx * 0.68;
+      for (int i = 0; i < 6; i++) {
+        float a1 = baseAng + float(i) * 1.04719755;
+        float a2 = a1 + 0.52359877;
+        vec2 uv1 = clamp(vUv + vec2(cos(a1), sin(a1)) * r1 * texel, vec2(0.001), vec2(0.999));
+        vec2 uv2 = clamp(vUv + vec2(cos(a2), sin(a2)) * r2 * texel, vec2(0.001), vec2(0.999));
+        accum += texture2D(tDiffuse, uv1).rgb * 1.0;
+        accum += texture2D(tDiffuse, uv2).rgb * 0.65;
+        wSum += 1.65;
+      }
+      gl_FragColor = vec4(accum / max(0.0001, wSum), 1.0);
+    }
+  `,
+};
+
 const TiltShiftShader = {
   uniforms: {
     tDiffuse: { value: null },
@@ -81,13 +149,16 @@ const TiltShiftShader = {
       return fract(sin(dot(p + fract(t * 23.7), vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     }
 
+    float ignNoise(vec2 p) {
+      return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+    }
+
     void main() {
       // True miniature Tilt-Shift depth of field:
       // Crisp razor-sharp center combat plane (vUv.y around uFocusY),
-      // smooth lush circular f/1.4 bokeh ramping up BOTH the upper temple zone & lower foreground!
+      // smooth creamy circular f/1.4 bokeh ramping up BOTH the upper temple zone & lower foreground!
       float dy = vUv.y - uFocusY;
       float rawDist = max(0.0, abs(dy) - uSharpBand);
-      // Give the upper temple & lantern zone (dy > 0) generous creamy tilt-shift depth!
       float sideBoost = dy > 0.0 ? uUpperBoost : 1.05;
       float vertBlur = clamp(rawDist * 3.1 * sideBoost, 0.0, 1.0);
 
@@ -95,8 +166,7 @@ const TiltShiftShader = {
       vec2 cornerDv = (vUv - vec2(0.5, uFocusY)) * vec2(1.0, 1.15);
       float cornerBlur = clamp((length(cornerDv) - 0.50) * 2.2, 0.0, 1.0) * 0.42;
       float blurNorm = clamp(max(vertBlur, cornerBlur), 0.0, 1.0);
-      // In 3-to-2 cel-shaded mode, keep upper temple architecture & ink lines cleaner (less muddy blur!)
-      float celBlurScale = mix(1.0, 0.50, uCelMode);
+      float celBlurScale = mix(1.0, 0.56, uCelMode);
       float radiusPx = blurNorm * blurNorm * uMaxRadius * celBlurScale;
 
       vec3 col;
@@ -104,30 +174,28 @@ const TiltShiftShader = {
         // Zero-cost early-out inside the crisp center combat band!
         col = texture2D(tDiffuse, vUv).rgb;
       } else {
-        // Authentic 2D Golden-Angle Vogel-Spiral Circular-Disc Bokeh Gather:
-        // Turns bright temple lanterns, glowing windows, braziers & bell-tower lamps into
-        // creamy, luminous circular photographic bokeh discs (zero cross-streak artifacts!).
+        // Creamy Octopath Circular-Aperture Bokeh Gather (IGN-jittered feathered disc on pre-softened input)
         vec2 texel = 1.0 / max(vec2(1.0), uResolution);
-        vec3 accum = texture2D(tDiffuse, vUv).rgb;
-        float wSum = 1.0;
+        vec3 accum = texture2D(tDiffuse, vUv).rgb * 1.1;
+        float wSum = 1.1;
         const float GOLDEN_ANGLE = 2.39996323;
-        float tapCount = max(8.0, uTaps);
+        float tapCount = max(12.0, min(28.0, uTaps + 4.0));
+        float rotOffset = ignNoise(gl_FragCoord.xy + vec2(17.3, 9.1)) * 6.2831853;
+        float discRadius = radiusPx * 1.18;
 
-        for (int i = 1; i <= 24; i++) {
+        for (int i = 1; i <= 28; i++) {
           if (float(i) > tapCount) break;
           float fi = float(i);
-          float rNorm = sqrt(fi / tapCount);
-          float ang = fi * GOLDEN_ANGLE;
-          vec2 offset = vec2(cos(ang), sin(ang)) * (rNorm * radiusPx) * texel;
+          float rNorm = sqrt((fi - 0.35) / tapCount);
+          float ang = fi * GOLDEN_ANGLE + rotOffset;
+          vec2 offset = vec2(cos(ang), sin(ang)) * (rNorm * discRadius) * texel;
           vec3 s = texture2D(tDiffuse, clamp(vUv + offset, vec2(0.001), vec2(0.999))).rgb;
 
-          // Photographic circular aperture highlight expansion (bright warm lights bloom into discs!)
           float l = luma(s);
-          float hi = smoothstep(0.46, 1.05, l);
-          // Slight warm-light affinity so crimson/gold temple lights shine like jewels in bokeh
-          float warm = smoothstep(0.05, 0.35, s.r - s.b * 0.75);
-          float discEdge = mix(0.85, 1.15, smoothstep(0.6, 1.0, rNorm));
-          float w = 1.0 + (hi * hi * (1.0 + warm * 0.65)) * blurNorm * uBokehBoost * discEdge;
+          float hi = smoothstep(0.54, 1.15, l);
+          float warm = smoothstep(0.06, 0.36, s.r - s.b * 0.72);
+          float feather = smoothstep(1.06, 0.62, rNorm);
+          float w = feather * (1.0 + hi * hi * (1.0 + warm * 0.45) * blurNorm * (uBokehBoost * 0.38));
           accum += s * w;
           wSum += w;
         }
@@ -468,6 +536,9 @@ export class HD2DRenderer {
     for (const outline of this._celOutlines) {
       outline.visible = isCel;
     }
+    if (this.vBlurPre?.uniforms?.uCelMode) {
+      this.vBlurPre.uniforms.uCelMode.value = isCel ? 1.0 : 0.0;
+    }
     if (this.vBlur?.uniforms?.uCelMode) {
       this.vBlur.uniforms.uCelMode.value = isCel ? 1.0 : 0.0;
     }
@@ -576,6 +647,10 @@ export class HD2DRenderer {
       0.66
     );
     this.composer.addPass(this.bloomPass);
+
+    this.vBlurPre = new ShaderPass(TiltShiftPreShader);
+    this.vBlurPre.uniforms.uResolution.value.set(this.viewW, this.viewH);
+    this.composer.addPass(this.vBlurPre);
 
     this.vBlur = new ShaderPass(TiltShiftShader);
     this.vBlur.uniforms.uResolution.value.set(this.viewW, this.viewH);
@@ -2860,6 +2935,11 @@ export class HD2DRenderer {
       const bw = isMobileLike ? Math.max(128, Math.floor(this.viewW * 0.5)) : this.viewW;
       const bh = isMobileLike ? Math.max(128, Math.floor(this.viewH * 0.5)) : this.viewH;
       this.bloomPass.setSize(bw, bh);
+    }
+    if (this.vBlurPre) {
+      this.vBlurPre.uniforms.uResolution.value.set(Math.max(1, this.viewW), Math.max(1, this.viewH));
+      const radiusScale = Math.max(0.85, Math.min(1.4, this.viewW / 1200));
+      this.vBlurPre.uniforms.uMaxRadius.value = 11.5 * radiusScale;
     }
     if (this.vBlur) {
       this.vBlur.uniforms.uResolution.value.set(Math.max(1, this.viewW), Math.max(1, this.viewH));
