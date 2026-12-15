@@ -1502,6 +1502,11 @@ export class HD2DRenderer {
     }
     makePixelCutout('shrine_avatar', PIXEL_SPRITE_URLS.shrine_avatar, true, this.cutoutMats, false, 1);
     this.cutoutMats.shrine_avatar.emissiveIntensity = .39;
+    // Keyframe attack poses for Red Oni General (raise / slam) & Faceless Ink Lord Boss (iaido crouch / draw)
+    makePixelCutout('elite_raise', PIXEL_SPRITE_URLS.elite_raise, true, this.cutoutMats, false, 1);
+    makePixelCutout('elite_slam', PIXEL_SPRITE_URLS.elite_slam, true, this.cutoutMats, false, 1);
+    makePixelCutout('boss_crouch', PIXEL_SPRITE_URLS.boss_crouch, true, this.cutoutMats, false, 1);
+    makePixelCutout('boss_draw', PIXEL_SPRITE_URLS.boss_draw, true, this.cutoutMats, false, 1);
     // Reuse imp & brute materials cleanly for mini & elite
     this.cutoutMats.mini = this.cutoutMats.imp;
     this.flashMats.mini = this.flashMats.imp;
@@ -1511,6 +1516,7 @@ export class HD2DRenderer {
     for (const id of Object.keys(Q_WEAPON_SVGS)) {
       makePixelCutout(id, PIXEL_SPRITE_URLS[`wp_${id}`], false, this.weaponMats);
     }
+    makePixelCutout('kanabo', PIXEL_SPRITE_URLS.wp_kanabo, false, this.weaponMats, true);
 
     this.projCutoutMats = {};
     // 16-bit pixel pickups (gold coin & jade healing gourd)
@@ -2206,77 +2212,256 @@ export class HD2DRenderer {
       return tex;
     };
 
-    // 1. Expanding Ground Shockwave Ring Texture (ink-bordered glowing crimson/gold ring)
-    const shockTex = makeCanvasTex(256, 256, (c) => {
+    // 1. Stylized Sumi-Ink & Cracked-Earth Shockwave Ring (震地环波 — wild dry-brush bristles + fissure spurs!)
+    const shockTex = makeCanvasTex(320, 320, (c) => {
+      const cx = 160; const cy = 160;
       c.lineCap = 'round';
-      c.strokeStyle = 'rgba(18, 14, 12, 0.86)';
-      c.lineWidth = 22;
-      c.beginPath(); c.arc(128, 128, 108, 0, Math.PI * 2); c.stroke();
-      c.strokeStyle = '#FFFFFF';
-      c.lineWidth = 12;
-      c.beginPath(); c.arc(128, 128, 108, 0, Math.PI * 2); c.stroke();
-      c.strokeStyle = 'rgba(255, 250, 232, 0.95)';
-      c.lineWidth = 3.5;
-      c.beginPath(); c.arc(128, 128, 108, 0, Math.PI * 2); c.stroke();
-    });
-
-    // 2. Ground Warning Zone Texture (dashed crimson perimeter + soft inner wash)
-    const warnDiscTex = makeCanvasTex(256, 256, (c) => {
-      const g = c.createRadialGradient(128, 128, 12, 128, 128, 118);
-      g.addColorStop(0, 'rgba(220, 42, 28, 0.08)');
-      g.addColorStop(0.75, 'rgba(220, 42, 28, 0.22)');
-      g.addColorStop(1, 'rgba(220, 42, 28, 0.02)');
-      c.fillStyle = g;
-      c.beginPath(); c.arc(128, 128, 118, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-      c.lineWidth = 6;
-      c.setLineDash([18, 11]);
-      c.beginPath(); c.arc(128, 128, 114, 0, Math.PI * 2); c.stroke();
-      c.setLineDash([]);
-    });
-
-    // 3. Elevated Rotating Whirlwind Calligraphy Blade Ring Texture
-    const whirlBladeTex = makeCanvasTex(256, 256, (c) => {
-      c.lineCap = 'round';
-      for (let k = 0; k < 3; k++) {
-        const a0 = (k / 3) * Math.PI * 2;
-        const a1 = a0 + 1.42;
-        const r = 98 + (k % 2) * 8;
-        c.strokeStyle = 'rgba(18, 14, 12, 0.72)';
-        c.lineWidth = 19;
-        c.beginPath(); c.arc(128, 128, r, a0, a1); c.stroke();
-        c.strokeStyle = k === 0 ? '#FFE8C8' : '#E82E1E';
-        c.lineWidth = k === 0 ? 9 : 13;
-        c.beginPath(); c.arc(128, 128, r, a0 + 0.08, a1); c.stroke();
-        c.strokeStyle = '#FFFFFF';
-        c.lineWidth = 3.5;
-        c.beginPath(); c.arc(128, 128, r + 3, a0 + 0.35, a1); c.stroke();
+      // Jagged outer dark sumi-ink brush splash ring
+      for (let pass = 0; pass < 3; pass++) {
+        c.beginPath();
+        const steps = 72;
+        for (let i = 0; i <= steps; i++) {
+          const a = (i / steps) * Math.PI * 2;
+          const wob = Math.sin(a * 11 + pass * 2.1) * 5.5 + Math.cos(a * 19 + pass * 1.4) * 3.5;
+          const r = 132 + wob + (pass - 1) * 4.5;
+          const x = cx + Math.cos(a) * r;
+          const y = cy + Math.sin(a) * r;
+          if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.closePath();
+        c.strokeStyle = pass === 0 ? 'rgba(16, 12, 10, 0.90)' : pass === 1 ? '#FFFFFF' : 'rgba(255, 244, 210, 0.95)';
+        c.lineWidth = pass === 0 ? 22 : pass === 1 ? 9.5 : 3.2;
+        c.stroke();
+      }
+      // Flying radial ink/earth shatter spikes bursting outward along the shockwave rim
+      for (let k = 0; k < 28; k++) {
+        const a = (k / 28) * Math.PI * 2 + Math.sin(k * 3.7) * 0.08;
+        const r0 = 122 + (k % 3) * 4;
+        const r1 = 148 + (k % 4) * 4.5;
+        c.strokeStyle = k % 3 === 0 ? '#FFFFFF' : 'rgba(18, 14, 12, 0.85)';
+        c.lineWidth = k % 3 === 0 ? 3.2 : 4.2;
+        c.beginPath();
+        c.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+        c.lineTo(cx + Math.cos(a + 0.06) * r1, cy + Math.sin(a + 0.06) * r1);
+        c.stroke();
       }
     });
 
-    // 4. Oriented Ribbon Textures (dashed telegraph line + blazing solid beam/cleave flash)
-    const ribbonDashTex = makeCanvasTex(256, 64, (c) => {
-      c.fillStyle = 'rgba(255, 255, 255, 0.24)';
-      c.fillRect(0, 14, 256, 36);
-      c.strokeStyle = '#FFFFFF';
-      c.lineWidth = 8;
-      c.setLineDash([28, 16]);
-      c.beginPath(); c.moveTo(0, 32); c.lineTo(256, 32); c.stroke();
+    // 2. Stylized Cracked-Earth & Sumi-Ink Warning Seal (蓄力裂地/旋风警戒阵)
+    const warnDiscTex = makeCanvasTex(320, 320, (c) => {
+      const cx = 160; const cy = 160;
+      const g = c.createRadialGradient(cx, cy, 10, cx, cy, 144);
+      g.addColorStop(0, 'rgba(20, 12, 10, 0.30)');
+      g.addColorStop(0.55, 'rgba(218, 42, 26, 0.16)');
+      g.addColorStop(0.86, 'rgba(218, 42, 26, 0.28)');
+      g.addColorStop(1, 'rgba(218, 42, 26, 0)');
+      c.fillStyle = g;
+      c.beginPath(); c.arc(cx, cy, 144, 0, Math.PI * 2); c.fill();
+      // Jagged radial ground-fissure cracks radiating from impact center
+      c.lineCap = 'round';
+      for (let k = 0; k < 9; k++) {
+        let a = (k / 9) * Math.PI * 2 + 0.2;
+        let x = cx + Math.cos(a) * 18;
+        let y = cy + Math.sin(a) * 18;
+        c.beginPath();
+        c.moveTo(x, y);
+        for (let s = 1; s <= 4; s++) {
+          a += (s % 2 === 0 ? 0.16 : -0.14);
+          x += Math.cos(a) * 28;
+          y += Math.sin(a) * 28;
+          c.lineTo(x, y);
+        }
+        c.strokeStyle = 'rgba(18, 12, 10, 0.72)';
+        c.lineWidth = 5.2;
+        c.stroke();
+        c.strokeStyle = 'rgba(255, 224, 180, 0.85)';
+        c.lineWidth = 1.8;
+        c.stroke();
+      }
+      // Hand-brushed uneven dry-brush ink outer circle
+      c.beginPath();
+      for (let i = 0; i <= 64; i++) {
+        const a = (i / 64) * Math.PI * 2;
+        const r = 140 + Math.sin(a * 7) * 3.5 + Math.cos(a * 15) * 2.2;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.closePath();
+      c.strokeStyle = 'rgba(255, 255, 255, 0.90)';
+      c.lineWidth = 5.5;
+      c.setLineDash([24, 12, 10, 10]);
+      c.stroke();
       c.setLineDash([]);
+    });
+
+    // 3. Wild Wolf-Hair Sumi-Ink & Crimson Gale Whirlwind Vortex (鬼将旋风斩 — 狂草暗红墨风旋涡!)
+    const whirlBladeTex = makeCanvasTex(320, 320, (c) => {
+      const cx = 160; const cy = 160;
+      c.lineCap = 'round';
+      // Dark swirling sumi-ink tornado wash
+      const wash = c.createRadialGradient(cx, cy, 42, cx, cy, 152);
+      wash.addColorStop(0, 'rgba(16, 10, 10, 0.02)');
+      wash.addColorStop(0.55, 'rgba(22, 12, 12, 0.42)');
+      wash.addColorStop(0.84, 'rgba(180, 28, 20, 0.34)');
+      wash.addColorStop(1, 'rgba(180, 28, 20, 0)');
+      c.fillStyle = wash;
+      c.beginPath(); c.arc(cx, cy, 152, 0, Math.PI * 2); c.fill();
+
+      // 3 tapered wild calligraphic spiral brush arms (heavy black ink + crimson blaze + fly-white razor streaks!)
+      for (let arm = 0; arm < 3; arm++) {
+        const baseA = (arm / 3) * Math.PI * 2;
+        const steps = 34;
+        for (let s = 0; s < steps; s++) {
+          const u0 = s / steps;
+          const u1 = (s + 1) / steps;
+          const a0 = baseA + u0 * 2.15;
+          const a1 = baseA + u1 * 2.15;
+          const r0 = 72 + u0 * 68 + Math.sin(u0 * 14 + arm) * 4.5;
+          const r1 = 72 + u1 * 68 + Math.sin(u1 * 14 + arm) * 4.5;
+          const taper = Math.pow(u1, 0.85) * Math.pow(1 - u1 * 0.25, 0.5);
+
+          // Heavy black wolf-hair ink tail
+          c.strokeStyle = 'rgba(14, 11, 10, 0.90)';
+          c.lineWidth = Math.max(2, 26 * taper);
+          c.beginPath();
+          c.moveTo(cx + Math.cos(a0) * r0, cy + Math.sin(a0) * r0);
+          c.lineTo(cx + Math.cos(a1) * r1, cy + Math.sin(a1) * r1);
+          c.stroke();
+
+          // Blazing crimson slash trail
+          c.strokeStyle = arm === 0 ? '#FF523B' : '#D62418';
+          c.lineWidth = Math.max(1.5, 13 * taper);
+          c.beginPath();
+          c.moveTo(cx + Math.cos(a0) * (r0 + 3), cy + Math.sin(a0) * (r0 + 3));
+          c.lineTo(cx + Math.cos(a1) * (r1 + 3), cy + Math.sin(a1) * (r1 + 3));
+          c.stroke();
+
+          // Dry-brush white '飞白' leading razor edge
+          if (u0 > 0.35) {
+            c.strokeStyle = '#FFF5DC';
+            c.lineWidth = Math.max(1, 4.2 * taper);
+            c.beginPath();
+            c.moveTo(cx + Math.cos(a0) * (r0 + 7), cy + Math.sin(a0) * (r0 + 7));
+            c.lineTo(cx + Math.cos(a1) * (r1 + 7), cy + Math.sin(a1) * (r1 + 7));
+            c.stroke();
+          }
+        }
+        // Tangential ink-droplet scatter flying off the club tip
+        for (let d = 0; d < 6; d++) {
+          const da = baseA + 1.55 + d * 0.12;
+          const dr = 136 + (d % 3) * 7;
+          c.fillStyle = d % 2 === 0 ? '#141210' : '#FF5A40';
+          c.beginPath();
+          c.ellipse(cx + Math.cos(da) * dr, cy + Math.sin(da) * dr, 6.5, 2.2, da + Math.PI * 0.5, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    });
+
+    // 4. Stylized Kurosawa Razor Calligraphy Blade-Line Textures (一闪十字斩界细刀线 + 白虹刀光)
+    const ribbonDashTex = makeCanvasTex(512, 64, (c) => {
+      // Soft dark-crimson aura gutter
+      const g = c.createLinearGradient(0, 0, 0, 64);
+      g.addColorStop(0.0, 'rgba(18, 10, 10, 0)');
+      g.addColorStop(0.32, 'rgba(218, 32, 22, 0.24)');
+      g.addColorStop(0.50, 'rgba(255, 80, 56, 0.48)');
+      g.addColorStop(0.68, 'rgba(218, 32, 22, 0.24)');
+      g.addColorStop(1.0, 'rgba(18, 10, 10, 0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 512, 64);
+      // Razor-fine jagged calligraphy crimson ink thread (like Sekiro / Tsushima death-line!)
+      c.strokeStyle = '#FFFFFF';
+      c.lineWidth = 3.2;
+      c.beginPath();
+      for (let x = 0; x <= 512; x += 8) {
+        const y = 32 + Math.sin(x * 0.09) * 1.4 + Math.cos(x * 0.23) * 0.9;
+        if (x === 0) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.stroke();
+      // Dry-brush bristle flecks along the blade line
+      for (let x = 14; x < 500; x += 26) {
+        c.fillStyle = x % 52 === 0 ? '#FFFFFF' : 'rgba(20, 12, 10, 0.72)';
+        c.fillRect(x, 26 + (x % 11), 10, 2);
+      }
     });
     ribbonDashTex.wrapS = THREE.RepeatWrapping;
 
-    const ribbonFlashTex = makeCanvasTex(64, 64, (c) => {
+    const ribbonFlashTex = makeCanvasTex(256, 64, (c) => {
+      // Explosive Kurosawa steel gash: jagged sumi-ink tear flanks + blinding white-crimson core!
       const g = c.createLinearGradient(0, 0, 0, 64);
-      g.addColorStop(0.0, 'rgba(18, 12, 10, 0)');
-      g.addColorStop(0.14, 'rgba(18, 12, 10, 0.88)');
-      g.addColorStop(0.28, 'rgba(255, 255, 255, 0.96)');
-      g.addColorStop(0.50, 'rgba(255, 255, 255, 1.0)');
-      g.addColorStop(0.72, 'rgba(255, 255, 255, 0.96)');
-      g.addColorStop(0.86, 'rgba(18, 12, 10, 0.88)');
-      g.addColorStop(1.0, 'rgba(18, 12, 10, 0)');
+      g.addColorStop(0.0, 'rgba(14, 10, 10, 0)');
+      g.addColorStop(0.16, 'rgba(14, 10, 10, 0.92)');
+      g.addColorStop(0.30, 'rgba(232, 38, 28, 0.96)');
+      g.addColorStop(0.46, 'rgba(255, 255, 255, 1.0)');
+      g.addColorStop(0.54, 'rgba(255, 255, 255, 1.0)');
+      g.addColorStop(0.70, 'rgba(232, 38, 28, 0.96)');
+      g.addColorStop(0.84, 'rgba(14, 10, 10, 0.92)');
+      g.addColorStop(1.0, 'rgba(14, 10, 10, 0)');
       c.fillStyle = g;
-      c.fillRect(0, 0, 64, 64);
+      c.fillRect(0, 0, 256, 64);
+      // Jagged dry-brush streaks ripping along the cleave
+      c.strokeStyle = 'rgba(255, 250, 232, 0.85)';
+      c.lineWidth = 2;
+      for (let row = 0; row < 3; row++) {
+        const y0 = 20 + row * 12;
+        c.beginPath();
+        c.moveTo(0, y0);
+        for (let x = 16; x <= 256; x += 16) c.lineTo(x, y0 + Math.sin(x * 0.17 + row * 2) * 3.5);
+        c.stroke();
+      }
+    });
+
+    // 5. Sacred Buddhist Molten-Gold Solar Beam Texture (古佛·大日转轮 — 金墨圣光柱+梵轮光环)
+    const solarBeamTex = makeCanvasTex(512, 96, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 96);
+      g.addColorStop(0.0, 'rgba(20, 12, 8, 0)');
+      g.addColorStop(0.14, 'rgba(20, 12, 8, 0.84)');
+      g.addColorStop(0.24, 'rgba(218, 126, 24, 0.92)');
+      g.addColorStop(0.38, 'rgba(255, 212, 92, 0.98)');
+      g.addColorStop(0.50, 'rgba(255, 252, 232, 1.0)');
+      g.addColorStop(0.62, 'rgba(255, 212, 92, 0.98)');
+      g.addColorStop(0.76, 'rgba(218, 126, 24, 0.92)');
+      g.addColorStop(0.86, 'rgba(20, 12, 8, 0.84)');
+      g.addColorStop(1.0, 'rgba(20, 12, 8, 0)');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 512, 96);
+      // Glowing sacred seal-rings & lotus chevrons streaming down the pillar!
+      c.strokeStyle = 'rgba(255, 248, 212, 0.88)';
+      c.lineWidth = 2.6;
+      for (let x = 28; x < 512; x += 64) {
+        c.beginPath();
+        c.ellipse(x, 48, 10, 26, 0, 0, Math.PI * 2);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(x + 14, 30); c.lineTo(x + 28, 48); c.lineTo(x + 14, 66);
+        c.stroke();
+      }
+    });
+    solarBeamTex.wrapS = THREE.RepeatWrapping;
+
+    // 6. Awakened Buddha Dharma-Wheel Halo behind 古佛·无相 during 大日转轮
+    const dharmaHaloTex = makeCanvasTex(256, 256, (c) => {
+      const cx = 128; const cy = 128;
+      const g = c.createRadialGradient(cx, cy, 24, cx, cy, 124);
+      g.addColorStop(0, 'rgba(255, 236, 160, 0.55)');
+      g.addColorStop(0.55, 'rgba(242, 174, 48, 0.34)');
+      g.addColorStop(1, 'rgba(242, 174, 48, 0)');
+      c.fillStyle = g;
+      c.beginPath(); c.arc(cx, cy, 124, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#FFF0B8';
+      c.lineWidth = 5;
+      c.beginPath(); c.arc(cx, cy, 98, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = '#E89B24';
+      c.lineWidth = 2.6;
+      c.beginPath(); c.arc(cx, cy, 78, 0, Math.PI * 2); c.stroke();
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        c.beginPath();
+        c.moveTo(cx + Math.cos(a) * 78, cy + Math.sin(a) * 78);
+        c.lineTo(cx + Math.cos(a) * 116, cy + Math.sin(a) * 116);
+        c.stroke();
+      }
     });
 
     // Unit horizontal ribbon along +X centered at origin (width 1 along X, thickness 1 along Z)
@@ -2284,26 +2469,36 @@ export class HD2DRenderer {
     ribbonGeo.rotateX(-Math.PI / 2);
 
     this.whirlPool = [];
+    const kanaboPlaneGeo = new THREE.PlaneGeometry(2.35, 1.18);
+    kanaboPlaneGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 6; i++) {
       const g = new THREE.Group();
-      const zoneMat = new THREE.MeshBasicMaterial({ map: warnDiscTex, color: '#E23728', transparent: true, opacity: 0.78, depthWrite: false });
+      const zoneMat = new THREE.MeshBasicMaterial({ map: warnDiscTex, color: '#E23728', transparent: true, opacity: 0.80, depthWrite: false });
       const zoneMesh = new THREE.Mesh(hzGeo, zoneMat);
       zoneMesh.position.y = 0.046;
       g.add(zoneMesh);
 
-      const bladeMat = new THREE.MeshBasicMaterial({ map: whirlBladeTex, transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide });
+      const bladeMat = new THREE.MeshBasicMaterial({ map: whirlBladeTex, transparent: true, opacity: 0.94, depthWrite: false, side: THREE.DoubleSide });
       const bladeMesh = new THREE.Mesh(hzGeo, bladeMat);
       bladeMesh.position.y = 0.68; // Mid-waist height: back half passes BEHIND Oni, front half wraps around waist!
       g.add(bladeMesh);
 
+      // Independent orbiting heavy iron spiked Kanabo club whipping around at full arm's reach!
+      const clubPivot = new THREE.Group();
+      clubPivot.position.y = 0.74;
+      const clubMesh = new THREE.Mesh(kanaboPlaneGeo, this.weaponMats.kanabo);
+      clubMesh.position.set(2.15, 0, 0);
+      clubPivot.add(clubMesh);
+      g.add(clubPivot);
+
       g.visible = false;
       this.scene.add(g);
-      this.whirlPool.push({ g, zoneMesh, zoneMat, bladeMesh, bladeMat });
+      this.whirlPool.push({ g, zoneMesh, zoneMat, bladeMesh, bladeMat, clubPivot, clubMesh });
     }
 
     this.shockwavePool = [];
     for (let i = 0; i < 16; i++) {
-      const mat = new THREE.MeshBasicMaterial({ map: shockTex, color: '#E23728', transparent: true, opacity: 0.9, depthWrite: false });
+      const mat = new THREE.MeshBasicMaterial({ map: shockTex, color: '#E23728', transparent: true, opacity: 0.92, depthWrite: false });
       const mesh = new THREE.Mesh(hzGeo, mat);
       mesh.position.y = 0.056;
       mesh.visible = false;
@@ -2313,7 +2508,7 @@ export class HD2DRenderer {
 
     this.slashLinePool = [];
     for (let i = 0; i < 16; i++) {
-      const mat = new THREE.MeshBasicMaterial({ map: ribbonDashTex, color: '#E8261C', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicMaterial({ map: ribbonDashTex, color: '#E8261C', transparent: true, opacity: 0.88, depthWrite: false, side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(ribbonGeo, mat);
       mesh.position.y = 0.062;
       mesh.visible = false;
@@ -2323,12 +2518,30 @@ export class HD2DRenderer {
 
     this.rotBeamPool = [];
     for (let i = 0; i < 8; i++) {
-      const mat = new THREE.MeshBasicMaterial({ map: ribbonFlashTex, color: '#F7C12D', transparent: true, opacity: 0.92, depthWrite: false, side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicMaterial({ map: solarBeamTex, color: '#FFFFFF', transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
       const mesh = new THREE.Mesh(ribbonGeo, mat);
       mesh.position.y = 0.56;
       mesh.visible = false;
       this.scene.add(mesh);
-      this.rotBeamPool.push({ mesh, mat, dashTex: ribbonDashTex, flashTex: ribbonFlashTex });
+      this.rotBeamPool.push({ mesh, mat, dashTex: ribbonDashTex, solarTex: solarBeamTex });
+    }
+
+    // Awakened Buddha Upright Dharma-Wheel Halo (flares behind 古佛·无相 when casting 大日转轮!)
+    this.shrineBeamHalo = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.6, 4.6),
+      new THREE.MeshBasicMaterial({ map: dharmaHaloTex, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    this.shrineBeamHalo.visible = false;
+    this.scene.add(this.shrineBeamHalo);
+
+    // 3D Enemy Spin / Teleport Afterimages Pool (Oni Whirlwind crimson ghosts + Boss Cross-Slash ink trails!)
+    this.enemyAfterimagePool = [];
+    for (let i = 0; i < 24; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: '#D6281A', transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
+      const m = new THREE.Mesh(this.unitSpriteGeoR, mat);
+      m.visible = false;
+      this.scene.add(m);
+      this.enemyAfterimagePool.push(m);
     }
   }
 
@@ -2611,6 +2824,8 @@ export class HD2DRenderer {
     for (const sw of this.shockwavePool || []) sw.mesh.visible = false;
     for (const sl of this.slashLinePool || []) sl.mesh.visible = false;
     for (const rb of this.rotBeamPool || []) rb.mesh.visible = false;
+    if (this.shrineBeamHalo) this.shrineBeamHalo.visible = false;
+    for (const ea of this.enemyAfterimagePool || []) ea.visible = false;
     for (const om of this.orbitalMeshes) om.visible = false;
     for (const sh of this.shardPool) sh.visible = false;
   }
@@ -2844,6 +3059,11 @@ export class HD2DRenderer {
       const slot = this.enemyPool[i];
       if (i < eList.length) {
         const e = eList[i];
+        // Hide Boss completely while vanished into ink shadows during 一闪十字斩界!
+        if (e.stealthAlpha !== undefined && e.stealthAlpha <= 0.01) {
+          slot.g.visible = false;
+          continue;
+        }
         slot.g.visible = true;
 
         const jMag = e.hitJitter > 0 ? Math.min(7.5, e.hitJitter * 68) * WORLD_SCALE : 0;
@@ -2852,8 +3072,17 @@ export class HD2DRenderer {
         slot.g.position.set(this.toWorldX(e.x) + jx, 0, this.toWorldZ(e.y) + jz);
 
         const awakened = e.shrineBoss && this.cutoutMats.shrine_avatar.map.image.width > 2;
-        const mat = awakened ? this.cutoutMats.shrine_avatar : this.cutoutMats[e.kind] || this.cutoutMats.imp;
-        const fmat = awakened ? this.flashMats.shrine_avatar : this.flashMats[e.kind] || this.flashMats.imp;
+        // Keyframe pose swap: Red Oni overhead club raise / ground slam & Boss iaido crouch / katana draw!
+        let poseKey = e.kind;
+        if (!awakened && e.kind === 'elite') {
+          if (e.skillState === 'slam_windup' && this.cutoutMats.elite_raise?.map?.image?.width > 2) poseKey = 'elite_raise';
+          else if (e.skillState === 'slam_recover' && this.cutoutMats.elite_slam?.map?.image?.width > 2) poseKey = 'elite_slam';
+        } else if (!awakened && e.kind === 'boss') {
+          if (e.skillState === 'iaido_windup' && this.cutoutMats.boss_crouch?.map?.image?.width > 2) poseKey = 'boss_crouch';
+          else if (e.skillState === 'iaido_recover' && this.cutoutMats.boss_draw?.map?.image?.width > 2) poseKey = 'boss_draw';
+        }
+        const mat = awakened ? this.cutoutMats.shrine_avatar : this.cutoutMats[poseKey] || this.cutoutMats[e.kind] || this.cutoutMats.imp;
+        const fmat = awakened ? this.flashMats.shrine_avatar : this.flashMats[poseKey] || this.flashMats[e.kind] || this.flashMats.imp;
         if (slot.body.material !== mat) slot.body.material = mat;
         if (slot.flash.material !== fmat) slot.flash.material = fmat;
 
@@ -3117,10 +3346,14 @@ export class HD2DRenderer {
           slot.zoneMat.color.set(isAct ? '#FF4536' : '#E23728');
           slot.zoneMat.opacity = isAct ? 0.72 : 0.56;
           slot.bladeMesh.visible = isAct;
+          slot.clubPivot.visible = isAct;
           if (isAct) {
-            slot.bladeMesh.scale.set(wr * 1.02, 1, wr * 1.02);
-            slot.bladeMesh.rotation.y = -e.spin * 0.95;
-            slot.bladeMat.opacity = 0.94;
+            slot.bladeMesh.scale.set(wr * 1.06, 1, wr * 1.06);
+            slot.bladeMesh.rotation.y = -e.spin * 1.05;
+            slot.bladeMat.opacity = 0.96;
+            // Independent heavy spiked iron Kanabo club whipping around at full arm's reach!
+            slot.clubPivot.rotation.y = -e.spin * 1.05 + 0.65;
+            slot.clubMesh.position.set(wr * 0.84, 0, 0);
           }
         }
       } else if (e.skillState === 'slam_windup') {
@@ -3135,6 +3368,7 @@ export class HD2DRenderer {
           slot.zoneMat.color.set(e.bountyElite ? '#F7C12D' : '#E23728');
           slot.zoneMat.opacity = 0.45 + prog * 0.45;
           slot.bladeMesh.visible = false;
+          slot.clubPivot.visible = false;
         }
       }
 
@@ -3224,10 +3458,12 @@ export class HD2DRenderer {
     }
     for (let i = slIdx; i < this.slashLinePool.length; i++) this.slashLinePool[i].mesh.visible = false;
 
-    // 4. Hidden Shrine Boss Rotating Solar Buddha Beams (古佛·无相 · 大日转轮)
+    // 4. Hidden Shrine Boss Rotating Solar Buddha Beams (古佛·无相 · 大日转轮) + Awakened Dharma-Wheel Halo
     let rbIdx = 0;
+    let activeSolarOwner = null;
     for (const rb of engine.enemyRotBeams || []) {
       if (!rb.owner || rb.owner.hp <= 0) continue;
+      activeSolarOwner = rb;
       const ox = this.toWorldX(rb.owner.x);
       const oz = this.toWorldZ(rb.owner.y);
       const worldLen = rb.length * WORLD_SCALE;
@@ -3240,19 +3476,63 @@ export class HD2DRenderer {
         const ex = ox + Math.cos(a) * worldLen;
         const ez = oz + Math.sin(a) * worldLen;
         slot.mesh.visible = true;
-        slot.mesh.position.set((ox + ex) * 0.5, isWindup ? 0.08 : 0.56, (oz + ez) * 0.5);
+        slot.mesh.position.set((ox + ex) * 0.5, isWindup ? 0.08 : 0.62, (oz + ez) * 0.5);
         slot.mesh.rotation.y = -a;
-        slot.mesh.scale.set(worldLen, 1, isWindup ? (0.34 + prog * 0.22) : 0.92);
-        const wantTex = isWindup ? slot.dashTex : slot.flashTex;
+        slot.mesh.scale.set(worldLen, 1, isWindup ? (0.28 + prog * 0.24) : 1.18);
+        const wantTex = isWindup ? slot.dashTex : slot.solarTex;
         if (slot.mat.map !== wantTex) {
           slot.mat.map = wantTex;
           slot.mat.needsUpdate = true;
         }
-        slot.mat.color.set(isWindup ? '#F7C12D' : '#FFE07A');
-        slot.mat.opacity = isWindup ? (0.38 + prog * 0.52) : 0.94;
+        if (!isWindup && slot.solarTex) {
+          slot.solarTex.offset.x = -t * 1.65;
+        }
+        slot.mat.color.set(isWindup ? '#F7C12D' : '#FFFFFF');
+        slot.mat.opacity = isWindup ? (0.42 + prog * 0.52) : 0.96;
       }
     }
     for (let i = rbIdx; i < this.rotBeamPool.length; i++) this.rotBeamPool[i].mesh.visible = false;
+
+    if (this.shrineBeamHalo) {
+      if (activeSolarOwner && activeSolarOwner.owner) {
+        const ow = activeSolarOwner.owner;
+        this.shrineBeamHalo.visible = true;
+        this.shrineBeamHalo.position.set(this.toWorldX(ow.x), 1.95, this.toWorldZ(ow.y) - 0.18);
+        this.shrineBeamHalo.rotation.z = -t * (activeSolarOwner.windup > 0 ? 0.9 : 2.1);
+        const sc = activeSolarOwner.windup > 0 ? 0.85 : 1.15 + 0.08 * Math.sin(t * 14);
+        this.shrineBeamHalo.scale.setScalar(sc);
+      } else {
+        this.shrineBeamHalo.visible = false;
+      }
+    }
+
+    // 5. 3D Enemy Spin & Teleport Afterimages (Oni Whirlwind crimson ghosts + Boss Cross-Slash ink trail!)
+    const eaList = engine.enemyAfterimages || [];
+    const eaSizes = { elite: 2.90, boss: 3.72 };
+    for (let i = 0; i < (this.enemyAfterimagePool || []).length; i++) {
+      const m = this.enemyAfterimagePool[i];
+      if (i < eaList.length) {
+        const g = eaList[i];
+        const srcMat = this.cutoutMats[g.kind] || this.cutoutMats.elite;
+        const fc = srcMat?.userData?.frameCount || 1;
+        const flipX = shouldFlipEnemySpriteX(g.kind, g.faceDir || 1);
+        const geo = fc === 8 ? (flipX ? this.unitAnim8GeoL[0] : this.unitAnim8GeoR[0])
+          : (flipX ? this.unitSpriteGeoL : this.unitSpriteGeoR);
+        if (m.geometry !== geo) m.geometry = geo;
+        if (m.material.map !== srcMat.map) {
+          m.material.map = srcMat.map;
+          m.material.needsUpdate = true;
+        }
+        const h = eaSizes[g.kind] || 2.8;
+        m.visible = true;
+        m.position.set(this.toWorldX(g.x), h * 0.46 + 0.06, this.toWorldZ(g.y));
+        m.scale.set(h, h, 1);
+        m.material.color.set(g.color || '#C92418');
+        m.material.opacity = Math.max(0, g.alpha);
+      } else {
+        m.visible = false;
+      }
+    }
   }
 
   // ==================== CRISP 2D PROJECTED CALLIGRAPHY VFX OVERLAY ====================
@@ -3368,25 +3648,45 @@ export class HD2DRenderer {
       ctx.restore();
     }
 
-    // Airborne Boss Katana Hilt Glint Star (all ground rings/lines/whirlwinds/beams now render in true 3D depth!)
+    // Airborne Boss Katana Hilt Glint Star + Awakened Buddha Blazing Golden Eyes during 大日转轮!
     for (const e of engine.enemies || []) {
       if (e.skillState === 'iaido_windup') {
         const pt = this.projectToScreen(this.toWorldX(e.x), 1.35, this.toWorldZ(e.y));
         if (pt.visible) {
           const prog = 1 - Math.max(0, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
-          const sz = 16 + prog * 28;
+          const sz = 18 + prog * 34;
           ctx.save();
           ctx.translate(pt.x, pt.y);
-          ctx.globalAlpha = 0.85;
+          ctx.globalAlpha = 0.92;
           ctx.strokeStyle = '#E8261C';
-          ctx.lineWidth = 4;
-          ctx.beginPath(); ctx.moveTo(-sz, 0); ctx.lineTo(sz, 0); ctx.moveTo(0, -sz * 0.7); ctx.lineTo(0, sz * 0.7); ctx.stroke();
+          ctx.lineWidth = 4.5;
+          ctx.beginPath(); ctx.moveTo(-sz, 0); ctx.lineTo(sz, 0); ctx.moveTo(0, -sz * 0.72); ctx.lineTo(0, sz * 0.72); ctx.stroke();
           ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 2;
-          ctx.beginPath(); ctx.moveTo(-sz * 0.75, 0); ctx.lineTo(sz * 0.75, 0); ctx.moveTo(0, -sz * 0.5); ctx.lineTo(0, sz * 0.5); ctx.stroke();
+          ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.moveTo(-sz * 0.78, 0); ctx.lineTo(sz * 0.78, 0); ctx.moveTo(0, -sz * 0.52); ctx.lineTo(0, sz * 0.52); ctx.stroke();
           ctx.restore();
         }
       }
+    }
+    for (const rb of engine.enemyRotBeams || []) {
+      if (!rb.owner || rb.owner.hp <= 0) continue;
+      const ePt = this.projectToScreen(this.toWorldX(rb.owner.x), 2.15, this.toWorldZ(rb.owner.y));
+      if (!ePt.visible) continue;
+      const glare = rb.windup > 0 ? (1 - rb.windup / Math.max(0.01, rb.maxWindup)) : 1;
+      ctx.save();
+      ctx.translate(ePt.x, ePt.y);
+      ctx.globalAlpha = 0.45 + glare * 0.55;
+      for (const ox of [-9, 9]) {
+        ctx.fillStyle = '#FFF9D6';
+        ctx.shadowColor = '#F7C12D';
+        ctx.shadowBlur = 14;
+        ctx.beginPath(); ctx.ellipse(ox, 0, 5.5 + glare * 3, 2.6 + glare * 1.4, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = '#FFF2A8';
+      ctx.lineWidth = 1.8;
+      const ray = 14 + glare * 24;
+      ctx.beginPath(); ctx.moveTo(-ray, 0); ctx.lineTo(ray, 0); ctx.stroke();
+      ctx.restore();
     }
 
     // 4. Grand Wild Calligraphic Sword-Qi (狂草剑气 · 破空斩) — Hades-style Build-Style Coloring + Boss Kurosawa White/Crimson!

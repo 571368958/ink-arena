@@ -627,13 +627,24 @@ test('Boss and Elite signature skills trigger shockwaves, whirlwinds, cross-slas
   for (let i = 0; i < 12; i++) game.update(0.06);
   assert.equal(elite.skillState, 'whirl_active', 'Elite whirlwind should enter active spin phase');
 
-  // 3. Boss Cross-Slash (一闪·十字斩界) -> spawns 2 blade lines (3 in rage phase) and detonates
+  // 3. Boss Cross-Slash (一闪·十字斩界) -> crouch windup -> vanish invisible -> teleport behind player!
   game.enemies = [];
   game.enemyShockwaves = [];
   game.spawnEnemy('boss', p.x + 200, p.y);
   const boss = game.enemies[0];
+  const bossStartX = boss.x;
   game.triggerBossCrossSlash(boss);
   assert.equal(game.enemySlashLines.length, 2);
+  assert.equal(boss.skillState, 'iaido_windup');
+  for (let i = 0; i < 8; i++) game.update(0.06);
+  assert.equal(boss.skillState, 'iaido_vanish', 'Boss should vanish into ink shadow mid-iaido');
+  assert.equal(boss.stealthAlpha, 0);
+  assert.equal(boss.untargetable, true);
+  for (let i = 0; i < 10; i++) game.update(0.06);
+  assert.equal(boss.skillState, 'iaido_recover', 'Boss should reappear in sheathing pose after slash');
+  assert.equal(boss.stealthAlpha, 1);
+  assert.ok(Math.abs(boss.x - bossStartX) > 60, 'Boss should teleport behind/flank the player on slash');
+  assert.ok(game.enemyAfterimages.length > 0, 'Boss blink should spawn ink afterimage trail');
   // Rage phase spawns 3 intersecting lines
   game.enemySlashLines = [];
   boss.hp = Math.round(boss.maxHp * 0.35);

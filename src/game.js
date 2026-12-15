@@ -105,6 +105,7 @@ export class GameEngine {
     this.shards = [];
     this.kanjiBursts = [];
     this.afterimages = [];
+    this.enemyAfterimages = [];
     this.pickups = [];
     this.popups = [];
     this.orbitalAngle = 0;
@@ -352,6 +353,7 @@ export class GameEngine {
     this.shards = [];
     this.kanjiBursts = [];
     this.afterimages = [];
+    this.enemyAfterimages = [];
     this.pickups = [];
     this.popups = [];
     this.bossRef = null;
@@ -847,6 +849,7 @@ export class GameEngine {
     let best = null;
     let bestDist = maxRange;
     for (const e of this.enemies) {
+      if (e.untargetable) continue;
       const d = dist(x, y, e.x, e.y) - e.radius;
       if (d < bestDist) {
         bestDist = d;
@@ -1640,8 +1643,10 @@ export class GameEngine {
       skillTimer: 0,
       skillMaxTimer: 0,
       whirlHitCd: 0,
+      afterimageCd: 0,
       inkTrailTimer: 0,
       stealthAlpha: 1,
+      untargetable: false,
       lesson,
       telegraph: 0,
       dashVx: 0,
@@ -1832,28 +1837,86 @@ export class GameEngine {
               this.damagePlayer(Math.round(e.dmg * 0.88), `${e.name} · 鬼将旋风斩`);
               if (this.state === 'gameover') return;
             }
-            if (Math.random() < 0.35) {
-              this.spawnParticles(e.x + rand(-68, 68), e.y + rand(-68, 68), 1, '#D63324', 140);
+            // Spawn rapid spinning crimson afterimages & swirling sumi-ink wind droplets!
+            e.afterimageCd = (e.afterimageCd || 0) - dt;
+            if (e.afterimageCd <= 0) {
+              e.afterimageCd = 0.065;
+              if (this.enemyAfterimages.length > 24) this.enemyAfterimages.shift();
+              this.enemyAfterimages.push({
+                x: e.x,
+                y: e.y,
+                kind: e.kind,
+                faceDir: (Math.floor(e.spin * 1.4) % 2 === 0) ? 1 : -1,
+                alpha: 0.62,
+                color: '#C92418',
+              });
+            }
+            if (Math.random() < 0.45) {
+              const pa = e.spin * 1.2 + rand(-0.4, 0.4);
+              this.spawnParticles(e.x + Math.cos(pa) * 95, e.y + Math.sin(pa) * 95, 1, Math.random() < 0.5 ? '#141210' : '#D63324', 185, pa + Math.PI * 0.5, true);
             }
             if (e.skillTimer <= 0) {
               e.skillState = null;
               e.whirlPrecisionDodged = false;
             }
           } else if (e.skillState === 'iaido_windup') {
+            // Beat 1: Crouching hand-on-hilt stance -> burst into ink shadows and vanish!
             e.vx *= 0.72;
             e.vy *= 0.72;
-            e.stealthAlpha = Math.max(0.28, e.skillTimer / Math.max(0.01, e.skillMaxTimer));
+            e.stealthAlpha = 1;
+            e.untargetable = false;
             if (e.skillTimer <= 0) {
-              e.skillState = 'iaido_recover';
-              e.skillMaxTimer = 0.45;
-              e.skillTimer = 0.45;
+              e.skillState = 'iaido_vanish';
+              e.skillMaxTimer = Math.max(0.36, e.iaidoVanishDur || 0.46);
+              e.skillTimer = e.skillMaxTimer;
+              e.stealthAlpha = 0;
+              e.untargetable = true;
+              this.spawnParticles(e.x, e.y, 20, '#141210', 260, null, true);
+              this.spawnParticles(e.x, e.y, 10, '#E8261C', 220, null, true);
+              this.enemyAfterimages.push({ x: e.x, y: e.y, kind: e.kind, faceDir: e.faceDir, alpha: 0.72, color: '#161312' });
+            }
+          } else if (e.skillState === 'iaido_vanish') {
+            // Beat 2: Invisible inside ink shadow while crimson blade-lines tighten across the courtyard!
+            e.vx = 0;
+            e.vy = 0;
+            e.stealthAlpha = 0;
+            e.untargetable = true;
+            if (e.skillTimer <= 0) {
+              // Beat 3: Teleport behind/beside player in dramatic sheathing follow-through pose!
+              const oldX = e.x;
+              const oldY = e.y;
+              const blinkAng = Math.atan2(p.y - oldY, p.x - oldX);
+              const targetX = clamp(p.x + Math.cos(blinkAng) * 168, 92, ARENA_W - 92);
+              const targetY = clamp(p.y + Math.sin(blinkAng) * 168, 110, ARENA_H - 92);
+              for (let k = 1; k <= 4; k++) {
+                const u = k / 5;
+                if (this.enemyAfterimages.length > 24) this.enemyAfterimages.shift();
+                this.enemyAfterimages.push({
+                  x: oldX + (targetX - oldX) * u,
+                  y: oldY + (targetY - oldY) * u,
+                  kind: e.kind,
+                  faceDir: targetX >= p.x ? -1 : 1,
+                  alpha: 0.25 + u * 0.45,
+                  color: '#1A1414',
+                });
+              }
+              e.x = targetX;
+              e.y = targetY;
+              e.faceDir = p.x >= e.x ? 1 : -1;
               e.stealthAlpha = 1;
-              e.squash = 1.25;
+              e.untargetable = false;
+              e.skillState = 'iaido_recover';
+              e.skillMaxTimer = 0.56;
+              e.skillTimer = 0.56;
+              e.squash = 1.28;
+              this.spawnParticles(e.x, e.y, 16, '#141210', 220, null, true);
+              this.spawnParticles(e.x, e.y, 10, '#E8261C', 240, null, true);
             }
           } else if (e.skillState === 'iaido_recover') {
             e.vx *= 0.8;
             e.vy *= 0.8;
             e.stealthAlpha = 1;
+            e.untargetable = false;
             if (e.skillTimer <= 0) e.skillState = null;
           }
         } else if (e.dashActive > 0) {
@@ -2044,8 +2107,8 @@ export class GameEngine {
       e.kbx *= Math.pow(0.045, dt);
       e.kby *= Math.pow(0.045, dt);
 
-      // Contact damage to player
-      if (contactCanHit && dist(e.x, e.y, p.x, p.y) < contactRadius) {
+      // Contact damage to player (skip while Boss is vanished in ink shadow!)
+      if (!e.untargetable && contactCanHit && dist(e.x, e.y, p.x, p.y) < contactRadius) {
         if (charging && p.invuln <= 0) e.chargeResolved = true;
         this.damagePlayer(practiceBull ? 5 : e.dmg, charging ? `${e.name} · 冲锋` : e.name);
         if (this.state === 'gameover') return;
@@ -2123,10 +2186,15 @@ export class GameEngine {
     if (!e || e.hp <= 0 || !this.player) return;
     const p = this.player;
     const rage = e.hp < e.maxHp * 0.5;
-    const windup = rage ? 0.76 : 0.88;
+    const crouchDur = rage ? 0.34 : 0.40;
+    const vanishDur = rage ? 0.44 : 0.48;
+    const totalWindup = crouchDur + vanishDur;
     e.skillState = 'iaido_windup';
-    e.skillMaxTimer = windup;
-    e.skillTimer = windup;
+    e.skillMaxTimer = crouchDur;
+    e.skillTimer = crouchDur;
+    e.iaidoVanishDur = vanishDur;
+    e.stealthAlpha = 1;
+    e.untargetable = false;
     e.telegraph = 0;
     e.dashActive = 0;
     this.spawnKanjiBurst(e.x, e.y - 54, '闪', '#E8261C', 40);
@@ -2142,8 +2210,8 @@ export class GameEngine {
         y1: p.y - Math.sin(a) * halfLen,
         x2: p.x + Math.cos(a) * halfLen,
         y2: p.y + Math.sin(a) * halfLen,
-        timer: windup,
-        maxTimer: windup,
+        timer: totalWindup,
+        maxTimer: totalWindup,
         flashTimer: 0,
         width: 24,
         dmg: Math.round(e.dmg * 1.15),
@@ -2289,7 +2357,7 @@ export class GameEngine {
   }
 
   damageEnemy(e, dmg, isCrit, kbx = 0, kby = 0, fromExplosion = false, weaponId) {
-    if (e.hp <= 0 || (e.lesson && this.dodgePracticeTime > 0)) return;
+    if (e.hp <= 0 || e.untargetable || (e.lesson && this.dodgePracticeTime > 0)) return;
     if (weaponId) {
       this.weaponDamage.set(weaponId, (this.weaponDamage.get(weaponId) || 0) + Math.min(e.hp, dmg));
     }
@@ -2929,6 +2997,10 @@ export class GameEngine {
     for (let i = this.afterimages.length - 1; i >= 0; i--) {
       this.afterimages[i].alpha -= dt * 3.6;
       if (this.afterimages[i].alpha <= 0) this.afterimages.splice(i, 1);
+    }
+    for (let i = this.enemyAfterimages.length - 1; i >= 0; i--) {
+      this.enemyAfterimages[i].alpha -= dt * 2.8;
+      if (this.enemyAfterimages[i].alpha <= 0) this.enemyAfterimages.splice(i, 1);
     }
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
