@@ -138,6 +138,16 @@ export class GameEngine {
     this.mythicWave = 3 + Math.floor(Math.random() * 5);
     this.mythicOffered = false;
     this.reactionDamageTotal = 0;
+
+    // Feature 5: East Bell Tower Greed Challenge
+    this.bellChallengeArmed = false;
+    this.bellChallengeActive = false;
+    this.bellShopDiscount = 0;
+
+    // Feature 6: Combat Flow Kill-Streak & Low-HP Heartbeat
+    this.killStreak = 0;
+    this.killStreakTimer = 0;
+    this.heartbeatTimer = 0;
   }
 
   startNewRun(charId = this.selectedCharId, { intro = false } = {}) {
@@ -370,6 +380,14 @@ export class GameEngine {
     this.lifestealCd = 0;
     this.globalReactionCd = 0;
     this.blossomCd = 0;
+    this.killStreak = 0;
+    this.killStreakTimer = 0;
+    this.heartbeatTimer = 0.25;
+
+    // Feature 5: Activate armed East Bell Tower Greed Challenge for this wave!
+    const bellActive = Boolean(this.bellChallengeArmed && !shrineFight);
+    this.bellChallengeActive = bellActive;
+    this.bellChallengeArmed = false;
 
     // Immediate opening encirclement wave (intense right from second 1!)
     const openingLesson = this.intro && waveNum === 1;
@@ -397,12 +415,24 @@ export class GameEngine {
       this.queueEnemySpawn('boss', shrineFight ? ARENA_W * .33 : bx, shrineFight ? 232 : 185);
     }
 
+    // Feature 5: Spawn gilded Bounty Elite(s) near East Bell Tower when bell challenge is active!
+    if (bellActive) {
+      const bountyCount = waveNum >= 6 ? 2 : 1;
+      for (let i = 0; i < bountyCount; i++) {
+        const bx = ARENA_W - 180;
+        const by = bountyCount === 1 ? ARENA_H * 0.44 : 250 + i * 320;
+        this.queueEnemySpawn('elite', bx, by, false, { bounty: true });
+      }
+      sound.templeBell();
+    }
+
     this.state = 'playing';
     sound.taiko(cfg.isBoss || cfg.isElite);
     this.cb.onPhaseChange?.('playing');
     this.cb.onHudDirty?.(true);
     if (openingLesson) this.cb.onBanner?.('精准闪避练习 · 等牛妖冲近，再向侧面闪');
-    if (shrineFight) this.cb.onBanner?.('无相睁眼 · 击破古佛，方能归来');
+    else if (shrineFight) this.cb.onBanner?.('无相睁眼 · 击破古佛，方能归来');
+    else if (bellActive) this.cb.onBanner?.('东楼钟鸣 · 鎏金赏金鬼将现身！（击杀爆赏金 · 下波货架七五折）');
   }
 
   triggerDash() {
@@ -654,6 +684,23 @@ export class GameEngine {
     this.globalReactionCd = Math.max(0, (this.globalReactionCd || 0) - simDt);
     this.blossomCd = Math.max(0, (this.blossomCd || 0) - simDt);
 
+    // Feature 6: Decay kill-streak window & pulse low-HP heartbeat when < 30% HP
+    if (this.killStreakTimer > 0) {
+      this.killStreakTimer = Math.max(0, this.killStreakTimer - dt);
+      if (this.killStreakTimer <= 0) this.killStreak = 0;
+    }
+    if (this.player && this.player.hp > 0 && this.player.hp / this.player.maxHp < 0.30) {
+      this.heartbeatTimer -= dt;
+      if (this.heartbeatTimer <= 0) {
+        const ratio = this.player.hp / this.player.maxHp;
+        const intensity = clamp((0.30 - ratio) / 0.30, 0.35, 1);
+        sound.heartbeat(intensity);
+        this.heartbeatTimer = 0.72 + (ratio / 0.30) * 0.32;
+      }
+    } else {
+      this.heartbeatTimer = 0.15;
+    }
+
     // Mid-wave Ink Beast Surge at 50% wave time (Wave 2+)
     if (this.shrineTrial !== 'active' && !this.midWaveSurgeDone && this.wave >= 2 && this.waveTimeLeft <= this.waveDuration * 0.5) {
       this.midWaveSurgeDone = true;
@@ -820,6 +867,8 @@ export class GameEngine {
 
   fireWeapon(w, def, effRange) {
     this.attackCounter++;
+    w.attackCount = (w.attackCount || 0) + 1;
+    const isEvo = w.tier >= 4;
     const hasDouble = this.mutations.has('double_shot');
     const extraProj = (this.computedStats.extraProj || 0) + (hasDouble ? 1 : 0);
 
@@ -832,8 +881,26 @@ export class GameEngine {
       w.kick = 22;
       w.flash = 1;
       w.swingDir *= -1;
-      sound.slash();
+      sound.slash(this.killStreak);
       this.performMeleeArc(w, def, effRange);
+      // Tier-4 Evolution 【断水破空】: every 3rd swing unleashes a giant piercing moon-crescent wave!
+      if (isEvo && w.attackCount % 3 === 0) {
+        this.spawnPlayerProjectile(w.wx, w.wy, w.angle, {
+          speed: 560,
+          radius: 22,
+          damage: def.baseDamage * 1.15,
+          tier: w.tier,
+          critBonus: def.critBonus + 0.08,
+          knockback: 180,
+          weaponId: w.id,
+          color: '#EAB844',
+          life: 0.95,
+          pierce: 6,
+          shape: 'crescent',
+          evoScale: 1.55,
+        });
+        this.spawnParticles(w.wx, w.wy, 8, '#EAB844', 240, w.angle, true);
+      }
       // Double-shot synergy for melee: launch a flying vermilion ink crescent!
       if (hasDouble) {
         this.spawnPlayerProjectile(w.wx, w.wy, w.angle, {
@@ -853,8 +920,25 @@ export class GameEngine {
     } else if (def.type === 'melee_thrust') {
       w.kick = 28;
       w.flash = 1;
-      sound.slash();
+      sound.slash(this.killStreak);
       this.performMeleeThrust(w, def, effRange);
+      // Tier-4 Evolution 【破军穿云】: every thrust launches a piercing golden gale lance!
+      if (isEvo) {
+        this.spawnPlayerProjectile(w.wx, w.wy, w.angle, {
+          speed: 740,
+          radius: 8,
+          damage: def.baseDamage * 0.85,
+          tier: w.tier,
+          critBonus: def.critBonus + 0.06,
+          knockback: 150,
+          weaponId: w.id,
+          color: '#EAB844',
+          life: 0.72,
+          pierce: 5,
+          shape: 'needle',
+          evoScale: 1.35,
+        });
+      }
       if (hasDouble) {
         this.spawnPlayerProjectile(w.wx, w.wy, w.angle, {
           speed: 660,
@@ -873,23 +957,26 @@ export class GameEngine {
     } else if (def.type === 'boomerang') {
       w.kick = 14;
       w.flash = 0.85;
-      sound.slash();
+      sound.slash(this.killStreak);
       const total = 1 + extraProj;
       const share = getExtraProjDamageShare(extraProj);
       for (let i = 0; i < total; i++) {
         const spread = total === 1 ? 0 : (i - (total - 1) / 2) * 0.16;
+        // Tier-4 Evolution 【乾坤悬绞】: hovers & shreds at apex for ~1.2s before boomeranging back!
         this.spawnPlayerProjectile(w.wx, w.wy, w.angle + spread, {
           speed: def.projSpeed,
-          radius: def.projRadius,
+          radius: isEvo ? def.projRadius + 3 : def.projRadius,
           damage: def.baseDamage * share,
           tier: w.tier,
           critBonus: def.critBonus,
           knockback: def.knockback,
           weaponId: w.id,
           color: def.color,
-          life: 1.35,
+          life: isEvo ? 2.45 : 1.35,
           pierce: 99,
           boomerang: true,
+          hoverSpin: isEvo,
+          evoScale: isEvo ? 1.28 : 1,
           shape: 'chakram',
         });
       }
@@ -898,22 +985,31 @@ export class GameEngine {
       w.kick = def.id === 'flintlock' ? -12 : -7;
       w.flash = 1;
       sound.shoot(def.id === 'talisman' ? 1.35 : def.id === 'staff' ? 0.75 : 1.0, def.id === 'flintlock' || def.id === 'staff');
-      const total = 1 + extraProj;
+      // Tier-4 Evolutions: Flintlock 【三连赤炎箭】(3-bolt fan, pierce 2) & Talisman 【连环镇魂符】(every 3rd cast fires 3)
+      const isFlintEvo = def.id === 'flintlock' && isEvo;
+      const isTalismanEvo = def.id === 'talisman' && isEvo && w.attackCount % 3 === 0;
+      const isStaffEvo = def.id === 'staff' && isEvo;
+      const evoBonusProj = (isFlintEvo || isTalismanEvo) ? 2 : 0;
+      const total = 1 + extraProj + evoBonusProj;
       const share = getExtraProjDamageShare(extraProj);
+      const spreadStep = isTalismanEvo ? 0.22 : 0.14;
       for (let i = 0; i < total; i++) {
-        const spread = total === 1 ? 0 : (i - (total - 1) / 2) * 0.14;
+        const spread = total === 1 ? 0 : (i - (total - 1) / 2) * spreadStep;
         this.spawnPlayerProjectile(w.wx, w.wy, w.angle + spread, {
           speed: def.projSpeed,
           radius: def.projRadius,
-          damage: def.baseDamage * share,
+          damage: def.baseDamage * share * (isFlintEvo ? 0.72 : 1),
           tier: w.tier,
           critBonus: def.critBonus,
           knockback: def.knockback,
           weaponId: w.id,
           color: def.color,
           life: effRange / def.projSpeed + 0.15,
+          pierce: isFlintEvo ? 2 : 0,
           homing: def.homing || 0,
           splashRadius: def.splashRadius || 0,
+          clusterSplit: isStaffEvo,
+          evoScale: isEvo ? 1.18 : 1,
           shape: def.id === 'talisman' ? 'talisman' : def.id === 'staff' ? 'orb' : 'slug',
         });
       }
@@ -1066,6 +1162,10 @@ export class GameEngine {
       homing: (opts.homing || 0) + (hasHoming ? 5.8 : 0),
       splashRadius: opts.splashRadius || 0,
       boomerang: Boolean(opts.boomerang),
+      hoverSpin: Boolean(opts.hoverSpin),
+      spinTick: 0,
+      clusterSplit: Boolean(opts.clusterSplit),
+      evoScale: opts.evoScale || 1,
       isSplit: Boolean(opts.isSplit),
       shape: opts.shape || 'slug',
       hitIds: new Set(),
@@ -1126,18 +1226,29 @@ export class GameEngine {
       pr.trail.push({ x: pr.x, y: pr.y });
       if (pr.trail.length > 7) pr.trail.shift();
 
-      // Boomerang return curve
-      if (pr.boomerang && pr.age > 0.45) {
-        const angToP = Math.atan2(this.player.y - pr.y, this.player.x - pr.x);
-        pr.vx += Math.cos(angToP) * 1450 * dt;
-        pr.vy += Math.sin(angToP) * 1450 * dt;
-        const spd = Math.hypot(pr.vx, pr.vy);
-        if (spd > pr.speed * 1.15) {
-          pr.vx = (pr.vx / spd) * pr.speed * 1.15;
-          pr.vy = (pr.vy / spd) * pr.speed * 1.15;
-        }
-        if (pr.age > 0.7 && dist(pr.x, pr.y, this.player.x, this.player.y) < 28) {
-          pr.life = 0;
+      // Boomerang return curve (with Tier-4 【乾坤悬绞】 hover-shred apex!)
+      if (pr.boomerang) {
+        if (pr.hoverSpin && pr.age >= 0.42 && pr.age < 1.62) {
+          pr.vx *= Math.pow(0.03, dt);
+          pr.vy *= Math.pow(0.03, dt);
+          pr.spinTick = (pr.spinTick || 0) + dt;
+          if (pr.spinTick >= 0.18) {
+            pr.spinTick -= 0.18;
+            pr.hitIds.clear();
+            this.spawnParticles(pr.x, pr.y, 4, '#EAB844', 150);
+          }
+        } else if (pr.age > (pr.hoverSpin ? 1.62 : 0.45)) {
+          const angToP = Math.atan2(this.player.y - pr.y, this.player.x - pr.x);
+          pr.vx += Math.cos(angToP) * 1450 * dt;
+          pr.vy += Math.sin(angToP) * 1450 * dt;
+          const spd = Math.hypot(pr.vx, pr.vy);
+          if (spd > pr.speed * 1.15) {
+            pr.vx = (pr.vx / spd) * pr.speed * 1.15;
+            pr.vy = (pr.vy / spd) * pr.speed * 1.15;
+          }
+          if (pr.age > (pr.hoverSpin ? 1.85 : 0.7) && dist(pr.x, pr.y, this.player.x, this.player.y) < 28) {
+            pr.life = 0;
+          }
         }
       }
 
@@ -1195,7 +1306,10 @@ export class GameEngine {
       }
 
       if (hitWall || pr.life <= 0) {
-        if (pr.splashRadius > 0) this.triggerExplosion(pr.x, pr.y, pr.splashRadius, pr.dmg * 0.7, '#D63324', pr.weaponId);
+        if (pr.splashRadius > 0) {
+          this.triggerExplosion(pr.x, pr.y, pr.splashRadius, pr.dmg * 0.7, '#D63324', pr.weaponId);
+          if (pr.clusterSplit && !pr.isSplit) this.spawnClusterEmbers(pr);
+        }
         if (this.mutations.has('split_ink') && !pr.isSplit && !pr.boomerang) {
           this.spawnSplitInk(pr);
         }
@@ -1217,6 +1331,10 @@ export class GameEngine {
 
           if (pr.splashRadius > 0) {
             this.triggerExplosion(pr.x, pr.y, pr.splashRadius, pr.dmg * 0.65, '#D63324', pr.weaponId);
+            if (pr.clusterSplit && !pr.isSplit) {
+              pr.clusterSplit = false; // Trigger cluster burst once per parent orb
+              this.spawnClusterEmbers(pr, e.uid);
+            }
           }
 
           if (this.mutations.has('split_ink') && !pr.isSplit && !pr.boomerang) {
@@ -1269,6 +1387,44 @@ export class GameEngine {
         age: 0,
       };
       this.projectiles.push(child);
+    }
+  }
+
+  // Tier-4 Staff Evolution 【丹火九环爆】: spawns 4 radial mini explosive embers around blast
+  spawnClusterEmbers(parentProj, ignoreEnemyUid = null) {
+    if (this.projectiles.length > 260) return;
+    const baseAng = Math.random() * Math.PI * 0.5;
+    for (let k = 0; k < 4; k++) {
+      const ang = baseAng + (k / 4) * Math.PI * 2;
+      this.projectiles.push({
+        x: parentProj.x,
+        y: parentProj.y,
+        vx: Math.cos(ang) * 290,
+        vy: Math.sin(ang) * 290,
+        speed: 290,
+        radius: 6,
+        dmg: Math.max(6, Math.round(parentProj.dmg * 0.42)),
+        isCrit: false,
+        knockback: 75,
+        weaponId: parentProj.weaponId,
+        color: '#FF7B29',
+        life: 0.42,
+        maxLife: 0.42,
+        pierce: 0,
+        bounces: 0,
+        homing: 0,
+        splashRadius: 42,
+        boomerang: false,
+        hoverSpin: false,
+        spinTick: 0,
+        clusterSplit: false,
+        evoScale: 0.78,
+        isSplit: true,
+        shape: 'orb',
+        hitIds: new Set(ignoreEnemyUid ? [ignoreEnemyUid] : []),
+        trail: [],
+        age: 0,
+      });
     }
   }
 
@@ -1395,13 +1551,13 @@ export class GameEngine {
       const m = this.spawnMarkers[i];
       m.timer -= dt;
       if (m.timer <= 0) {
-        this.spawnEnemy(m.kind, m.x, m.y, m.lesson);
+        this.spawnEnemy(m.kind, m.x, m.y, m.lesson, m.opts);
         this.spawnMarkers.splice(i, 1);
       }
     }
   }
 
-  queueEnemySpawn(kind, forceX = null, forceY = null, lesson = false) {
+  queueEnemySpawn(kind, forceX = null, forceY = null, lesson = false, opts = null) {
     let x = forceX;
     let y = forceY;
     if (x === null || y === null) {
@@ -1412,10 +1568,10 @@ export class GameEngine {
       }
     }
     const delay = kind === 'boss' ? 1.1 : 0.72;
-    this.spawnMarkers.push({ kind, x, y, timer: delay, maxTimer: delay, lesson });
+    this.spawnMarkers.push({ kind, x, y, timer: delay, maxTimer: delay, lesson, opts });
   }
 
-  spawnEnemy(kind, x, y, lesson = false) {
+  spawnEnemy(kind, x, y, lesson = false, opts = null) {
     const cfg = this.waveCfg;
     const templates = {
       imp:     { name: '噬墨妖猫', hp: 30,   speed: 142, radius: 17, dmg: 9,  gold: 2, xp: 5,   shape: 'diamond' },
@@ -1437,12 +1593,14 @@ export class GameEngine {
     const dirHpMult = (kind === 'boss' || kind === 'elite')
       ? Math.max(0.95, 0.45 + (dm.hpScale || 1) * 0.55)
       : (dm.hpScale || 1);
+    const isBounty = Boolean(opts?.bounty && kind === 'elite');
     const bossScale = kind === 'boss' ? (cfg.bossHpScale || 1.0) : 1.0;
-    const scaledHp = Math.max(8, Math.round(t.hp * bossScale * cfg.hpMult * dirHpMult));
+    const scaledHp = Math.max(8, Math.round(t.hp * bossScale * cfg.hpMult * dirHpMult * (isBounty ? 1.18 : 1.0)));
     const e = {
       uid: this.nextUid++,
       kind,
-      name: t.name,
+      name: isBounty ? '鎏金赏金鬼将' : t.name,
+      bountyElite: isBounty,
       shrineBoss,
       shrineCastCount: 0,
       x,
@@ -1455,7 +1613,7 @@ export class GameEngine {
       hp: scaledHp,
       maxHp: scaledHp,
       speed: (t.speed + Math.min(55, this.wave * 4.5)) * (cfg.speedMult || 1) * (dm.speedMult || 1),
-      dmg: Math.round(t.dmg * cfg.dmgMult),
+      dmg: Math.round(t.dmg * cfg.dmgMult * (isBounty ? 1.12 : 1.0)),
       gold: Math.max(1, Math.round(t.gold * (cfg.goldMult || 1))),
       xp: t.xp,
       shape: t.shape,
@@ -1877,6 +2035,12 @@ export class GameEngine {
     const idx = this.enemies.indexOf(e);
     if (idx !== -1) this.enemies.splice(idx, 1);
     this.totalKills++;
+    // Feature 6: Combat flow kill-streak tracking + extra golden sparks on rapid streaks
+    this.killStreak = (this.killStreak || 0) + 1;
+    this.killStreakTimer = 2.4;
+    if (this.killStreak >= 6) {
+      this.spawnParticles(e.x, e.y, Math.min(10, 4 + Math.floor(this.killStreak / 3)), '#F7C12D', 260, hitAngle, true);
+    }
     if (e.shrineBoss && idx !== -1 && this.shrineTrial === 'active') {
       this.shrineTrial = 'cleared';
       this.hazards = [];
@@ -1965,16 +2129,45 @@ export class GameEngine {
       }
     } else if (e.kind === 'elite') {
       this.addCameraImpact(7.5, 1.024, 0.04, true);
-      this.spawnKanjiBurst(e.x, e.y - 24, '诛', '#D6281A', 46);
-      sound.taiko(true);
-      if (this.player) {
-        this.pickups.push({
-          type: 'heal',
-          x: e.x + rand(-12, 12),
-          y: e.y + rand(-12, 12),
-          value: Math.round(14 + this.player.maxHp * 0.14),
-          magnet: false,
-        });
+      if (e.bountyElite) {
+        // Feature 5: Gilded Bounty Elite kill reward — massive gold burst + healing gourd + '赏' gold stamp!
+        const bountyGold = 55 + this.wave * 12;
+        const perCoin = Math.max(6, Math.round(bountyGold / 6));
+        for (let g = 0; g < 6; g++) {
+          this.pickups.push({
+            type: 'gold',
+            x: e.x + rand(-28, 28),
+            y: e.y + rand(-28, 28),
+            value: perCoin,
+            xp: 0,
+            magnet: false,
+          });
+        }
+        this.slashes.push({ type: 'ring', x: e.x, y: e.y, maxRadius: 155, fromCenter: true, alpha: 1, color: '#F7C12D' });
+        this.spawnParticles(e.x, e.y, 24, '#F7C12D', 310, hitAngle, true);
+        this.spawnKanjiBurst(e.x, e.y - 26, '赏', '#F7C12D', 54);
+        sound.fanfare();
+        if (this.player) {
+          this.pickups.push({
+            type: 'heal',
+            x: e.x + rand(-12, 12),
+            y: e.y + rand(-12, 12),
+            value: Math.round(18 + this.player.maxHp * 0.16),
+            magnet: false,
+          });
+        }
+      } else {
+        this.spawnKanjiBurst(e.x, e.y - 24, '诛', '#D6281A', 46);
+        sound.taiko(true);
+        if (this.player) {
+          this.pickups.push({
+            type: 'heal',
+            x: e.x + rand(-12, 12),
+            y: e.y + rand(-12, 12),
+            value: Math.round(14 + this.player.maxHp * 0.14),
+            magnet: false,
+          });
+        }
       }
     } else if (e.kind === 'brute') {
       this.addCameraImpact(2.6, 1.008, 0, false);
@@ -2423,6 +2616,14 @@ export class GameEngine {
       return;
     }
 
+    // Feature 5: Completing a Bell Tower Greed Wave grants 25% off the entire upcoming shop shelf!
+    if (this.bellChallengeActive) {
+      this.bellShopDiscount = 0.25;
+      this.bellChallengeActive = false;
+    } else {
+      this.bellShopDiscount = 0;
+    }
+
     this.rerollCount = 0;
     this.rollShop(true);
     if (this.intro && this.wave === 1) {
@@ -2539,7 +2740,19 @@ export class GameEngine {
     }
   }
 
+  // Feature 5: Risk of Rain 2 East Bell Tower Greed Challenge toggle in shop
+  toggleBellChallenge() {
+    if (this.state !== 'shop') return false;
+    this.bellChallengeArmed = !this.bellChallengeArmed;
+    if (this.bellChallengeArmed) sound.templeBell();
+    else sound.stamp();
+    return this.bellChallengeArmed;
+  }
+
   generateShopOffer(slotIndex) {
+    const disc = 1 - (this.bellShopDiscount || 0);
+    const discounted = disc < 0.999;
+
     // Hidden Mythic Easter Egg (~1/50 runs): spawns 太古朱砂印 once in slot 3!
     if (slotIndex === 3 && this.mythicRun && !this.mythicOffered && this.wave >= this.mythicWave && !this.ownedItems.includes(MYTHIC_RELIC.id)) {
       this.mythicOffered = true;
@@ -2548,7 +2761,8 @@ export class GameEngine {
         itemId: MYTHIC_RELIC.id,
         tier: 4,
         mythic: true,
-        cost: MYTHIC_RELIC.cost,
+        cost: Math.max(1, Math.round(MYTHIC_RELIC.cost * disc)),
+        discounted,
         locked: false,
         sold: false,
       };
@@ -2557,7 +2771,7 @@ export class GameEngine {
     const roll = Math.random();
     const unownedMuts = MUTATION_LIST.filter((m) => !this.mutations.has(m.id));
     // Brotato-faithful wave inflation: affordable early, juicy 140~290g T3/T4 chase items in late waves!
-    const priceCurve = (base) => Math.round((base + this.wave * 1.5) * (1 + (this.wave - 1) * 0.10));
+    const priceCurve = (base) => Math.max(1, Math.round((base + this.wave * 1.5) * (1 + (this.wave - 1) * 0.10) * disc));
 
     // Guarantee weapons in slot 0 (and frequently slot 1) while leaving rich item slots when 6 weapons are full
     const needWeapons = this.weapons.length < 6;
@@ -2579,6 +2793,7 @@ export class GameEngine {
         weaponId: wDef.id,
         tier,
         cost: priceCurve(getWeaponTierCost(wDef, tier)),
+        discounted,
         locked: false,
         sold: false,
       };
@@ -2592,6 +2807,7 @@ export class GameEngine {
         mutationId: mut.id,
         tier: 3,
         cost: priceCurve(mut.shopCost + 24),
+        discounted,
         locked: false,
         sold: false,
       };
@@ -2606,6 +2822,7 @@ export class GameEngine {
       itemId: item.id,
       tier,
       cost: priceCurve(baseItemCost),
+      discounted,
       locked: false,
       sold: false,
     };

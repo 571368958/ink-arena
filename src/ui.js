@@ -85,6 +85,7 @@ export class UIController {
       bossName: document.getElementById('boss-name'),
       bossHpFill: document.getElementById('boss-hp-fill'),
       surgeBanner: document.getElementById('surge-banner'),
+      lowHpVignette: document.getElementById('low-hp-vignette'),
       goldText: document.getElementById('gold-text'),
       hudSynergies: document.getElementById('hud-synergies'),
       hudWeapons: document.getElementById('hud-weapons'),
@@ -123,6 +124,10 @@ export class UIController {
       btnNextWave: document.getElementById('btn-next-wave'),
       nextWaveNum: document.getElementById('next-wave-num'),
       shopCards: document.getElementById('shop-cards'),
+      shelfDiscountBadge: document.getElementById('shelf-discount-badge'),
+      bellChallengeBox: document.getElementById('bell-challenge-box'),
+      bellChallengeDesc: document.getElementById('bell-challenge-desc'),
+      btnBellChallenge: document.getElementById('btn-bell-challenge'),
       shrine: document.querySelector('.shrine'),
       shrinePhase: document.getElementById('shrine-phase'),
       shrineHint: document.getElementById('shrine-hint'),
@@ -225,6 +230,11 @@ export class UIController {
 
     this.el.btnNextWave.addEventListener('click', () => {
       this.engine.startWave(this.engine.wave + 1);
+    });
+
+    this.el.btnBellChallenge?.addEventListener('click', () => {
+      this.engine.toggleBellChallenge();
+      this.renderShop();
     });
 
     this.el.btnEndless.addEventListener('click', () => {
@@ -476,6 +486,11 @@ export class UIController {
     this.el.screenPause.classList.add('hidden');
     this.el.screenEnd.classList.add('hidden');
 
+    if (phase !== 'playing' && this.el.lowHpVignette) {
+      this.el.lowHpVignette.classList.remove('is-low-hp');
+      this.el.lowHpVignette.style.setProperty('--low-hp-tension', '0');
+    }
+
     if (phase === 'title') {
       this.engine.state = 'title';
       this.el.hud.classList.add('hidden');
@@ -536,6 +551,15 @@ export class UIController {
     }
 
     this.el.mingSeal.classList.toggle('low-hp', p.hp / p.maxHp < 0.3);
+
+    // Feature 6: Low-HP Pulsing Sumi-Ink & Crimson Blood Vignette
+    if (this.el.lowHpVignette) {
+      const hpRatio = p.maxHp > 0 ? p.hp / p.maxHp : 1;
+      const isLow = e.state === 'playing' && p.hp > 0 && hpRatio < 0.30;
+      const tension = isLow ? Math.max(0.28, Math.min(1, (0.30 - hpRatio) / 0.30)) : 0;
+      this.el.lowHpVignette.classList.toggle('is-low-hp', isLow);
+      this.el.lowHpVignette.style.setProperty('--low-hp-tension', tension.toFixed(3));
+    }
 
     // 2. XP & Dash Cooldown Progress Bar (Desktop HUD + Mobile Radial Seal)
     this.el.lvlText.textContent = `境·${toChineseNum(e.level)}`;
@@ -605,8 +629,9 @@ export class UIController {
       const w = e.weapons[i];
       if (w) {
         const def = WEAPONS[w.id];
+        const evoTip = w.tier >= 4 && def.tier4Evo ? ` · ★超武「${def.tier4Evo.name}」${def.tier4Evo.desc}` : '';
         html += `
-          <div class="hud-weapon-slot tier-${w.tier}" title="${def.name} (${TIER_NAMES[w.tier]})">
+          <div class="hud-weapon-slot tier-${w.tier}" title="${def.name} (${TIER_NAMES[w.tier]})${evoTip}">
             <span class="weapon-glyph">${def.glyph}</span>
             <span class="weapon-tier-tag">${TIER_ROMAN[w.tier]}</span>
           </div>
@@ -719,6 +744,22 @@ export class UIController {
     this.el.btnReroll.disabled = e.gold < rrCost;
     this.el.nextWaveNum.textContent = `${e.wave + 1}`;
 
+    // Feature 5: East Bell Tower Greed Challenge UI & Active 25% Discount Badge
+    if (this.el.shelfDiscountBadge) {
+      this.el.shelfDiscountBadge.classList.toggle('hidden', !(e.bellShopDiscount > 0));
+    }
+    if (this.el.bellChallengeBox && this.el.btnBellChallenge) {
+      const armed = Boolean(e.bellChallengeArmed);
+      const nextCount = e.wave + 1 >= 6 ? 2 : 1;
+      this.el.bellChallengeBox.classList.toggle('is-armed', armed);
+      if (this.el.bellChallengeDesc) {
+        this.el.bellChallengeDesc.textContent = armed
+          ? `已鸣钟！第 ${e.wave + 1} 波东院将现身 ${nextCount} 名鎏金赏金鬼将（击杀爆赏金 + 下一货架全品七五折）`
+          : `下波东院额外现身 ${nextCount} 名鎏金赏金鬼将 · 击杀爆巨额魂印，且下一次货架全品七五折`;
+      }
+      this.el.btnBellChallenge.textContent = armed ? '✓ 钟鸣已起（取消）' : '鸣钟请劫';
+    }
+
     // 4 Shop Shelf Cards
     this.el.shopCards.innerHTML = '';
     e.shopSlots.forEach((slot, idx) => {
@@ -758,11 +799,15 @@ export class UIController {
           const action = synergy.activeTier < 0 ? '激活' : '提升';
           return [`购入后${action}${tag}羁绊 · ${synergy.count + 1} 件`];
         }) : [];
+        const evoPreview = (slot.tier >= 4 || (mergeTarget && slot.tier === 3)) && def.tier4Evo
+          ? `<div class="evo-line">★ 绝世超武「${def.tier4Evo.name}」：${def.tier4Evo.desc}</div>`
+          : '';
         headerHtml = `<span>兵器 · ${TIER_NAMES[slot.tier]}</span> ${def.tags.map((t) => `<span class="tag-pill">${t}</span>`).join('')}`;
         nameHtml = `${def.name} ${TIER_ROMAN[slot.tier]}`;
         bodyHtml = `
           <div>${def.desc}</div>
           <div class="trait-gold">基础伤害：${Math.round(def.baseDamage * [0, 1, 1.55, 2.35, 3.55][slot.tier])} · 冷却 ${def.cooldown}s</div>
+          ${evoPreview}
           ${slot.sold ? '' : mergeTarget
             ? `<div class="trait-gold">购入即合成 ${def.name} ${TIER_ROMAN[slot.tier + 1]}</div>`
             : synergyChanges.map((line) => `<div class="trait-gold">${line}</div>`).join('')}
@@ -841,9 +886,12 @@ export class UIController {
         const canMerge = e.canMergeWeapon(w);
         const refund = Math.max(4, Math.round(getWeaponTierCost(def, w.tier) * 0.5));
         slotEl.className = `shop-wslot tier-${w.tier} ${canMerge ? 'can-merge' : ''}`;
+        if (w.tier >= 4 && def.tier4Evo) {
+          slotEl.title = `★ 绝世超武「${def.tier4Evo.name}」：${def.tier4Evo.desc}`;
+        }
         slotEl.innerHTML = `
           <div class="wslot-name">${def.name}</div>
-          <div class="wslot-tier">${TIER_NAMES[w.tier]} ${TIER_ROMAN[w.tier]}</div>
+          <div class="wslot-tier">${TIER_NAMES[w.tier]} ${TIER_ROMAN[w.tier]}${w.tier >= 4 && def.tier4Evo ? ` · ${def.tier4Evo.name}` : ''}</div>
           <div class="wslot-btns">
             ${canMerge ? '<button class="wslot-mini-btn merge-btn" title="合并两把同阶兵器">合阶</button>' : ''}
             ${e.weapons.length > 1 ? `<button class="wslot-mini-btn sell-btn" title="售出换取 ${refund} 印">售+${refund}</button>` : ''}

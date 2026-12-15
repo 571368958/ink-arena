@@ -135,6 +135,7 @@ export const WEAPONS = {
     knockback: 230,
     critBonus: 0.06,
     desc: '挥出凌厉朱砂弧斩，大范围击退并留下地面刀痕。',
+    tier4Evo: { name: '断水破空', desc: '每 3 斩劈出一道贯穿敌阵的巨型弯月剑气。' },
   },
   flintlock: {
     id: 'flintlock',
@@ -152,6 +153,7 @@ export const WEAPONS = {
     critBonus: 0.14,
     color: '#D63324',
     desc: '高暴击国风鎏金墨竹臂弩，射出重型朱砂箭矢并附带强劲击退。',
+    tier4Evo: { name: '三连赤炎箭', desc: '每次齐射三支穿透赤炎箭矢，扇面压制敌群。' },
   },
   talisman: {
     id: 'talisman',
@@ -170,6 +172,7 @@ export const WEAPONS = {
     critBonus: 0.04,
     color: '#C9963B',
     desc: '挥动悬空判官墨毫甩出自动索敌的朱砂灵符，稳定清怪。',
+    tier4Evo: { name: '连环镇魂符', desc: '每 3 击齐发三道自动索敌镇魂灵符。' },
   },
   chakram: {
     id: 'chakram',
@@ -187,6 +190,7 @@ export const WEAPONS = {
     critBonus: 0.1,
     color: '#C9963B',
     desc: '掷出穿透回旋的鎏金轮刃，去回皆可切割敌群。',
+    tier4Evo: { name: '乾坤悬绞', desc: '轮刃飞至顶点后悬停狂绞 1.2 秒再回旋归鞘。' },
   },
   spear: {
     id: 'spear',
@@ -201,6 +205,7 @@ export const WEAPONS = {
     knockback: 190,
     critBonus: 0.12,
     desc: '超长距离疾风直刺，贯穿一条直线上的敌人。',
+    tier4Evo: { name: '破军穿云', desc: '每次疾刺追加一道贯穿敌阵的鎏金破风枪罡。' },
   },
   staff: {
     id: 'staff',
@@ -219,6 +224,7 @@ export const WEAPONS = {
     critBonus: 0.05,
     color: '#D63324',
     desc: '摇动鎏金九环锡杖轰出浓墨丹火珠，命中后爆裂泼洒大范围墨伤。',
+    tier4Evo: { name: '丹火九环爆', desc: '丹火珠炸裂后四散迸发 4 枚子火珠二次连环爆裂。' },
   },
 };
 

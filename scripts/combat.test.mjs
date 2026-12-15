@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ARENA_W, ARENA_H, GameEngine, SHRINE_AWAKENING_COUNT } from '../src/game.js';
-import { MUTATIONS } from '../src/data.js';
+import { MUTATIONS, WEAPONS } from '../src/data.js';
 import { shouldFlipEnemySpriteX } from '../src/q_sprites.js';
 
 globalThis.window = {}; // The browser audio context is optional in headless tests.
@@ -465,4 +465,142 @@ test('boss execution triggers slow-mo freeze, vermilion stamp callback, and buil
   game.player.baseStats.bindChance = 0.30;
   game.recalcStats();
   assert.equal(game.getBuildStyle(), 'bind');
+});
+
+test('all 6 Tier-4 weapons trigger their distinct evolution mechanics', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer');
+  game.spawnMarkers = [];
+  game.enemies = [];
+
+  // 1. Katana Tier 4: every 3rd swing fires a giant piercing crescent wave
+  game.weapons = [];
+  game.addWeapon('katana', 4);
+  const katana = game.weapons[0];
+  katana.wx = game.player.x; katana.wy = game.player.y; katana.angle = 0;
+  game.fireWeapon(katana, WEAPONS.katana, 145);
+  game.fireWeapon(katana, WEAPONS.katana, 145);
+  assert.equal(game.projectiles.length, 0);
+  game.fireWeapon(katana, WEAPONS.katana, 145);
+  assert.equal(game.projectiles.length, 1);
+  assert.equal(game.projectiles[0].shape, 'crescent');
+  assert.ok(game.projectiles[0].pierce >= 6 && game.projectiles[0].radius >= 20);
+
+  // 2. Flintlock Tier 4: 3-bolt piercing fan volley
+  game.projectiles = [];
+  game.weapons = [];
+  game.addWeapon('flintlock', 4);
+  const flint = game.weapons[0];
+  flint.wx = game.player.x; flint.wy = game.player.y; flint.angle = 0;
+  game.fireWeapon(flint, WEAPONS.flintlock, 430);
+  assert.equal(game.projectiles.length, 3);
+  assert.ok(game.projectiles.every((p) => p.pierce >= 2));
+
+  // 3. Talisman Tier 4: every 3rd cast fires 3 homing talismans
+  game.projectiles = [];
+  game.weapons = [];
+  game.addWeapon('talisman', 4);
+  const tali = game.weapons[0];
+  tali.wx = game.player.x; tali.wy = game.player.y; tali.angle = 0;
+  game.fireWeapon(tali, WEAPONS.talisman, 460);
+  assert.equal(game.projectiles.length, 1);
+  game.projectiles = [];
+  game.fireWeapon(tali, WEAPONS.talisman, 460);
+  assert.equal(game.projectiles.length, 1);
+  game.projectiles = [];
+  game.fireWeapon(tali, WEAPONS.talisman, 460);
+  assert.equal(game.projectiles.length, 3);
+  assert.ok(game.projectiles.every((p) => p.shape === 'talisman' && p.homing > 0));
+
+  // 4. Spear Tier 4: every thrust launches a piercing golden gale needle
+  game.projectiles = [];
+  game.weapons = [];
+  game.addWeapon('spear', 4);
+  const spear = game.weapons[0];
+  spear.wx = game.player.x; spear.wy = game.player.y; spear.angle = 0;
+  game.fireWeapon(spear, WEAPONS.spear, 175);
+  assert.equal(game.projectiles.length, 1);
+  assert.equal(game.projectiles[0].shape, 'needle');
+  assert.ok(game.projectiles[0].pierce >= 5);
+
+  // 5. Chakram Tier 4: hovers at apex and repeatedly clears hitIds to shred
+  game.projectiles = [];
+  game.weapons = [];
+  game.addWeapon('chakram', 4);
+  const chak = game.weapons[0];
+  chak.wx = game.player.x; chak.wy = game.player.y; chak.angle = 0;
+  game.fireWeapon(chak, WEAPONS.chakram, 340);
+  const [disc] = game.projectiles;
+  assert.equal(disc.hoverSpin, true);
+  disc.age = 0.43;
+  disc.hitIds.add(999);
+  for (let i = 0; i < 6; i++) game.updateProjectiles(0.05);
+  assert.ok(Math.hypot(disc.vx, disc.vy) < 250, 'Tier-4 chakram should slow down to hover-spin at apex');
+  assert.equal(disc.hitIds.has(999), false, 'Tier-4 chakram should clear hitIds periodically while hovering');
+
+  // 6. Staff Tier 4: explodes into 4 radial mini embers on hit
+  game.projectiles = [];
+  game.weapons = [];
+  game.addWeapon('staff', 4);
+  const staff = game.weapons[0];
+  staff.wx = 600; staff.wy = 460; staff.angle = 0;
+  game.spawnEnemy('brute', 630, 460);
+  game.fireWeapon(staff, WEAPONS.staff, 400);
+  assert.equal(game.projectiles[0].clusterSplit, true);
+  game.updateProjectiles(0.06);
+  const embers = game.projectiles.filter((p) => p.isSplit && p.shape === 'orb' && p.splashRadius > 0);
+  assert.equal(embers.length, 4, 'Tier-4 staff orb should split into 4 radial explosive embers');
+});
+
+test('East Bell Tower greed challenge spawns Bounty Elite, drops bounty gold, and discounts next shop by 25%', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer');
+  game.finishWave();
+  assert.equal(game.state, 'shop');
+  assert.equal(game.toggleBellChallenge(), true);
+  assert.equal(game.bellChallengeArmed, true);
+
+  game.startWave(2);
+  assert.equal(game.bellChallengeArmed, false);
+  assert.equal(game.bellChallengeActive, true);
+  const bountyMarkers = game.spawnMarkers.filter((m) => m.opts?.bounty);
+  assert.equal(bountyMarkers.length, 1);
+
+  game.updateSpawning(1.0);
+  const bounty = game.enemies.find((e) => e.bountyElite);
+  assert.ok(bounty, 'Bounty Elite should spawn in the East courtyard');
+  assert.equal(bounty.name, '鎏金赏金鬼将');
+
+  const pickupsBefore = game.pickups.length;
+  game.killEnemy(bounty, false, 0);
+  const bountyCoins = game.pickups.slice(pickupsBefore).filter((p) => p.type === 'gold');
+  const totalBountyVal = bountyCoins.reduce((sum, c) => sum + c.value, 0);
+  assert.ok(totalBountyVal >= 70, 'Bounty Elite should drop massive bonus gold');
+  assert.ok(game.kanjiBursts.some((k) => k.text === '赏'), 'Bounty Elite kill should pop gold 赏 kanji');
+
+  game.finishWave();
+  assert.equal(game.bellShopDiscount, 0.25);
+  assert.ok(game.shopSlots.every((s) => s.discounted), 'All next-shop offers should carry 25% discount');
+
+  // Next wave without ringing bell resets discount cleanly
+  game.startWave(3);
+  game.finishWave();
+  assert.equal(game.bellShopDiscount, 0);
+});
+
+test('kill streak increments on kills and decays back to zero after inactivity window', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer');
+  game.spawnMarkers = [];
+  game.enemies = [];
+  for (let i = 0; i < 6; i++) {
+    game.spawnEnemy('imp', 300 + i * 30, 300);
+    game.killEnemy(game.enemies[0], false, 0);
+  }
+  assert.equal(game.killStreak, 6);
+  assert.ok(game.killStreakTimer > 2.0);
+  game.update(1.5);
+  assert.equal(game.killStreak, 6);
+  game.update(1.2);
+  assert.equal(game.killStreak, 0);
 });

@@ -2848,3 +2848,190 @@ body.is-touch .skill-control kbd { display: none; }
 @media (orientation: landscape) and (min-width: 680px) and (max-height: 490px) {
   .levelup-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 }
+
+/* ==================== FEATURE 3: TIER-4 EVOLUTION HIGHLIGHT ==================== */
+.evo-line {
+  margin-top: 3px;
+  padding: 3px 6px;
+  border-left: 3px solid #D63324;
+  background: rgba(214, 51, 36, 0.08);
+  color: #9E1F16;
+  font-weight: 800;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+/* ==================== FEATURE 4: HOLLOW KNIGHT POETIC CHAPTER TITLE ==================== */
+.poetic-chapter {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: min(19vh, 148px);
+  pointer-events: none;
+  opacity: 0;
+}
+.poetic-chapter.chapter-play {
+  animation: poetic-chapter-anim 3.1s cubic-bezier(0.22, 0.74, 0.25, 1) forwards;
+}
+.poetic-chapter-title {
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 4.4vw, 52px);
+  font-weight: 900;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+  color: #FAF3E2;
+  text-shadow:
+    0 2px 14px rgba(10, 8, 7, 0.85),
+    0 0 28px rgba(10, 8, 7, 0.65);
+}
+.poetic-chapter-rule {
+  width: clamp(130px, 22vw, 230px);
+  height: 2px;
+  margin: 8px 0 7px;
+  background: linear-gradient(90deg, transparent, rgba(234, 184, 68, 0.88) 28%, rgba(214, 51, 36, 0.92) 50%, rgba(234, 184, 68, 0.88) 72%, transparent);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.65);
+}
+.poetic-chapter-sub {
+  font-family: var(--font-serif);
+  font-size: clamp(12px, 1.35vw, 15px);
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-indent: 0.28em;
+  color: rgba(247, 227, 184, 0.92);
+  text-shadow: 0 2px 10px rgba(10, 8, 7, 0.9);
+}
+@keyframes poetic-chapter-anim {
+  0%   { opacity: 0; transform: translateY(10px) scale(0.98); }
+  18%  { opacity: 1; transform: translateY(0) scale(1); }
+  74%  { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-8px) scale(1.015); }
+}
+
+/* ==================== FEATURE 5: EAST BELL TOWER GREED CHALLENGE ==================== */
+.shelf-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.shelf-discount-badge {
+  background: linear-gradient(90deg, #B5791E, #D99B2C);
+  color: #FFF8E6;
+  font-family: var(--font-serif);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 2px 10px;
+  border-radius: 2px;
+  box-shadow: 0 2px 6px rgba(181, 121, 30, 0.35);
+}
+.bell-challenge-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  background: linear-gradient(108deg, #241D15, #322619 65%, #231912);
+  color: #F8ECD2;
+  border: 1.5px solid #8E6F3C;
+  box-shadow: inset 0 0 0 1px rgba(234, 184, 68, 0.22), 2px 2px 0 rgba(56, 42, 24, 0.45);
+  transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+.bell-challenge-box.is-armed {
+  background: linear-gradient(108deg, #3A1612, #4E1F14 60%, #2F1510);
+  border-color: #EAB844;
+  box-shadow: inset 0 0 0 1px rgba(247, 193, 45, 0.45), 0 0 14px rgba(214, 51, 36, 0.35);
+}
+.bell-challenge-seal {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 900;
+  color: #FFF3D1;
+  background: #8B5D1E;
+  border: 1.5px solid #EAB844;
+  border-radius: 2px;
+}
+.bell-challenge-box.is-armed .bell-challenge-seal {
+  background: #C9261A;
+  border-color: #F7C12D;
+}
+.bell-challenge-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bell-challenge-copy strong {
+  font-family: var(--font-serif);
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #F7D388;
+  letter-spacing: 0.08em;
+}
+.bell-challenge-copy span {
+  font-size: 12px;
+  color: #DFD2B8;
+  line-height: 1.4;
+}
+.bell-challenge-btn {
+  flex: none;
+  padding: 7px 14px;
+  font-family: var(--font-serif);
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #FFF4D8;
+  background: linear-gradient(#9C6A20, #704912);
+  border: 1.5px solid #EAB844;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.bell-challenge-btn:hover {
+  background: linear-gradient(#B67D28, #855817);
+}
+.bell-challenge-box.is-armed .bell-challenge-btn {
+  background: linear-gradient(#C92A1E, #961B12);
+  border-color: #F7C12D;
+}
+
+/* ==================== FEATURE 6: LOW-HP PULSING INK & BLOOD VIGNETTE ==================== */
+.low-hp-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  opacity: 0;
+  --low-hp-tension: 0;
+  background:
+    radial-gradient(ellipse at center,
+      transparent 52%,
+      rgba(95, 14, 12, 0.28) 76%,
+      rgba(145, 16, 14, 0.56) 92%,
+      rgba(22, 8, 8, 0.78) 100%);
+  transition: opacity 220ms ease;
+}
+.low-hp-vignette.is-low-hp {
+  opacity: calc(0.28 + var(--low-hp-tension) * 0.62);
+  animation: low-hp-pulse 1.05s ease-in-out infinite;
+}
+@keyframes low-hp-pulse {
+  0%, 100% { transform: scale(1); filter: brightness(0.95); }
+  22%      { transform: scale(1.012); filter: brightness(1.16); }
+  44%      { transform: scale(1); filter: brightness(0.96); }
+  62%      { transform: scale(1.008); filter: brightness(1.09); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .low-hp-vignette.is-low-hp { animation: none; }
+  .poetic-chapter.chapter-play { animation: none; opacity: 0; }
+}

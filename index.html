@@ -19,7 +19,7 @@
   <link rel="apple-touch-icon" href="assets/icon-ink.svg" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23C9261A'/%3E%3Crect x='4' y='4' width='56' height='56' rx='7' fill='none' stroke='%23EAB844' stroke-width='2.5'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='900' fill='%23FAF5E8' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
   <title>墨刹 | INK SANCTUM</title>
-  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="style.css?v=12" />
   <script type="importmap">
     {
       "imports": {
@@ -81,6 +81,16 @@
       <div class="boss-exec-kanji">斩</div>
       <div class="boss-exec-sub">首领伏诛</div>
     </div>
+
+    <!-- Feature 4: Hollow Knight-Style Minimalist 4-Char Poetic Chapter Title -->
+    <div id="poetic-chapter" class="poetic-chapter hidden" aria-hidden="true">
+      <div class="poetic-chapter-title">秋岚初起</div>
+      <div class="poetic-chapter-rule"></div>
+      <div class="poetic-chapter-sub">古刹风定 · 昼</div>
+    </div>
+
+    <!-- Feature 6: Low-HP Pulsing Sumi-Ink & Crimson Vignette -->
+    <div id="low-hp-vignette" class="low-hp-vignette" aria-hidden="true"></div>
 
     <div id="loading-screen" class="loading-screen" role="status" aria-live="polite">
       <div class="loading-copy">
@@ -326,8 +336,19 @@
           <div class="shop-main">
             <div class="shelf-header">
               <span class="shelf-title">宣纸货架（点击「锁」印可保留至下波）</span>
+              <span id="shelf-discount-badge" class="shelf-discount-badge hidden">★ 钟劫凯旋 · 全品七五折</span>
             </div>
             <div id="shop-cards" class="shop-cards"></div>
+
+            <!-- Feature 5: Risk of Rain 2 East Bell Tower Greed Challenge -->
+            <div id="bell-challenge-box" class="bell-challenge-box">
+              <div class="bell-challenge-seal" aria-hidden="true">钟</div>
+              <div class="bell-challenge-copy">
+                <strong>东侧钟楼 · 鸣钟增劫</strong>
+                <span id="bell-challenge-desc">下波东院额外现身鎏金赏金鬼将 · 击杀爆巨额魂印，且下一次货架全品七五折</span>
+              </div>
+              <button id="btn-bell-challenge" type="button" class="bell-challenge-btn">鸣钟请劫</button>
+            </div>
 
             <section class="shrine" aria-labelledby="shrine-name">
               <div class="shrine-header">

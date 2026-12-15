@@ -69,18 +69,19 @@ class SoundEngine {
   }
 
   // ==================== PUNCHY LAYERED COMBAT SFX ====================
-  slash() {
+  slash(streak = 0) {
     const ctx = this.ensure();
     if (!ctx || this.sfxMuted || !this.noiseBuffer) return;
     const now = ctx.currentTime;
+    const pitchMult = 1 + Math.min(12, Math.max(0, streak)) * 0.022;
 
     // Sharp steel-brush air slice
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(2400, now);
-    filter.frequency.exponentialRampToValueAtTime(380, now + 0.12);
+    filter.frequency.setValueAtTime(2400 * pitchMult, now);
+    filter.frequency.exponentialRampToValueAtTime(380 * pitchMult, now + 0.12);
     filter.Q.value = 1.6;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.22, now);
@@ -93,8 +94,8 @@ class SoundEngine {
     const osc = ctx.createOscillator();
     const og = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(880, now);
-    osc.frequency.exponentialRampToValueAtTime(240, now + 0.08);
+    osc.frequency.setValueAtTime(880 * pitchMult, now);
+    osc.frequency.exponentialRampToValueAtTime(240 * pitchMult, now + 0.08);
     og.gain.setValueAtTime(0.09, now);
     og.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
     osc.connect(og).connect(this.masterSfx);
@@ -492,6 +493,70 @@ class SoundEngine {
     st.connect(stG).connect(this.masterSfx);
     st.start(stampT);
     st.stop(stampT + 0.18);
+  }
+
+  // Ancient East Asian temple bronze bell (古刹铜钟长鸣) for poetic mood transitions & Bell Tower challenge
+  templeBell() {
+    const ctx = this.ensure();
+    if (!ctx || this.sfxMuted) return;
+    const now = ctx.currentTime;
+
+    // Wooden striker soft low-pass thump
+    const thump = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(92, now);
+    thump.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+    tg.gain.setValueAtTime(0.24, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    thump.connect(tg).connect(this.masterSfx);
+    thump.start(now);
+    thump.stop(now + 0.18);
+
+    // Resonant bronze bell fundamental + warm inharmonic overtones with slow beating shimmer
+    const partials = [
+      [138.6, 0.22, 2.55],
+      [139.4, 0.10, 2.35],
+      [276.4, 0.12, 1.95],
+      [381.2, 0.075, 1.50],
+      [548.0, 0.045, 1.15],
+      [742.5, 0.025, 0.80],
+    ];
+    for (const [freq, amp, dur] of partials) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      g.gain.setValueAtTime(0.0008, now);
+      g.gain.linearRampToValueAtTime(amp, now + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+      osc.connect(g).connect(this.masterSfx);
+      osc.start(now);
+      osc.stop(now + dur + 0.05);
+    }
+  }
+
+  // Subtle muffled dual-pulse heartbeat (残血心跳) for low-HP atmospheric tension
+  heartbeat(intensity = 1) {
+    const ctx = this.ensure();
+    if (!ctx || this.sfxMuted) return;
+    const now = ctx.currentTime;
+    const vol = Math.max(0.06, Math.min(0.22, 0.16 * intensity));
+
+    for (const [delay, f0, f1, scale] of [[0, 66, 34, 1.0], [0.17, 56, 28, 0.72]]) {
+      const t = now + delay;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, t);
+      osc.frequency.exponentialRampToValueAtTime(f1, t + 0.14);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(vol * scale, t + 0.025);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(g).connect(this.masterSfx);
+      osc.start(t);
+      osc.stop(t + 0.18);
+    }
   }
 
   taiko(deep = false) {

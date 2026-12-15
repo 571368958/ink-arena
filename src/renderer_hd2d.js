@@ -2267,7 +2267,10 @@ export class HD2DRenderer {
     // Sync auto wave atmosphere unless manually overridden
     if (!this.manualMood && engine.state === 'playing') {
       const desired = engine.wave >= 7 ? 'night' : engine.wave >= 4 ? 'dusk' : 'noon';
-      if (desired !== this.activeMood) this.setMood(desired);
+      if (desired !== this.activeMood) {
+        this.setMood(desired);
+        this.onMoodChanged?.(desired);
+      }
     }
 
     const t = engine.elapsed || performance.now() * 0.001;
@@ -2842,14 +2845,16 @@ export class HD2DRenderer {
         const mat = this.projCutoutMats[key] || this.projCutoutMats.slug;
         if (m.material !== mat) m.material = mat;
         const [sw, sh] = projSize[key] || [1.2, 0.65];
+        const evoSc = pr.evoScale || 1;
 
         if (key === 'chakram') {
-          m.rotation.set(-Math.PI * 0.45, 0, -pr.age * 16);
-          m.scale.set(sw, sh, 1);
+          const spinRate = pr.hoverSpin && pr.age >= 0.42 && pr.age < 1.62 ? 32 : 16;
+          m.rotation.set(-Math.PI * 0.45, 0, -pr.age * spinRate);
+          m.scale.set(sw * evoSc, sh * evoSc, 1);
         } else {
           // Flat-angled along exact flight vector (cos ang, 0, sin ang) casting crisp ground shadow!
           m.rotation.set(-Math.PI * 0.44, 0, -ang);
-          m.scale.set(sw, sh, 1);
+          m.scale.set(sw * evoSc, sh * evoSc, 1);
         }
       } else {
         m.visible = false;

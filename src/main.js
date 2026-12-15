@@ -65,6 +65,39 @@ function showBossExecuteStamp({ name = '无面墨尊', isShrineBoss = false, kan
   }, 1700);
 }
 
+// Feature 4: Hollow Knight-style Poetic 4-Char Chapter Title + Resonant Temple Bronze Bell
+const MOOD_CHAPTERS = {
+  noon:  ['秋岚初起', '古刹风定 · 昼'],
+  dusk:  ['残阳照刹', '红枫染阶 · 昏'],
+  night: ['骤雨夜鸣', '孤灯映刃 · 夜'],
+};
+let poeticChapterTimer = null;
+let lastChapterRunWave = -1;
+function showPoeticChapter(mood = 'noon') {
+  const el = document.getElementById('poetic-chapter');
+  if (!el) return;
+  const [title, sub] = MOOD_CHAPTERS[mood] || MOOD_CHAPTERS.noon;
+  const tEl = el.querySelector('.poetic-chapter-title');
+  const sEl = el.querySelector('.poetic-chapter-sub');
+  if (tEl) tEl.textContent = title;
+  if (sEl) sEl.textContent = sub;
+  sound.templeBell();
+  el.classList.remove('hidden', 'chapter-play');
+  void el.offsetWidth;
+  el.classList.add('chapter-play');
+  clearTimeout(poeticChapterTimer);
+  poeticChapterTimer = setTimeout(() => {
+    el.classList.remove('chapter-play');
+    el.classList.add('hidden');
+  }, 3150);
+}
+
+if (rendererHd2d) {
+  rendererHd2d.onMoodChanged = (mood) => {
+    if (engine.state === 'playing') showPoeticChapter(mood);
+  };
+}
+
 const engine = new GameEngine({
   onDecal: (d) => {
     renderer2d.paintDecal(d);
@@ -75,7 +108,15 @@ const engine = new GameEngine({
     rendererHd2d?.clearDecals();
   },
   onHudDirty: (force) => ui?.updateHud(force),
-  onPhaseChange: (phase) => ui?.showPhase(phase),
+  onPhaseChange: (phase) => {
+    ui?.showPhase(phase);
+    if (phase === 'title') {
+      lastChapterRunWave = -1;
+    } else if (phase === 'playing' && engine.wave === 1 && lastChapterRunWave !== 1) {
+      lastChapterRunWave = 1;
+      showPoeticChapter(rendererHd2d?.activeMood || 'noon');
+    }
+  },
   onPlayerHit: () => ui?.flashMingSeal(),
   onBanner: (text) => ui?.showBanner(text),
   onBossExecuted: (info) => showBossExecuteStamp(info),
@@ -109,7 +150,8 @@ document.getElementById('btn-view-mode')?.addEventListener('click', () => {
 document.getElementById('btn-time-mood')?.addEventListener('click', () => {
   if (!rendererHd2d) return;
   const next = rendererHd2d.cycleMood();
-  sound.stamp();
+  if (engine.state === 'playing') showPoeticChapter(next);
+  else sound.stamp();
   const btnMood = document.getElementById('btn-time-mood');
   if (btnMood) btnMood.textContent = next === 'dusk' ? '昏' : next === 'night' ? '夜' : '昼';
 });
