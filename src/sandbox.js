@@ -412,9 +412,20 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
       if (rendererHd2d) {
         rendererHd2d.manualMood = arg;
         rendererHd2d.setMood(arg);
+        if (engine.state === 'playing') rendererHd2d.onMoodChanged?.(arg);
         const btnMood = document.getElementById('btn-time-mood');
         if (btnMood) btnMood.textContent = arg === 'dusk' ? '昏' : arg === 'night' ? '夜' : '昼';
       }
+    } else if (action === 'test-low-hp') {
+      ensurePlaying();
+      engine.godMode = false;
+      engine.player.hp = Math.max(1, Math.round(engine.player.maxHp * 0.22));
+      engine.player.shield = 0;
+      engine.cb.onBanner?.('测试：已设为 22% 残血（触发水墨红晕 + 双拍心跳）');
+    } else if (action === 'test-bell-wave') {
+      ensurePlaying();
+      engine.bellChallengeArmed = true;
+      engine.startWave(Math.max(2, engine.wave));
     } else if (action === 'set-kurosawa') {
       if (rendererHd2d) {
         rendererHd2d.setKurosawaOverride(arg);
@@ -530,6 +541,8 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
           <div class="sb-grid">
             <button class="sb-btn accent" data-act="trigger-precision">触发精准闪避·居合反斩</button>
             <button class="sb-btn gold" data-act="preview-boss-exec">预览 Boss 斩杀定格+朱印音效</button>
+            <button class="sb-btn gold" data-act="test-bell-wave">直达东楼鸣钟·赏金鬼将战</button>
+            <button class="sb-btn accent" data-act="test-low-hp">设为 22% 残血（心跳+血晕）</button>
             <button class="sb-btn" data-act="spawn-practice-bull">召唤练功冲锋牛妖</button>
             <button class="sb-btn" data-act="spawn-curse">脚下生成 3D 咒阵</button>
             <button class="sb-btn" data-act="trigger-desperate">触发「绝境逢生」弹窗</button>

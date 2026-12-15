@@ -89,7 +89,7 @@ function showPoeticChapter(mood = 'noon') {
   poeticChapterTimer = setTimeout(() => {
     el.classList.remove('chapter-play');
     el.classList.add('hidden');
-  }, 3150);
+  }, 3450);
 }
 
 if (rendererHd2d) {
@@ -110,7 +110,7 @@ const engine = new GameEngine({
   onHudDirty: (force) => ui?.updateHud(force),
   onPhaseChange: (phase) => {
     ui?.showPhase(phase);
-    if (phase === 'title') {
+    if (phase === 'title' || phase === 'gameover' || phase === 'victory') {
       lastChapterRunWave = -1;
     } else if (phase === 'playing' && engine.wave === 1 && lastChapterRunWave !== 1) {
       lastChapterRunWave = 1;

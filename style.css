@@ -2864,51 +2864,56 @@ body.is-touch .skill-control kbd { display: none; }
 /* ==================== FEATURE 4: HOLLOW KNIGHT POETIC CHAPTER TITLE ==================== */
 .poetic-chapter {
   position: absolute;
-  inset: 0;
-  z-index: 16;
+  left: 50%;
+  top: clamp(132px, 24vh, 215px);
+  transform: translateX(-50%);
+  z-index: 26;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: flex-start;
-  padding-top: min(19vh, 148px);
+  padding: 14px 44px 12px;
+  border-radius: 4px;
+  background: radial-gradient(ellipse at center, rgba(14, 11, 9, 0.68) 0%, rgba(14, 11, 9, 0.34) 58%, transparent 82%);
   pointer-events: none;
   opacity: 0;
 }
 .poetic-chapter.chapter-play {
-  animation: poetic-chapter-anim 3.1s cubic-bezier(0.22, 0.74, 0.25, 1) forwards;
+  animation: poetic-chapter-anim 3.4s cubic-bezier(0.22, 0.74, 0.25, 1) forwards;
 }
 .poetic-chapter-title {
   font-family: var(--font-serif);
-  font-size: clamp(30px, 4.4vw, 52px);
+  font-size: clamp(32px, 4.6vw, 54px);
   font-weight: 900;
   letter-spacing: 0.34em;
   text-indent: 0.34em;
+  white-space: nowrap;
   color: #FAF3E2;
   text-shadow:
-    0 2px 14px rgba(10, 8, 7, 0.85),
-    0 0 28px rgba(10, 8, 7, 0.65);
+    0 2px 10px rgba(8, 6, 5, 0.95),
+    0 0 24px rgba(8, 6, 5, 0.85);
 }
 .poetic-chapter-rule {
-  width: clamp(130px, 22vw, 230px);
+  width: clamp(160px, 24vw, 260px);
   height: 2px;
   margin: 8px 0 7px;
-  background: linear-gradient(90deg, transparent, rgba(234, 184, 68, 0.88) 28%, rgba(214, 51, 36, 0.92) 50%, rgba(234, 184, 68, 0.88) 72%, transparent);
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.65);
+  background: linear-gradient(90deg, transparent, rgba(234, 184, 68, 0.92) 25%, rgba(214, 51, 36, 0.96) 50%, rgba(234, 184, 68, 0.92) 75%, transparent);
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.75);
 }
 .poetic-chapter-sub {
   font-family: var(--font-serif);
-  font-size: clamp(12px, 1.35vw, 15px);
+  font-size: clamp(13px, 1.4vw, 16px);
   font-weight: 700;
   letter-spacing: 0.28em;
   text-indent: 0.28em;
-  color: rgba(247, 227, 184, 0.92);
-  text-shadow: 0 2px 10px rgba(10, 8, 7, 0.9);
+  white-space: nowrap;
+  color: #F7E0AC;
+  text-shadow: 0 2px 10px rgba(8, 6, 5, 0.95);
 }
 @keyframes poetic-chapter-anim {
-  0%   { opacity: 0; transform: translateY(10px) scale(0.98); }
-  18%  { opacity: 1; transform: translateY(0) scale(1); }
-  74%  { opacity: 1; transform: translateY(0) scale(1); }
-  100% { opacity: 0; transform: translateY(-8px) scale(1.015); }
+  0%   { opacity: 0; transform: translate(-50%, 10px) scale(0.97); }
+  16%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  76%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -8px) scale(1.015); }
 }
 
 /* ==================== FEATURE 5: EAST BELL TOWER GREED CHALLENGE ==================== */
@@ -3033,5 +3038,5 @@ body.is-touch .skill-control kbd { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .low-hp-vignette.is-low-hp { animation: none; }
-  .poetic-chapter.chapter-play { animation: none; opacity: 0; }
+  .poetic-chapter.chapter-play { animation: none; opacity: 1; }
 }
