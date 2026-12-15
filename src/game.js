@@ -267,9 +267,13 @@ export class GameEngine {
     }
 
     base.extraProj = extraProj;
-    base.maxHp = Math.max(20, Math.round(base.maxHp));
+    base.maxHp = Math.max(25, Math.round(base.maxHp));
     base.moveSpeed = clamp(base.moveSpeed, 130, 440);
     base.lifesteal = clamp(base.lifesteal, 0, 0.55);
+    base.damagePct = Math.max(-60, base.damagePct || 0);
+    base.attackSpeedPct = Math.max(-60, base.attackSpeedPct || 0);
+    base.rangePct = Math.max(-50, base.rangePct || 0);
+    base.armor = Math.max(-10, base.armor || 0);
 
     // Apply diminishing returns past soft-cap (~4 upgrades) so endless scaling never breaks!
     return { stats: applyDiminishingStats(base), synergies: synState };
@@ -303,12 +307,12 @@ export class GameEngine {
     return {
       ...stats,
       shield: p.shield + (blessing.effects?.shield || 0),
-      hp: clamp(Math.min(p.hp, stats.maxHp) + Math.max(0, stats.maxHp - p.baseStats.maxHp) + (blessing.healNow || 0), 1, stats.maxHp),
+      hp: clamp(Math.min(p.hp, stats.maxHp) + Math.max(0, stats.maxHp - p.maxHp) + (blessing.healNow || 0), 1, stats.maxHp),
     };
   }
 
   applyStatDelta(effects, healNow = 0) {
-    const prevMax = this.player.baseStats.maxHp;
+    const prevMax = this.player.maxHp;
     Object.assign(this.player.baseStats, this.statsWithEffects(effects));
     this.player.shield += effects?.shield || 0;
     this.recalcStats(false);
@@ -1269,15 +1273,19 @@ export class GameEngine {
         }
       }
 
-      // Homing steering (紫冥索敌 / 追魂符)
+      // Homing steering (紫冥索敌 / 追魂符) — squared-distance fast rejection (zero sqrt in inner loop)
       if (pr.homing > 0 && !pr.boomerang && this.enemies.length > 0) {
         let best = null;
-        let bestD = 320;
-        for (const e of this.enemies) {
-          if (pr.hitIds.has(e.uid)) continue;
-          const d = dist(pr.x, pr.y, e.x, e.y);
-          if (d < bestD) {
-            bestD = d;
+        let bestD2 = 320 * 320;
+        const enemies = this.enemies;
+        for (let ei = 0; ei < enemies.length; ei++) {
+          const e = enemies[ei];
+          if (!e || e.hp <= 0 || pr.hitIds.has(e.uid)) continue;
+          const dx = e.x - pr.x;
+          const dy = e.y - pr.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < bestD2) {
+            bestD2 = d2;
             best = e;
           }
         }
@@ -1334,12 +1342,19 @@ export class GameEngine {
         continue;
       }
 
-      // Enemy hit check (snapshot enemies so explosions / mitosis spawns never invalidate iteration)
+      // Enemy hit check (zero-allocation reverse scan + squared-distance fast rejection, safe under kills & mitosis pushes)
       let consumed = false;
-      for (const e of [...this.enemies]) {
+      const enemies = this.enemies;
+      for (let ei = enemies.length - 1; ei >= 0; ei--) {
+        if (ei >= enemies.length) ei = enemies.length - 1;
+        if (ei < 0) break;
+        const e = enemies[ei];
         if (!e || e.hp <= 0) continue;
         if (pr.hitIds.has(e.uid)) continue;
-        if (dist(pr.x, pr.y, e.x, e.y) <= pr.radius + e.radius) {
+        const dx = e.x - pr.x;
+        const dy = e.y - pr.y;
+        const rr = pr.radius + e.radius;
+        if (dx * dx + dy * dy <= rr * rr) {
           pr.hitIds.add(e.uid);
           const spd = Math.hypot(pr.vx, pr.vy) || 1;
           // Ranged projectiles deal moderate knockback so enemies can still pressure stationary players!
@@ -2133,14 +2148,16 @@ export class GameEngine {
       const faceX = lockedCharge ? e.dashVx : e.vx;
       if (Math.abs(faceX) > 8) e.faceDir = Math.sign(faceX);
 
-      // Soft separation between enemies
+      // Soft separation between enemies (squared-distance fast reject; sqrt only on actual overlap)
       for (let j = i - 1; j >= Math.max(0, i - 12); j--) {
         const o = this.enemies[j];
+        if (!o) continue;
         const dx = e.x - o.x;
         const dy = e.y - o.y;
-        const dd = Math.hypot(dx, dy);
         const minD = e.radius + o.radius;
-        if (dd > 0.1 && dd < minD) {
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 0.01 && d2 < minD * minD) {
+          const dd = Math.sqrt(d2);
           const push = (minD - dd) * 2.4;
           e.x += (dx / dd) * push * dt;
           e.y += (dy / dd) * push * dt;
@@ -2587,6 +2604,7 @@ export class GameEngine {
   }
 
   damageEnemy(e, dmg, isCrit, kbx = 0, kby = 0, fromExplosion = false, weaponId) {
+    if (!e || !Number.isFinite(dmg) || dmg <= 0) return;
     if (e.hp <= 0 || e.untargetable || (e.lesson && this.dodgePracticeTime > 0)) return;
     if (weaponId) {
       this.weaponDamage.set(weaponId, (this.weaponDamage.get(weaponId) || 0) + Math.min(e.hp, dmg));

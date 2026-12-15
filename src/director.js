@@ -216,7 +216,7 @@ export class FlowDirector {
     this.rhythmPhase = 'push'; // 'push' (紧) | 'breather' (松)
     this.rhythmTimer = 11;
     this.evasionStress = 0; // Tracks sustained high-intensity kiting / taking hits
-    this.lastMetrics = { effDps: 28, ehp: 100, measuredDps: 0, hpScale: 1, spawnRateMult: 1 };
+    this.lastMetrics = { effDps: 28, ehp: 100, measuredDps: 0, hpScale: 1, spawnRateMult: 1, speedMult: 1 };
   }
 
   onWaveStart(engine) {

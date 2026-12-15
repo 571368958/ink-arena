@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import esbuild from 'esbuild';
 import { GameEngine } from '../src/game.js';
 import { MUTATIONS } from '../src/data.js';
 import { PIXEL_SPRITE_URLS } from '../src/q_sprites.js';
@@ -18,7 +19,7 @@ function readGlbJson(relPath) {
   return JSON.parse(buf.slice(20, 20 + jsonLen).toString('utf8'));
 }
 
-test('all active JS/MJS source and script files pass Node syntax check', () => {
+test('all active JS/MJS source and script files pass fast batch esbuild syntax check', async () => {
   const files = [
     'dev-server.mjs',
     ...fs.readdirSync(path.join(ROOT, 'src'))
@@ -28,9 +29,14 @@ test('all active JS/MJS source and script files pass Node syntax check', () => {
       .filter((f) => f.endsWith('.mjs'))
       .map((f) => path.join('scripts', f)),
   ];
-  for (const rel of files) {
-    execFileSync(process.execPath, ['--check', path.join(ROOT, rel)], { stdio: 'pipe' });
-  }
+  await esbuild.build({
+    entryPoints: files.map((rel) => path.join(ROOT, rel)),
+    outdir: path.join(ROOT, '.tmp-check'),
+    write: false,
+    bundle: false,
+    format: 'esm',
+    logLevel: 'silent',
+  });
   assert.ok(files.length >= 12);
 });
 
