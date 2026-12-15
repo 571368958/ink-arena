@@ -456,22 +456,102 @@ export class GameEngine {
     this.spawnParticles(p.x, p.y, 12, '#141210', 210, Math.atan2(dy, dx), true);
   }
 
-  tryPrecisionDodge(x, y, nextX, nextY, radius, enteringOnly = false, practiceCharge = false) {
+  getBuildStyle() {
+    const s = this.computedStats;
+    if (!s) return 'ink';
+    const bleed = s.bleedChance || 0;
+    const burn = s.burnChance || 0;
+    const bind = s.bindChance || 0;
+    const topStatus = Math.max(bleed, burn, bind);
+    if (topStatus >= 0.15) {
+      if (bleed >= burn && bleed >= bind) return 'bleed';
+      if (burn >= bleed && burn >= bind) return 'burn';
+      return 'bind';
+    }
+    if ((s.critChance || 0) >= 0.34) return 'crit';
+    return 'ink';
+  }
+
+  performIaidoCounter(sourceEnemy = null) {
+    const p = this.player;
+    if (!p || !this.enemies.length) return;
+    // Choose the dodged attacker (if alive & within reach), otherwise nearest living foe within 340px
+    let target = (sourceEnemy && this.enemies.includes(sourceEnemy) && dist(p.x, p.y, sourceEnemy.x, sourceEnemy.y) <= 360)
+      ? sourceEnemy
+      : null;
+    if (!target) {
+      let bestD = 340;
+      for (const e of this.enemies) {
+        const d = dist(p.x, p.y, e.x, e.y);
+        if (d < bestD) { bestD = d; target = e; }
+      }
+    }
+    if (!target) return;
+
+    const ang = Math.atan2(target.y - p.y, target.x - p.x);
+    const cosA = Math.cos(ang);
+    const sinA = Math.sin(ang);
+    const slashLen = Math.min(340, Math.max(200, dist(p.x, p.y, target.x, target.y) + 115));
+    const x1 = p.x - cosA * 26;
+    const y1 = p.y - sinA * 26;
+    const x2 = p.x + cosA * slashLen;
+    const y2 = p.y + sinA * slashLen;
+
+    // Razor-thin blinding pure-white straight-line Iaido cut (Katana ZERO / Ghost of Tsushima white flash!)
+    this.slashes.push({
+      type: 'iaido_flash',
+      x1,
+      y1,
+      x2,
+      y2,
+      alpha: 1,
+      seed: Math.random() * 100,
+    });
+    sound.iaidoFlash();
+    this.addCameraImpact(4.5, 1.02, 0.032, false);
+
+    // Slice through every enemy along the piercing line with guaranteed critical counter damage!
+    const baseCounter = Math.round((34 + this.wave * 11) * (1 + (this.computedStats?.damagePct || 0) / 100));
+    const critMult = Math.max(1.75, this.computedStats?.critMult || 1.85);
+    const counterDmg = Math.max(12, Math.round(baseCounter * critMult));
+    const hits = [];
+    for (const e of [...this.enemies]) {
+      if (sweepTouchesPoint(x1, y1, x2, y2, e.x, e.y, e.radius + 26)) {
+        hits.push(e);
+      }
+    }
+    for (const e of hits) {
+      if (!this.enemies.includes(e)) continue;
+      this.damageEnemy(e, counterDmg, true, cosA * 260, sinA * 260, false, 'iaido');
+      this.spawnParticles(e.x, e.y, 8, '#FFFDF5', 260, ang, true);
+    }
+    if (hits.length > 0) {
+      this.popups.push({ x: target.x + cosA * 18, y: target.y - 68, text: '居合反斩!', color: '#FFFDF5', scale: 1.32, life: 0.56, vy: -78 });
+    }
+  }
+
+  tryPrecisionDodge(x, y, nextX, nextY, radius, enteringOnly = false, practiceCharge = false, sourceEnemy = null) {
     const dash = this.precisionDash;
     if (!dash) return false;
-    if (enteringOnly && dist(x, y, dash.x, dash.y) <= radius) return false;
-    if (!sweepTouchesPoint(x, y, nextX, nextY, dash.x, dash.y, radius)) return false;
+    const p = this.player;
+    const touchedStart = sweepTouchesPoint(x, y, nextX, nextY, dash.x, dash.y, radius);
+    // Also detect grazing right past an enemy/bullet along the active dash sweep trajectory!
+    const touchedSweep = !enteringOnly && p && p.dashTime > 0
+      && sweepTouchesPoint(dash.x, dash.y, p.x, p.y, nextX, nextY, radius);
+    if (enteringOnly && dist(x, y, dash.x, dash.y) <= radius && !touchedSweep) return false;
+    if (!touchedStart && !touchedSweep) return false;
 
-    // The attack crossed where the player started the dash. Spend this dash's reward once.
+    // Spend this dash's precision reward once -> Ink-Wash Slow-Mo + Iaido Counter-Slash!
     this.precisionDash = null;
     this.precisionSlowTime = PRECISION_SLOW_DURATION;
-    const p = this.player;
-    this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: 80, fromCenter: true, alpha: 1, color: '#F2CB72' });
+    this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: 84, fromCenter: true, alpha: 1, color: '#F2CB72' });
     this.popups.push({ x: p.x, y: p.y - 32, text: '精准闪避', color: '#F2CB72', scale: 1.45, life: 0.48, vy: -85 });
     sound.precisionDodge();
     if (practiceCharge && this.dodgePracticeTime > 0) {
       this.dodgePracticeTime = 0;
       this.cb.onBanner?.('精准闪避成功 · 子弹时间，趁现在反击');
+    } else if (!practiceCharge) {
+      this.performIaidoCounter(sourceEnemy);
     }
     return true;
   }
@@ -1626,8 +1706,22 @@ export class GameEngine {
       const contactRadius = e.radius + p.radius - 3;
       const contactCanHit = !practiceBull || charging;
       if (this.precisionDash && contactCanHit && (!lockedCharge || (charging && !e.chargeResolved))) {
-        const precise = this.tryPrecisionDodge(e.x, e.y, nextX, nextY, contactRadius, !charging, practiceBull);
-        if (charging && precise) e.chargeResolved = true;
+        // Universal Precision Dodge: BOTH charging lunges AND close-quarters melee/contact attacks trigger slow-mo + Iaido Counter!
+        const grazeRadius = charging
+          ? (practiceBull ? contactRadius : contactRadius + 12)
+          : (contactRadius + 28);
+        const approachingDashStart = dist(nextX, nextY, this.precisionDash.x, this.precisionDash.y)
+          < dist(e.x, e.y, this.precisionDash.x, this.precisionDash.y) + 2;
+        const canTriggerContact = charging || approachingDashStart || dist(e.x, e.y, this.precisionDash.x, this.precisionDash.y) <= grazeRadius;
+        if (canTriggerContact) {
+          const precise = this.tryPrecisionDodge(
+            e.x, e.y, nextX, nextY, grazeRadius,
+            false,
+            practiceBull,
+            e
+          );
+          if (charging && precise) e.chargeResolved = true;
+        }
       }
       e.x = nextX;
       e.y = nextY;
@@ -1676,7 +1770,7 @@ export class GameEngine {
 
       const radius = b.radius + p.radius - 3;
       if (this.precisionDash && !b.precisionDodged) {
-        b.precisionDodged = this.tryPrecisionDodge(x, y, b.x, b.y, radius);
+        b.precisionDodged = this.tryPrecisionDodge(x, y, b.x, b.y, radius + 16, false, false, null);
       }
       if (dist(b.x, b.y, p.x, p.y) < radius) {
         this.enemyBullets.splice(i, 1);
@@ -1852,18 +1946,39 @@ export class GameEngine {
     }
 
     this.spawnParticles(e.x, e.y, isHeavy ? 22 : 10, '#141210', isHeavy ? 300 : 220, hitAngle, true);
-    // Reserve camera shake, hitstop & kanji stamp for Boss/Elite kills only so regular combat stays clean!
-    if (isBossOrElite) {
-      this.addCameraImpact(7.5, 1.024, 0.04, true);
-      this.spawnKanjiBurst(e.x, e.y - 24, '诛', '#D6281A', 46);
-      sound.taiko(true);
-      // Slaying a high-threat Elite or Boss rewards a guaranteed Jade Healing Gourd for sustain momentum!
+    // Dramatic Hades-style Boss Execution Slow-Mo Freeze + Monumental Vermilion Stamp ('斩' / '破') + Cinema Audio!
+    if (e.kind === 'boss') {
+      this.bulletTime = Math.max(this.bulletTime, 0.58);
+      this.addCameraImpact(13.5, 1.09, 0.085, true);
+      const sealKanji = e.shrineBoss ? '破' : '斩';
+      this.spawnKanjiBurst(e.x, e.y - 26, sealKanji, '#E41D14', 66);
+      this.slashes.push({ type: 'ring', x: e.x, y: e.y, maxRadius: 210, fromCenter: true, alpha: 1, color: '#E41D14' });
+      this.spawnParticles(e.x, e.y, 26, '#E41D14', 360, hitAngle, true);
+      sound.bossExecute();
+      this.cb.onBossExecuted?.({
+        name: e.name || '无面墨尊',
+        isShrineBoss: Boolean(e.shrineBoss),
+        kanji: sealKanji,
+      });
       if (this.player) {
         this.pickups.push({
           type: 'heal',
           x: e.x + rand(-12, 12),
           y: e.y + rand(-12, 12),
-          value: Math.round(14 + this.player.maxHp * (e.kind === 'boss' ? 0.24 : 0.14)),
+          value: Math.round(14 + this.player.maxHp * 0.24),
+          magnet: false,
+        });
+      }
+    } else if (e.kind === 'elite') {
+      this.addCameraImpact(7.5, 1.024, 0.04, true);
+      this.spawnKanjiBurst(e.x, e.y - 24, '诛', '#D6281A', 46);
+      sound.taiko(true);
+      if (this.player) {
+        this.pickups.push({
+          type: 'heal',
+          x: e.x + rand(-12, 12),
+          y: e.y + rand(-12, 12),
+          value: Math.round(14 + this.player.maxHp * 0.14),
           magnet: false,
         });
       }
@@ -2192,7 +2307,10 @@ export class GameEngine {
   updateEffects(dt) {
     for (let i = this.slashes.length - 1; i >= 0; i--) {
       const s = this.slashes[i];
-      const rate = s.type === 'impact_cut' ? 5.2 : s.type === 'thunder_dash' || s.type === 'thrust' ? 2.8 : s.type === 'arc' ? 2.6 : s.type === 'ring' ? 3.2 : 4.5;
+      const rate = s.type === 'impact_cut' ? 5.2
+        : s.type === 'iaido_flash' ? 2.4
+        : s.type === 'thunder_dash' || s.type === 'thrust' ? 2.8
+        : s.type === 'arc' ? 2.6 : s.type === 'ring' ? 3.2 : 4.5;
       s.alpha -= dt * rate;
       if (s.alpha <= 0) this.slashes.splice(i, 1);
     }

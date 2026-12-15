@@ -47,6 +47,24 @@ syncViewModeDOM();
 
 let ui = null;
 
+let bossExecHideTimer = null;
+function showBossExecuteStamp({ name = '无面墨尊', isShrineBoss = false, kanji = '斩' } = {}) {
+  const el = document.getElementById('boss-execute-stamp');
+  if (!el) return;
+  const kEl = el.querySelector('.boss-exec-kanji');
+  const sEl = el.querySelector('.boss-exec-sub');
+  if (kEl) kEl.textContent = kanji;
+  if (sEl) sEl.textContent = isShrineBoss ? `${name} · 破妄伏诛` : `${name} · 伏诛`;
+  el.classList.remove('hidden', 'exec-play');
+  void el.offsetWidth;
+  el.classList.add('exec-play');
+  clearTimeout(bossExecHideTimer);
+  bossExecHideTimer = setTimeout(() => {
+    el.classList.remove('exec-play');
+    el.classList.add('hidden');
+  }, 1700);
+}
+
 const engine = new GameEngine({
   onDecal: (d) => {
     renderer2d.paintDecal(d);
@@ -60,6 +78,7 @@ const engine = new GameEngine({
   onPhaseChange: (phase) => ui?.showPhase(phase),
   onPlayerHit: () => ui?.flashMingSeal(),
   onBanner: (text) => ui?.showBanner(text),
+  onBossExecuted: (info) => showBossExecuteStamp(info),
 });
 
 ui = new UIController(engine);

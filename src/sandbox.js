@@ -428,6 +428,22 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
         rendererHd2d.triggerBossEntrance('无面墨尊', false);
         sound.taiko(true);
       }
+    } else if (action === 'preview-boss-exec') {
+      ensurePlaying();
+      engine.bulletTime = 0.58;
+      engine.addCameraImpact(13.5, 1.09, 0.085, true);
+      sound.bossExecute();
+      engine.cb.onBossExecuted?.({ name: '无面墨尊', isShrineBoss: false, kanji: '斩' });
+    } else if (action === 'set-build-style') {
+      ensurePlaying();
+      const bs = engine.player.baseStats;
+      bs.bleedChance = arg === 'bleed' ? 0.35 : 0;
+      bs.burnChance = arg === 'burn' ? 0.35 : 0;
+      bs.bindChance = arg === 'bind' ? 0.35 : 0;
+      bs.critChance = arg === 'crit' ? 0.45 : 0.12;
+      engine.recalcStats();
+      const map = { bleed: '血刃流（猩红）', burn: '业火流（琥珀）', bind: '符缚流（幽青）', crit: '会心流（鎏金）' };
+      engine.cb.onBanner?.(`测试：已切换刀光流派染色 → ${map[arg] || '默认'}`);
     } else if (action === 'play-bgm') {
       sound.setBgmMode(arg);
     } else if (action === 'quick-start') {
@@ -512,12 +528,20 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
         <div>
           <div class="sb-sec-title"><span>水墨慢动作 & 特色演出测试</span></div>
           <div class="sb-grid">
-            <button class="sb-btn accent" data-act="trigger-precision">触发精准闪避·水墨留红</button>
+            <button class="sb-btn accent" data-act="trigger-precision">触发精准闪避·居合反斩</button>
+            <button class="sb-btn gold" data-act="preview-boss-exec">预览 Boss 斩杀定格+朱印音效</button>
             <button class="sb-btn" data-act="spawn-practice-bull">召唤练功冲锋牛妖</button>
             <button class="sb-btn" data-act="spawn-curse">脚下生成 3D 咒阵</button>
             <button class="sb-btn" data-act="trigger-desperate">触发「绝境逢生」弹窗</button>
             <button class="sb-btn" data-act="open-shop">打开墨肆 & 誓约神龛</button>
             <button class="sb-btn" data-act="open-levelup">弹出境界突破选卡</button>
+          </div>
+          <div class="sb-sec-title" style="margin-top:6px;"><span>流派刀光染色一键试看</span></div>
+          <div class="sb-grid-4">
+            <button class="sb-btn" data-act="set-build-style" data-arg="bleed">血·猩红</button>
+            <button class="sb-btn" data-act="set-build-style" data-arg="burn">火·琥珀</button>
+            <button class="sb-btn" data-act="set-build-style" data-arg="bind">缚·幽青</button>
+            <button class="sb-btn" data-act="set-build-style" data-arg="crit">暴·鎏金</button>
           </div>
         </div>
         <div>

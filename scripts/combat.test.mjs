@@ -393,3 +393,52 @@ test('the hidden boss marks fixed curse circles and records a real defeat', () =
   assert.equal(game.shrineTrial, 'failed');
   assert.equal(game.shrineEnding, null);
 });
+
+test('universal precision dodge triggers slow-mo and Iaido counter-slash on regular melee contact attacks', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer');
+  game.weapons = [];
+  game.spawnMarkers = [];
+  game.spawnTimer = 100;
+  const p = game.player;
+  game.spawnEnemy('brute', p.x + 58, p.y);
+  const [ogre] = game.enemies;
+  const startHp = ogre.hp;
+
+  game.keys.add('KeyA');
+  game.triggerDash();
+  game.update(0.03);
+  assert.ok(game.precisionSlowTime > 0, 'melee graze dash should trigger slow-mo');
+  assert.equal(game.precisionDash, null);
+  assert.ok(game.slashes.some((s) => s.type === 'iaido_flash'), 'should emit straight-line Iaido flash');
+  assert.ok(ogre.hp < startHp, 'Iaido counter-slash should deal immediate damage to the dodged attacker');
+});
+
+test('boss execution triggers slow-mo freeze, vermilion stamp callback, and build style tinting classifies cleanly', () => {
+  const executed = [];
+  const game = new GameEngine({ onBossExecuted: (info) => executed.push(info) });
+  game.startNewRun('wanderer');
+  game.startWave(10);
+  game.updateSpawning(1.2);
+  const boss = game.bossRef;
+  assert.ok(boss && boss.kind === 'boss');
+  game.killEnemy(boss, false, 0);
+  assert.ok(game.bulletTime >= 0.55);
+  assert.equal(executed.length, 1);
+  assert.equal(executed[0].kanji, '斩');
+
+  // Verify build-style visual tint classification
+  game.player.baseStats.bleedChance = 0.30;
+  game.player.baseStats.burnChance = 0;
+  game.player.baseStats.bindChance = 0;
+  game.recalcStats();
+  assert.equal(game.getBuildStyle(), 'bleed');
+  game.player.baseStats.bleedChance = 0;
+  game.player.baseStats.burnChance = 0.30;
+  game.recalcStats();
+  assert.equal(game.getBuildStyle(), 'burn');
+  game.player.baseStats.burnChance = 0;
+  game.player.baseStats.bindChance = 0.30;
+  game.recalcStats();
+  assert.equal(game.getBuildStyle(), 'bind');
+});

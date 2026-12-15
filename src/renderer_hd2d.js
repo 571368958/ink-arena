@@ -3048,9 +3048,18 @@ export class HD2DRenderer {
       }
     }
 
-    // 4. Grand Wild Calligraphic Sword-Qi (狂草剑气 · 破空斩) — shifts to razor White-Steel + Vermilion gleam in Boss Kurosawa mode!
+    // 4. Grand Wild Calligraphic Sword-Qi (狂草剑气 · 破空斩) — Hades-style Build-Style Coloring + Boss Kurosawa White/Crimson!
     const isNightish = this.activeMood === 'night' || this.activeMood === 'dusk';
     const isBossKurosawa = this.bossCinemaMix > 0.35;
+    const buildStyle = engine.getBuildStyle ? engine.getBuildStyle() : 'ink';
+    const styleColors = {
+      bleed: { glow: '#FF6A5C', accent: '#E42C20' }, // 血刃主修 · 猩红干笔
+      burn:  { glow: '#FFB84D', accent: '#E84D22' }, // 业火主修 · 琥珀赤炎
+      bind:  { glow: '#78F5DC', accent: '#2BC2A3' }, // 符缚主修 · 幽青灵墨
+      crit:  { glow: '#FFE28A', accent: '#E0AC3E' }, // 会心剑修 · 鎏金破锋
+      ink:   { glow: isNightish ? '#D8ECFF' : '#FFF4DC', accent: '#F3E8D0' },
+    }[buildStyle] || { glow: '#FFF4DC', accent: '#F3E8D0' };
+
     for (const s of engine.slashes || []) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, s.alpha);
@@ -3078,10 +3087,10 @@ export class HD2DRenderer {
           const tierBoost = 1 + Math.max(0, (s.tier || 1) - 1) * 0.16;
           const bladeGlow = isBossKurosawa
             ? '#FFFFFF'
-            : (s.isFlame ? '#FF9C46' : (s.tier >= 3 ? '#F4C968' : (isNightish ? '#D8ECFF' : '#FFF4DC')));
+            : (s.isFlame ? '#FF9C46' : (buildStyle !== 'ink' ? styleColors.glow : (s.tier >= 3 ? '#F4C968' : styleColors.glow)));
           const bladeAccent = isBossKurosawa
-            ? (s.tier >= 3 || s.isFlame ? '#E8261C' : '#F4F8FF')
-            : (s.isFlame ? '#E24528' : (s.tier >= 3 ? '#D6A146' : '#F3E8D0'));
+            ? (s.tier >= 3 || s.isFlame || buildStyle === 'bleed' ? '#E8261C' : '#F4F8FF')
+            : (s.isFlame ? '#E24528' : (buildStyle !== 'ink' ? styleColors.accent : (s.tier >= 3 ? '#D6A146' : styleColors.accent)));
 
           // 1. Massive sweeping sumi-ink storm wash halo (64px grand aura!)
           ctx.globalAlpha = fade * (isNightish ? 0.34 : 0.24);
@@ -3146,6 +3155,31 @@ export class HD2DRenderer {
             ctx.restore();
           }
         }
+      } else if (s.type === 'iaido_flash') {
+        // Razor-sharp Katana ZERO / Sekiro Pure-White Straight-Line Iaido Counter-Slash (白虹一闪!)
+        const p1 = this.projectToScreen(this.toWorldX(s.x1), 0.78, this.toWorldZ(s.y1));
+        const p2 = this.projectToScreen(this.toWorldX(s.x2), 0.78, this.toWorldZ(s.y2));
+        const fade = Math.min(1, s.alpha * 1.65);
+        ctx.save();
+        ctx.lineCap = 'round';
+        // Deep ink split shadow
+        ctx.globalAlpha = fade * 0.65;
+        ctx.strokeStyle = '#0D0B0A';
+        ctx.lineWidth = 14 * s.alpha;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        // Vermilion-gold kinetic aura edge
+        ctx.shadowColor = '#FFFFFF';
+        ctx.shadowBlur = 18;
+        ctx.globalAlpha = fade * 0.92;
+        ctx.strokeStyle = isBossKurosawa ? '#E8261C' : '#F2CB72';
+        ctx.lineWidth = 6.5 * s.alpha;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        // Blinding razor-white steel flash core
+        ctx.globalAlpha = fade;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 3.2 * (0.4 + s.alpha * 0.6);
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        ctx.restore();
       } else if (s.type === 'thrust' || s.type === 'thunder_dash') {
         const p1 = this.projectToScreen(this.toWorldX(s.x1), 0.74, this.toWorldZ(s.y1));
         const p2 = this.projectToScreen(this.toWorldX(s.x2), 0.74, this.toWorldZ(s.y2));

@@ -1048,6 +1048,19 @@ export class InkRenderer {
             ctx.restore();
           }
         }
+      } else if (s.type === 'iaido_flash') {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 12 * s.alpha;
+        ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+        ctx.strokeStyle = '#E23728';
+        ctx.lineWidth = 5.5 * s.alpha;
+        ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.8 * s.alpha;
+        ctx.beginPath(); ctx.moveTo(s.x1, s.y1); ctx.lineTo(s.x2, s.y2); ctx.stroke();
+        ctx.restore();
       } else if (s.type === 'thrust' || s.type === 'thunder_dash') {
         const seed = s.seed || 2.5;
         const dx = s.x2 - s.x1;

@@ -193,6 +193,81 @@ html, body {
   animation: kurosawaStampPunch 2.8s cubic-bezier(0.18, 0.9, 0.25, 1) forwards;
 }
 
+/* Monumental Hades-style Boss Execution Vermilion Stamp ('斩' / '破') */
+.boss-execute-stamp {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  width: clamp(200px, 26vw, 290px);
+  height: clamp(200px, 26vw, 290px);
+  pointer-events: none;
+  z-index: 28;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+}
+
+.boss-exec-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 26px rgba(228, 29, 20, 0.65));
+}
+
+.boss-exec-kanji {
+  position: relative;
+  z-index: 2;
+  font-family: var(--font-serif);
+  font-size: clamp(84px, 11vw, 128px);
+  font-weight: 900;
+  line-height: 1;
+  color: #E82319;
+  text-shadow: 0 0 24px rgba(232, 35, 25, 0.65), 0 4px 12px rgba(0, 0, 0, 0.92), -2px -2px 0 #FAF2E0, 2px 2px 0 #140808;
+}
+
+.boss-exec-sub {
+  position: relative;
+  z-index: 2;
+  margin-top: 6px;
+  font-family: var(--font-serif);
+  font-size: clamp(13px, 1.4vw, 16px);
+  font-weight: 900;
+  letter-spacing: 5px;
+  color: #FAF3E3;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+
+@keyframes bossExecStampPunch {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(2.35) rotate(-14deg);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.92) rotate(-3deg);
+  }
+  24% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.03) rotate(-3deg);
+  }
+  72% {
+    opacity: 0.98;
+    transform: translate(-50%, -50%) scale(1.0) rotate(-3deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.12) rotate(-1deg);
+  }
+}
+
+.boss-execute-stamp.exec-play {
+  animation: bossExecStampPunch 1.65s cubic-bezier(0.16, 0.92, 0.24, 1) forwards;
+}
+
 @media (max-height: 520px) and (orientation: landscape) {
   .cinema-bars.is-active .cinema-bar { height: 14px; }
   .cinema-bars.is-intro .cinema-bar { height: 28px; }

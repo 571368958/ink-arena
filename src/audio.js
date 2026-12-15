@@ -382,6 +382,118 @@ class SoundEngine {
     osc.stop(now + 0.14);
   }
 
+  // Razor-sharp Katana ZERO / Sekiro metallic draw zing for Precision-Dodge Iaido Counter-Slash
+  iaidoFlash() {
+    const ctx = this.ensure();
+    if (!ctx || this.sfxMuted) return;
+    const now = ctx.currentTime;
+    // 1. High crystalline steel draw ring
+    for (const [f0, f1, amp, dur] of [[2480, 1620, 0.16, 0.22], [3720, 2940, 0.10, 0.16]]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
+      gain.gain.setValueAtTime(amp, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain).connect(this.masterSfx);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+    // 2. Whip-crack air cleave burst
+    if (this.noiseBuffer) {
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(3400, now);
+      bp.frequency.exponentialRampToValueAtTime(980, now + 0.11);
+      bp.Q.value = 1.6;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.30, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      n.connect(bp).connect(ng).connect(this.masterSfx);
+      n.start(now);
+      n.stop(now + 0.13);
+    }
+  }
+
+  // 3-Layer Cinematic Boss Finisher Audio: Steel Sever + Deep Taiko & Temple Bell Swell + Heavy Vermilion Stamp Thud
+  bossExecute() {
+    const ctx = this.ensure();
+    if (!ctx || this.sfxMuted) return;
+    const now = ctx.currentTime;
+
+    // Layer 1 (0.00s): Blinding steel sever & crisp ink-air rip
+    for (const [f0, f1, amp] of [[2860, 1480, 0.18], [4120, 2680, 0.11]]) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + 0.24);
+      g.gain.setValueAtTime(amp, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+      osc.connect(g).connect(this.masterSfx);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    }
+    if (this.noiseBuffer) {
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2600, now);
+      bp.frequency.exponentialRampToValueAtTime(520, now + 0.18);
+      bp.Q.value = 1.2;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.36, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+      n.connect(bp).connect(ng).connect(this.masterSfx);
+      n.start(now);
+      n.stop(now + 0.22);
+    }
+
+    // Layer 2 (0.04s): Sub-bass Taiko Boom + Resonant Ancient Temple Bronze Bell Partials
+    const boomT = now + 0.04;
+    const sub = ctx.createOscillator();
+    const subG = ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(112, boomT);
+    sub.frequency.exponentialRampToValueAtTime(30, boomT + 0.68);
+    subG.gain.setValueAtTime(0.46, boomT);
+    subG.gain.exponentialRampToValueAtTime(0.001, boomT + 0.72);
+    sub.connect(subG).connect(this.masterSfx);
+    sub.start(boomT);
+    sub.stop(boomT + 0.75);
+
+    // Temple bronze bell/gong inharmonic overtones ringing through the slow-motion freeze
+    for (const [freq, amp, dur] of [[146.8, 0.16, 1.35], [293.6, 0.10, 1.15], [402.0, 0.07, 0.95], [618.0, 0.045, 0.75]]) {
+      const bell = ctx.createOscillator();
+      const bg = ctx.createGain();
+      bell.type = 'sine';
+      bell.frequency.setValueAtTime(freq, boomT);
+      bg.gain.setValueAtTime(0.001, boomT);
+      bg.gain.linearRampToValueAtTime(amp, boomT + 0.03);
+      bg.gain.exponentialRampToValueAtTime(0.0008, boomT + dur);
+      bell.connect(bg).connect(this.masterSfx);
+      bell.start(boomT);
+      bell.stop(boomT + dur + 0.04);
+    }
+
+    // Layer 3 (0.20s): Heavy Vermilion Seal Stamp Thud timed to the '斩 / 破' seal punch
+    const stampT = now + 0.20;
+    const st = ctx.createOscillator();
+    const stG = ctx.createGain();
+    st.type = 'triangle';
+    st.frequency.setValueAtTime(240, stampT);
+    st.frequency.exponentialRampToValueAtTime(64, stampT + 0.14);
+    stG.gain.setValueAtTime(0.30, stampT);
+    stG.gain.exponentialRampToValueAtTime(0.001, stampT + 0.16);
+    st.connect(stG).connect(this.masterSfx);
+    st.start(stampT);
+    st.stop(stampT + 0.18);
+  }
+
   taiko(deep = false) {
     const ctx = this.ensure();
     if (!ctx || this.sfxMuted) return;
