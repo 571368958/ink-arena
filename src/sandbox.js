@@ -481,13 +481,6 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
           engine.cb.onBanner?.('演武：古佛·无相 · 佛震');
         }
       }
-    } else if (action === 'set-art-style') {
-      if (rendererHd2d) {
-        rendererHd2d.setRenderStyle(arg);
-        const btnArt = document.getElementById('btn-art-style');
-        if (btnArt) btnArt.textContent = arg === 'cel' ? '3渲2' : '写实';
-        engine.cb.onBanner?.(arg === 'cel' ? '画风已切换：3渲2 动画风（赛璐璐+墨线）' : '画风已切换：原版写实 PBR');
-      }
     } else if (action === 'set-kurosawa') {
       if (rendererHd2d) {
         rendererHd2d.setKurosawaOverride(arg);
@@ -690,13 +683,6 @@ export function initSandbox({ engine, ui, getActiveRenderer, rendererHd2d }) {
                 ${idx} · ${label}
               </button>
             `).join('')}
-          </div>
-        </div>
-        <div>
-          <div class="sb-sec-title"><span>3D 建筑与植物画风（实时对比）</span></div>
-          <div class="sb-grid">
-            <button class="sb-btn ${(rendererHd2d?.renderStyle || 'cel') === 'cel' ? 'on' : ''}" data-act="set-art-style" data-arg="cel">3渲2 动画风</button>
-            <button class="sb-btn ${rendererHd2d?.renderStyle === 'pbr' ? 'on' : ''}" data-act="set-art-style" data-arg="pbr">原版写实 PBR</button>
           </div>
         </div>
         <div>

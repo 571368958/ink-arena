@@ -193,12 +193,6 @@ export class UIController {
     if (this.el.btnAimMode) {
       this.el.btnAimMode.textContent = this.engine.manualAim ? '鼠标瞄准' : '自动索敌';
     }
-    if (this.el.btnBgm) {
-      this.el.btnBgm.textContent = sound.bgmMuted ? '乐·关' : '乐·开';
-    }
-    if (this.el.btnMute) {
-      this.el.btnMute.textContent = sound.sfxMuted ? '声·关' : '声·开';
-    }
     const bgmPct = Math.round((sound.bgmMuted ? 0 : sound.bgmVolume) * 100);
     const sfxPct = Math.round((sound.sfxMuted ? 0 : sound.sfxVolume) * 100);
     if (this.el.sliderBgm) this.el.sliderBgm.value = String(bgmPct);
@@ -244,8 +238,6 @@ export class UIController {
       hudWeapons: document.getElementById('hud-weapons'),
 
       btnAimMode: document.getElementById('btn-aim-mode'),
-      btnBgm: document.getElementById('btn-bgm'),
-      btnMute: document.getElementById('btn-mute'),
       btnPause: document.getElementById('btn-pause'),
 
       screenTitle: document.getElementById('screen-title'),
@@ -330,7 +322,6 @@ export class UIController {
       sync();
     };
     mute.addEventListener('click', toggle);
-    this.el.btnBgm.addEventListener('click', toggle);
     for (const [key, track] of Object.entries(TRACKS)) {
       const row = document.createElement('button');
       row.dataset.track = key;
@@ -369,11 +360,6 @@ export class UIController {
       this.el.btnAimMode.textContent = this.engine.manualAim ? '鼠标瞄准' : '自动索敌';
       this.savePrefs();
       sound.stamp();
-    });
-
-    this.el.btnMute.addEventListener('click', () => {
-      sound.toggleSfx();
-      this.syncAudioControls();
     });
 
     this.el.sliderBgm?.addEventListener('input', (ev) => {

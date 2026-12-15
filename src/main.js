@@ -28,10 +28,6 @@ function syncMoodButton() {
     const m = rendererHd2d.activeMood;
     btnMood.textContent = m === 'dusk' ? '昏' : m === 'night' ? '夜' : '昼';
   }
-  const btnArt = document.getElementById('btn-art-style');
-  if (btnArt && rendererHd2d) {
-    btnArt.textContent = rendererHd2d.renderStyle === 'cel' ? '3渲2' : '写实';
-  }
   const fov = rendererHd2d ? rendererHd2d.baseFov : 30;
   const btnFov = document.getElementById('btn-fov');
   if (btnFov) btnFov.textContent = `视野 ${fov}°`;
@@ -131,15 +127,7 @@ if (window.location?.search?.includes('test=1')) {
   }).catch((err) => console.error('[Sandbox] init failed:', err));
 }
 
-// Courtyard Art Style (3-to-2 Cel vs PBR) & Time-of-Day Controls
-document.getElementById('btn-art-style')?.addEventListener('click', () => {
-  if (!rendererHd2d) return;
-  const next = rendererHd2d.toggleRenderStyle();
-  sound.stamp();
-  syncMoodButton();
-  ui?.showBanner(next === 'cel' ? '画风：3渲2 动画风' : '画风：写实光影');
-});
-
+// Courtyard FOV & Time-of-Day Controls
 const FOV_LABEL = (deg) => (deg <= 26 ? '近景' : deg <= 33 ? '标准' : deg <= 40 ? '广角' : '阔景');
 document.getElementById('btn-fov')?.addEventListener('click', () => {
   if (!rendererHd2d) return;

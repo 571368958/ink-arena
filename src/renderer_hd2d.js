@@ -38,7 +38,6 @@ const TiltShiftPreShader = {
     uSharpBand: { value: 0.16 },
     uMaxRadius: { value: 11.5 },
     uUpperBoost: { value: 1.18 },
-    uCelMode: { value: 1.0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -54,7 +53,6 @@ const TiltShiftPreShader = {
     uniform float uSharpBand;
     uniform float uMaxRadius;
     uniform float uUpperBoost;
-    uniform float uCelMode;
     varying vec2 vUv;
 
     float ignNoise(vec2 p) {
@@ -69,8 +67,7 @@ const TiltShiftPreShader = {
       vec2 cornerDv = (vUv - vec2(0.5, uFocusY)) * vec2(1.0, 1.15);
       float cornerBlur = clamp((length(cornerDv) - 0.50) * 2.2, 0.0, 1.0) * 0.42;
       float blurNorm = clamp(max(vertBlur, cornerBlur), 0.0, 1.0);
-      float celBlurScale = mix(1.0, 0.56, uCelMode);
-      float radiusPx = blurNorm * blurNorm * uMaxRadius * celBlurScale;
+      float radiusPx = blurNorm * blurNorm * uMaxRadius;
 
       if (radiusPx < 0.35) {
         gl_FragColor = texture2D(tDiffuse, vUv);
@@ -113,7 +110,6 @@ const TiltShiftShader = {
     uKurosawa: { value: 0 },
     uCinemaContrast: { value: 0.68 },
     uFilmGrain: { value: 0.014 },
-    uCelMode: { value: 1.0 },
     uTime: { value: 0.0 },
   },
   vertexShader: `
@@ -137,7 +133,6 @@ const TiltShiftShader = {
     uniform float uKurosawa;
     uniform float uCinemaContrast;
     uniform float uFilmGrain;
-    uniform float uCelMode;
     uniform float uTime;
     varying vec2 vUv;
 
@@ -166,8 +161,7 @@ const TiltShiftShader = {
       vec2 cornerDv = (vUv - vec2(0.5, uFocusY)) * vec2(1.0, 1.15);
       float cornerBlur = clamp((length(cornerDv) - 0.50) * 2.2, 0.0, 1.0) * 0.42;
       float blurNorm = clamp(max(vertBlur, cornerBlur), 0.0, 1.0);
-      float celBlurScale = mix(1.0, 0.56, uCelMode);
-      float radiusPx = blurNorm * blurNorm * uMaxRadius * celBlurScale;
+      float radiusPx = blurNorm * blurNorm * uMaxRadius;
 
       vec3 col;
       if (radiusPx < 0.35) {
@@ -206,16 +200,9 @@ const TiltShiftShader = {
       if (uCinemaContrast > 0.001) {
         vec3 clamped = clamp(col, 0.0, 1.0);
         vec3 scurve = clamped * clamped * (3.0 - 2.0 * clamped);
-        vec3 graded = mix(col, scurve * 1.06, uCinemaContrast * mix(0.28, 0.16, uCelMode));
+        vec3 graded = mix(col, scurve * 1.06, uCinemaContrast * 0.28);
         float lv = luma(graded);
         graded *= mix(0.95, 1.05, smoothstep(0.05, 0.42, lv));
-        // In 3-to-2 cel mode, subtly lift shadow clarity & warmth so flat inked tones feel crisp like anime film
-        if (uCelMode > 0.001) {
-          float gLum = luma(graded);
-          vec3 sat = mix(vec3(gLum), graded, 1.09);
-          sat = max(sat, vec3(0.026, 0.025, 0.036));
-          graded = mix(graded, sat * 1.045, uCelMode);
-        }
         col = graded;
       }
 
@@ -251,10 +238,9 @@ const TiltShiftShader = {
       }
 
       // 4. Organic 35mm Cinema Film Grain + Soft Lens Vignette
-      float effectiveGrain = uFilmGrain * mix(1.0, 0.24, uCelMode);
-      if (effectiveGrain > 0.001) {
+      if (uFilmGrain > 0.001) {
         float g = filmNoise(gl_FragCoord.xy * 0.75, uTime);
-        col += g * effectiveGrain;
+        col += g * uFilmGrain;
       }
       if (uVignette > 0.001) {
         vec2 dv = (vUv - vec2(0.5, 0.48)) * vec2(1.18, 1.05);
@@ -306,21 +292,13 @@ export class HD2DRenderer {
     this._bossStampEl = document.getElementById('boss-kurosawa-stamp');
     this._cinemaBarsEl = document.getElementById('cinema-bars');
 
-    // 3-to-2 Cel-Shaded Anime Rendering System ('cel' | 'pbr', persisted cleanly)
-    this.renderStyle = 'cel';
     this.baseFov = 30;
     try {
-      const savedStyle = localStorage.getItem('ink-sanctum-render-style-v1');
-      if (savedStyle === 'pbr' || savedStyle === 'cel') this.renderStyle = savedStyle;
       const savedFov = Number(localStorage.getItem('ink-sanctum-fov-v1'));
       if (Number.isFinite(savedFov) && savedFov >= 22 && savedFov <= 46) {
         this.baseFov = Math.round(savedFov);
       }
     } catch (_) {}
-    this._styleMeshes = [];
-    this._celOutlines = [];
-    this._celMatCache = new WeakMap();
-    this._initCelResources();
 
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -334,227 +312,7 @@ export class HD2DRenderer {
     this.buildCutoutMaterials();
     this.buildEntityPools();
     this.setMood('noon');
-    this.setRenderStyle(this.renderStyle, false);
     this.resize();
-  }
-
-  // ==================== 3-TO-2 CEL-SHADED ANIME RENDERING SYSTEM ====================
-  _makeToonRamp(steps) {
-    const data = new Uint8Array(steps.length * 4);
-    for (let i = 0; i < steps.length; i++) {
-      const v = steps[i];
-      data[i * 4] = v;
-      data[i * 4 + 1] = v;
-      data[i * 4 + 2] = v;
-      data[i * 4 + 3] = 255;
-    }
-    const tex = new THREE.DataTexture(data, steps.length, 1, THREE.RGBAFormat);
-    tex.minFilter = THREE.NearestFilter;
-    tex.magFilter = THREE.NearestFilter;
-    tex.generateMipmaps = false;
-    tex.needsUpdate = true;
-    return tex;
-  }
-
-  _initCelResources() {
-    // Crisp stepped cel-shading ramps (lifted shadow floors prevent muddy dark 3D blobs!)
-    this._toonGradArch = this._makeToonRamp([82, 138, 202, 255]);
-    this._toonGradFoliage = this._makeToonRamp([108, 182, 255]);
-    this._toonGradGround = this._makeToonRamp([98, 138, 178, 218, 255]);
-
-    // Distance-compensated BackSide inverted-hull sumi-ink outline shader
-    this._celHullMat = new THREE.ShaderMaterial({
-      uniforms: {
-        uColor: { value: new THREE.Color('#171210') },
-        uOutlineScale: { value: 0.0018 },
-        uMinThick: { value: 0.011 },
-        uMaxThick: { value: 0.042 },
-      },
-      vertexShader: `
-        uniform float uOutlineScale;
-        uniform float uMinThick;
-        uniform float uMaxThick;
-        varying float vDist;
-        void main() {
-          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-          float d = max(1.0, -mvPos.z);
-          vDist = d;
-          float thick = clamp(d * uOutlineScale, uMinThick, uMaxThick);
-          vec3 extruded = position + normalize(normal) * thick;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(extruded, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uColor;
-        varying float vDist;
-        void main() {
-          float fade = 1.0 - smoothstep(34.0, 62.0, vDist);
-          if (fade < 0.08) discard;
-          gl_FragColor = vec4(uColor, 1.0);
-        }
-      `,
-      side: THREE.BackSide,
-      depthWrite: true,
-      depthTest: true,
-    });
-
-    // Crisp architectural crease linework (eaves, stone wall corners, copings, lanterns, fences)
-    this._celEdgeMat = new THREE.LineBasicMaterial({
-      color: '#181310',
-      transparent: true,
-      opacity: 0.76,
-    });
-  }
-
-  _makeCelMaterialFrom(pbrMat, opts = {}) {
-    if (!pbrMat) return pbrMat;
-    if (this._celMatCache.has(pbrMat)) return this._celMatCache.get(pbrMat);
-
-    const role = opts.role || 'arch'; // 'arch' | 'foliage' | 'ground'
-    const grad = role === 'foliage'
-      ? this._toonGradFoliage
-      : role === 'ground'
-        ? this._toonGradGround
-        : this._toonGradArch;
-
-    const rimStrength = opts.rimStrength ?? (role === 'ground' ? 0.0 : role === 'foliage' ? 0.42 : 0.34);
-    const alphaOutline = Boolean(opts.alphaOutline);
-
-    const toon = new THREE.MeshToonMaterial({
-      color: pbrMat.color ? pbrMat.color.clone() : new THREE.Color('#FFFFFF'),
-      vertexColors: Boolean(pbrMat.vertexColors),
-      map: pbrMat.map || null,
-      alphaMap: pbrMat.alphaMap || null,
-      alphaTest: pbrMat.alphaTest || 0,
-      transparent: Boolean(pbrMat.transparent),
-      opacity: pbrMat.opacity ?? 1,
-      side: pbrMat.side ?? THREE.FrontSide,
-      depthWrite: pbrMat.depthWrite ?? true,
-      emissive: pbrMat.emissive ? pbrMat.emissive.clone() : new THREE.Color(0x000000),
-      emissiveIntensity: pbrMat.emissiveIntensity ?? 1,
-      gradientMap: grad,
-    });
-
-    // Soften photogrammetry micro-normal noise into clean painterly cel planes
-    if (pbrMat.normalMap) {
-      toon.normalMap = pbrMat.normalMap;
-      toon.normalScale = new THREE.Vector2(role === 'ground' ? 0.52 : 0.34, role === 'ground' ? 0.52 : 0.34);
-    }
-
-    // Subtle brightness boost for dark architectural surfaces so cel blocks feel clean & hand-painted
-    if (role === 'arch' && !pbrMat.vertexColors) {
-      toon.color.multiplyScalar(1.12);
-    } else if (role === 'foliage') {
-      toon.color.multiplyScalar(1.14);
-    }
-
-    const cacheKey = `cel_${role}_${rimStrength.toFixed(2)}_${alphaOutline ? 1 : 0}`;
-    toon.customProgramCacheKey = () => cacheKey;
-    toon.onBeforeCompile = (shader) => {
-      shader.uniforms.uCelRimStrength = { value: rimStrength };
-      shader.uniforms.uCelRimColor = { value: new THREE.Color(role === 'foliage' ? '#FFB566' : '#FFD998') };
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <common>',
-          `#include <common>
-          uniform float uCelRimStrength;
-          uniform vec3 uCelRimColor;`
-        )
-        .replace(
-          '#include <opaque_fragment>',
-          `
-          // 3-to-2 Anime Shadow Lift (cool indigo-charcoal floor instead of crushed muddy black)
-          outgoingLight = max(outgoingLight, diffuseColor.rgb * vec3(0.11, 0.11, 0.145));
-          // Crisp stepped anime Fresnel rim-light along upper sunlit/lantern-lit silhouettes
-          if (uCelRimStrength > 0.001) {
-            float ndotv = clamp(dot(normalize(normal), normalize(geometryViewDir)), 0.0, 1.0);
-            float rim = smoothstep(0.56, 0.80, 1.0 - ndotv);
-            float upMask = 0.35 + 0.65 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0);
-            outgoingLight += uCelRimColor * (rim * upMask * uCelRimStrength);
-          }
-          ${alphaOutline ? `
-          #ifdef USE_MAP
-          {
-            // Trace crisp sumi-ink edge along alpha-cutout foliage silhouettes (zero quad-box artifacts!)
-            float st = 0.0085;
-            float aMin = min(
-              min(texture2D(map, vMapUv + vec2(st, 0.0)).a, texture2D(map, vMapUv - vec2(st, 0.0)).a),
-              min(texture2D(map, vMapUv + vec2(0.0, st)).a, texture2D(map, vMapUv - vec2(0.0, st)).a)
-            );
-            float leafEdge = 1.0 - smoothstep(0.28, 0.62, aMin);
-            outgoingLight = mix(outgoingLight, vec3(0.055, 0.038, 0.036), leafEdge * 0.82);
-          }
-          #endif
-          ` : ''}
-          #include <opaque_fragment>
-          `
-        );
-    };
-
-    pbrMat.userData._celPair = toon;
-    this._celMatCache.set(pbrMat, toon);
-    return toon;
-  }
-
-  _registerStyledMesh(mesh, opts = {}) {
-    if (!mesh || !mesh.isMesh || !mesh.material) return;
-    const pbrMat = mesh.material;
-    // Skip unlit emissive window/lantern/basic meshes
-    if (pbrMat.isMeshBasicMaterial || (pbrMat.emissiveIntensity || 0) >= 1.0) return;
-
-    const celMat = this._makeCelMaterialFrom(pbrMat, opts);
-    this._styleMeshes.push({ mesh, pbrMat, celMat });
-    if (this.renderStyle === 'cel') {
-      mesh.material = celMat;
-    }
-
-    const wantHull = Boolean(opts.hull);
-    const wantEdges = Boolean(opts.edges);
-    if ((wantHull || wantEdges) && mesh.geometry) {
-      if (wantHull) {
-        const hull = new THREE.Mesh(mesh.geometry, this._celHullMat);
-        hull.castShadow = false;
-        hull.receiveShadow = false;
-        hull.visible = this.renderStyle === 'cel';
-        hull.userData._isCelOutline = true;
-        mesh.add(hull);
-        this._celOutlines.push(hull);
-      }
-      if (wantEdges) {
-        const edgeGeo = new THREE.EdgesGeometry(mesh.geometry, opts.edgeAngle ?? 28);
-        const lines = new THREE.LineSegments(edgeGeo, this._celEdgeMat);
-        lines.visible = this.renderStyle === 'cel';
-        lines.userData._isCelOutline = true;
-        mesh.add(lines);
-        this._celOutlines.push(lines);
-      }
-    }
-  }
-
-  setRenderStyle(style, persist = true) {
-    const next = style === 'pbr' ? 'pbr' : 'cel';
-    this.renderStyle = next;
-    const isCel = next === 'cel';
-    for (const entry of this._styleMeshes) {
-      entry.mesh.material = isCel ? entry.celMat : entry.pbrMat;
-    }
-    for (const outline of this._celOutlines) {
-      outline.visible = isCel;
-    }
-    if (this.vBlurPre?.uniforms?.uCelMode) {
-      this.vBlurPre.uniforms.uCelMode.value = isCel ? 1.0 : 0.0;
-    }
-    if (this.vBlur?.uniforms?.uCelMode) {
-      this.vBlur.uniforms.uCelMode.value = isCel ? 1.0 : 0.0;
-    }
-    if (persist) {
-      try { localStorage.setItem('ink-sanctum-render-style-v1', next); } catch (_) {}
-    }
-    return next;
-  }
-
-  toggleRenderStyle() {
-    return this.setRenderStyle(this.renderStyle === 'cel' ? 'pbr' : 'cel', true);
   }
 
   // ==================== COORDINATE CONVERSIONS ====================
@@ -1042,7 +800,6 @@ export class HD2DRenderer {
       m.position.set(x, y, z);
       m.castShadow = cast;
       m.receiveShadow = recv;
-      this._registerStyledMesh(m, { role: 'arch', edges: true, edgeAngle: 32 });
       this.scene.add(m);
       return m;
     };
@@ -1052,7 +809,6 @@ export class HD2DRenderer {
     outerGround.rotation.x = -Math.PI / 2;
     outerGround.position.y = -0.05;
     outerGround.receiveShadow = true;
-    this._registerStyledMesh(outerGround, { role: 'ground' });
     this.scene.add(outerGround);
 
     const arenaFloor = new THREE.Mesh(
@@ -1062,7 +818,6 @@ export class HD2DRenderer {
     arenaFloor.rotation.x = -Math.PI / 2;
     arenaFloor.position.y = 0.0;
     arenaFloor.receiveShadow = true;
-    this._registerStyledMesh(arenaFloor, { role: 'ground' });
     this.scene.add(arenaFloor);
 
     // Processional stone runner toward the north temple stairway
@@ -1070,7 +825,6 @@ export class HD2DRenderer {
     pathV.rotation.x = -Math.PI / 2;
     pathV.position.y = 0.008;
     pathV.receiveShadow = true;
-    this._registerStyledMesh(pathV, { role: 'ground' });
     this.scene.add(pathV);
 
     // Organic fallen-leaf & earth perimeter blending into the cobblestone courtyard edges!
@@ -1081,7 +835,6 @@ export class HD2DRenderer {
     leafBorder.rotation.x = -Math.PI / 2;
     leafBorder.position.y = 0.014;
     leafBorder.receiveShadow = true;
-    this._registerStyledMesh(leafBorder, { role: 'ground' });
     this.scene.add(leafBorder);
 
     // --- 2. MULTI-TIERED MOSSY JAPANESE STONE RETAINING WALLS (SEAMLESS CORNERS & TERRACES!) ---
@@ -1167,19 +920,11 @@ export class HD2DRenderer {
       m.rotation.set(0.15, b.ry, 0.08);
       m.castShadow = true;
       m.receiveShadow = true;
-      this._registerStyledMesh(m, { role: 'arch', hull: true });
       this.scene.add(m);
     }
 
     // --- 3. LOAD REAL 3D .GLB ARCHITECTURE, AUTUMN FOREST & PHOTOGRAMMETRY PROPS VIA GLTFLOADER! ---
     this.shrine = new ShrineVista(this.scene, HALF_W * 2, HALF_H * 2, matStoneUnit);
-    if (this.shrine?.root) {
-      this.shrine.root.traverse((n) => {
-        if (n.isMesh && n.material === matStoneUnit) {
-          this._registerStyledMesh(n, { role: 'arch', edges: true, edgeAngle: 30 });
-        }
-      });
-    }
     this.gateLamps = [];
     this.windTrees = [];
     const painted = { vertexColors: true, aoIntensity: 0.4, normalScale: 0.74 };
@@ -1217,7 +962,7 @@ export class HD2DRenderer {
       mat_hearth: matHearth,
     };
 
-    const loadGlbInstances = (relPath, instances, onEach = null, castShad = true, celOpts = null) => {
+    const loadGlbInstances = (relPath, instances, onEach = null, castShad = true) => {
       const url = new URL(relPath, import.meta.url).href;
       gltfLoader.load(url, (gltf) => {
         const proto = gltf.scene;
@@ -1228,9 +973,7 @@ export class HD2DRenderer {
           const mName = node.material?.name;
           if (mName && pbrNameMap[mName]) {
             node.material = pbrNameMap[mName];
-            node.userData._origMatName = mName;
           } else if (node.material) {
-            node.userData._origMatName = mName || '';
             // Ensure embedded foliage/prop textures render crisp & physically grounded
             if (node.material.map) {
               node.material.map.anisotropy = maxAniso;
@@ -1247,27 +990,6 @@ export class HD2DRenderer {
           if (inst.ry) clone.rotation.y = inst.ry;
           const s = inst.s ?? 1;
           clone.scale.set(inst.sx ?? s, inst.sy ?? s, inst.sz ?? s);
-          // Register every cloned 3D mesh for live 3-to-2 cel-shading & ink linework toggling!
-          const toRegister = [];
-          clone.traverse((n) => {
-            if (n.isMesh && !n.userData._isCelOutline) toRegister.push(n);
-          });
-          for (const n of toRegister) {
-            const mName = n.userData._origMatName || n.material?.name || '';
-            const isLeaf = mName === 'mat_leaf' || mName === 'mat_pine' || (n.material?.alphaTest || 0) > 0;
-            const isSusuki = mName === 'susuki_foliage';
-            const isTerrain = mName === 'valley_terrain';
-            if (isTerrain) {
-              this._registerStyledMesh(n, { role: 'ground' });
-            } else if (isLeaf) {
-              this._registerStyledMesh(n, { role: 'foliage', alphaOutline: true });
-            } else if (isSusuki) {
-              this._registerStyledMesh(n, { role: 'foliage', rimStrength: 0.48 });
-            } else {
-              const cfg = celOpts || { role: 'arch', hull: true, edges: true, edgeAngle: 28 };
-              this._registerStyledMesh(n, cfg);
-            }
-          }
           clone.updateMatrixWorld(true);
           clone.traverse((n) => { n.matrixAutoUpdate = false; n.updateMatrix(); });
           this.scene.add(clone);
@@ -1427,7 +1149,7 @@ export class HD2DRenderer {
       { x:  wallX + 4.4, y: groundY( wallX + 4.4, -1.0, 0.25), z: -1.0, s: 1.56, ry: 1.8 },
       { x: -wallX - 7.4, y: groundY(-wallX - 7.4,  5.4, 0.25), z:  5.4, s: 1.55, ry: 1.1 },
       { x:  wallX + 7.4, y: groundY( wallX + 7.4,  5.8, 0.25), z:  5.8, s: 1.55, ry: 2.9 },
-    ], registerMaple, true, { role: 'arch', hull: true, edges: false });
+    ], registerMaple, true);
     loadGlbInstances('../assets/models/ancient_pine.glb', [
       // Dark mountain pines deeply rooted behind the temple & Bell Tower (ZERO floating trunks!)
       { x: -18.5, y: groundY(-18.5, northZ - 9.2, 0.38), z: northZ - 9.2,  s: 1.85, ry: 2.1 },
@@ -1436,7 +1158,7 @@ export class HD2DRenderer {
       { x:  19.4, y: groundY( 19.4, northZ - 9.8, 0.38), z: northZ - 9.8,  s: 1.85, ry: 1.4 },
       { x: -wallX - 6.8, y: groundY(-wallX - 6.8, -2.2, 0.30), z: -2.2, s: 1.62, ry: 2.9 },
       { x:  wallX + 6.8, y: groundY( wallX + 6.8, -2.4, 0.30), z: -2.4, s: 1.62, ry: 1.7 },
-    ], null, true, { role: 'arch', hull: true, edges: false });
+    ], null, true);
 
     // --- 4. GHOST OF TSUSHIMA / YOTEI CINEMA ATMOSPHERE (SKY VISTA, 3-LAYER MOUNTAINS, BIRDS, PAMPAS GRASS, WIND & RAIN) ---
     this.cinemaAtmo = new CinemaAtmosphere(this.scene, {
