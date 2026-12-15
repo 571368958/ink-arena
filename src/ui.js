@@ -20,6 +20,24 @@ import { TRACKS } from './score.js';
 import { Q_HERO_SVGS, PIXEL_SPRITE_URLS } from './q_sprites.js';
 
 const INTRO_COMPLETE_KEY = 'ink-sanctum-precision-intro-complete';
+const PREFS_KEY = 'ink-sanctum-prefs-v1';
+const RECORDS_KEY = 'ink-sanctum-records-v1';
+
+function createEmptyRecords() {
+  return {
+    endings: { mortal: false, keeper: false, unbound: false },
+    chars: {
+      wanderer: { bestWave: 0, clearedNormal: false, clearedAsura: false },
+      mystic: { bestWave: 0, clearedNormal: false, clearedAsura: false },
+      zealot: { bestWave: 0, clearedNormal: false, clearedAsura: false },
+    },
+    bestWave: 0,
+    bestEndlessWave: 0,
+    bestStreak: 0,
+    totalPrecisionDodges: 0,
+    totalRuns: 0,
+  };
+}
 const ATTRIBUTE_FORMAT = {
   damagePct: ['伤害加成', 1, '%'],
   attackSpeedPct: ['攻速加成', 1, '%'],
@@ -45,16 +63,148 @@ export class UIController {
     this.engine = engine;
     this.lastHudStructHash = '';
     this.activeGuideId = null;
+    this._lastStreakShown = 0;
+    this._forgedWeaponUid = null;
+    this._recordedThisRun = false;
     try {
       this.introComplete = localStorage.getItem(INTRO_COMPLETE_KEY) === '1';
     } catch {
       this.introComplete = false;
     }
+    this.records = this.loadRecords();
+    this.loadPrefs();
     this.bindElements();
+    this.syncAudioControls();
     this.renderCharacterSelect();
     this.renderDifficultySelect();
+    this.renderTitleRecords();
     this.bindEvents();
     this.bindScore();
+  }
+
+  loadPrefs() {
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (!raw) return;
+      const p = JSON.parse(raw);
+      if (p.selectedCharId && CHARACTERS.some((c) => c.id === p.selectedCharId)) {
+        this.engine.selectedCharId = p.selectedCharId;
+      }
+      if (p.difficulty && DIFFICULTIES[p.difficulty]) {
+        this.engine.difficulty = p.difficulty;
+      }
+      if (typeof p.manualAim === 'boolean') {
+        this.engine.manualAim = p.manualAim;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  savePrefs() {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify({
+        selectedCharId: this.engine.selectedCharId,
+        difficulty: this.engine.difficulty,
+        manualAim: this.engine.manualAim,
+      }));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  loadRecords() {
+    const base = createEmptyRecords();
+    try {
+      const raw = localStorage.getItem(RECORDS_KEY);
+      if (!raw) return base;
+      const parsed = JSON.parse(raw);
+      if (parsed.endings) Object.assign(base.endings, parsed.endings);
+      if (parsed.chars) {
+        for (const id of Object.keys(base.chars)) {
+          if (parsed.chars[id]) Object.assign(base.chars[id], parsed.chars[id]);
+        }
+      }
+      base.bestWave = Number(parsed.bestWave) || 0;
+      base.bestEndlessWave = Number(parsed.bestEndlessWave) || 0;
+      base.bestStreak = Number(parsed.bestStreak) || 0;
+      base.totalPrecisionDodges = Number(parsed.totalPrecisionDodges) || 0;
+      base.totalRuns = Number(parsed.totalRuns) || 0;
+    } catch {
+      // Ignore storage errors
+    }
+    return base;
+  }
+
+  saveRecords() {
+    try {
+      localStorage.setItem(RECORDS_KEY, JSON.stringify(this.records));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  recordRunResult(isVictory) {
+    const e = this.engine;
+    const isTest = typeof window !== 'undefined' && window.location?.search?.includes('test=1');
+    if (this._recordedThisRun || e.isDemoMode || e.godMode || isTest) {
+      return { anyNew: false };
+    }
+    this._recordedThisRun = true;
+    const r = this.records;
+    const charId = e.charDef?.id || e.selectedCharId || 'wanderer';
+    if (!r.chars[charId]) {
+      r.chars[charId] = { bestWave: 0, clearedNormal: false, clearedAsura: false };
+    }
+    const cRec = r.chars[charId];
+    let isNewBestWave = false;
+    let isNewEnding = false;
+    let isNewStreak = false;
+
+    r.totalRuns += 1;
+    if (e.wave > r.bestWave) {
+      r.bestWave = e.wave;
+      isNewBestWave = true;
+    }
+    if (e.wave > cRec.bestWave) cRec.bestWave = e.wave;
+    if (e.endless && e.wave > r.bestEndlessWave) {
+      r.bestEndlessWave = e.wave;
+      isNewBestWave = true;
+    }
+    if ((e.bestKillStreak || 0) > r.bestStreak) {
+      r.bestStreak = e.bestKillStreak || 0;
+      isNewStreak = r.bestStreak >= 6;
+    }
+    r.totalPrecisionDodges += e.precisionDodgeCount || 0;
+
+    if (isVictory) {
+      if (e.difficulty === 'asura') cRec.clearedAsura = true;
+      else cRec.clearedNormal = true;
+      if (e.shrineEnding && r.endings[e.shrineEnding] === false) {
+        r.endings[e.shrineEnding] = true;
+        isNewEnding = true;
+      }
+    }
+    this.saveRecords();
+    return { isNewBestWave, isNewEnding, isNewStreak, anyNew: isNewBestWave || isNewEnding || isNewStreak };
+  }
+
+  syncAudioControls() {
+    if (this.el.btnAimMode) {
+      this.el.btnAimMode.textContent = this.engine.manualAim ? '鼠标瞄准' : '自动索敌';
+    }
+    if (this.el.btnBgm) {
+      this.el.btnBgm.textContent = sound.bgmMuted ? '乐·关' : '乐·开';
+    }
+    if (this.el.btnMute) {
+      this.el.btnMute.textContent = sound.sfxMuted ? '声·关' : '声·开';
+    }
+    const bgmPct = Math.round((sound.bgmMuted ? 0 : sound.bgmVolume) * 100);
+    const sfxPct = Math.round((sound.sfxMuted ? 0 : sound.sfxVolume) * 100);
+    if (this.el.sliderBgm) this.el.sliderBgm.value = String(bgmPct);
+    if (this.el.valBgm) this.el.valBgm.textContent = `${bgmPct}%`;
+    if (this.el.sliderSfx) this.el.sliderSfx.value = String(sfxPct);
+    if (this.el.valSfx) this.el.valSfx.textContent = `${sfxPct}%`;
   }
 
   bindElements() {
@@ -84,7 +234,10 @@ export class UIController {
       bossBanner: document.getElementById('boss-banner'),
       bossName: document.getElementById('boss-name'),
       bossHpFill: document.getElementById('boss-hp-fill'),
+      bellActiveBadge: document.getElementById('bell-active-badge'),
       surgeBanner: document.getElementById('surge-banner'),
+      streakIndicator: document.getElementById('streak-indicator'),
+      streakCount: document.getElementById('streak-count'),
       lowHpVignette: document.getElementById('low-hp-vignette'),
       goldText: document.getElementById('gold-text'),
       hudSynergies: document.getElementById('hud-synergies'),
@@ -98,6 +251,7 @@ export class UIController {
       screenTitle: document.getElementById('screen-title'),
       charGrid: document.getElementById('char-grid'),
       diffGrid: document.getElementById('diff-grid'),
+      titleRecords: document.getElementById('title-records'),
       btnStartGame: document.getElementById('btn-start-game'),
       btnOpenGuidesTitle: document.getElementById('btn-open-guides-title'),
       titleActiveGuide: document.getElementById('title-active-guide'),
@@ -140,11 +294,17 @@ export class UIController {
       shopStats: document.getElementById('shop-stats'),
 
       screenPause: document.getElementById('screen-pause'),
+      sliderBgm: document.getElementById('slider-bgm'),
+      valBgm: document.getElementById('val-bgm'),
+      sliderSfx: document.getElementById('slider-sfx'),
+      valSfx: document.getElementById('val-sfx'),
+      pauseBuildSummary: document.getElementById('pause-build-summary'),
       btnResume: document.getElementById('btn-resume'),
       btnRestartPause: document.getElementById('btn-restart-pause'),
 
       screenEnd: document.getElementById('screen-end'),
       endSeal: document.getElementById('end-seal'),
+      endNewRecord: document.getElementById('end-new-record'),
       endTitle: document.getElementById('end-title'),
       endSub: document.getElementById('end-sub'),
       endSummary: document.getElementById('end-summary'),
@@ -163,7 +323,7 @@ export class UIController {
         row.setAttribute('aria-pressed', String(row.dataset.track === key));
       }
       mute.textContent = sound.bgmMuted ? '开启配乐' : '关闭配乐';
-      this.el.btnBgm.textContent = sound.bgmMuted ? '乐·关' : '乐·开';
+      this.syncAudioControls();
     };
     const toggle = () => {
       sound.toggleBgm();
@@ -207,12 +367,32 @@ export class UIController {
     this.el.btnAimMode.addEventListener('click', () => {
       this.engine.manualAim = !this.engine.manualAim;
       this.el.btnAimMode.textContent = this.engine.manualAim ? '鼠标瞄准' : '自动索敌';
+      this.savePrefs();
       sound.stamp();
     });
 
     this.el.btnMute.addEventListener('click', () => {
-      const muted = sound.toggleSfx();
-      this.el.btnMute.textContent = muted ? '声·关' : '声·开';
+      sound.toggleSfx();
+      this.syncAudioControls();
+    });
+
+    this.el.sliderBgm?.addEventListener('input', (ev) => {
+      const pct = Number(ev.target.value) || 0;
+      sound.ensure();
+      sound.setBgmVolume(pct / 100);
+      if (pct === 0 && !sound.bgmMuted) sound.toggleBgm();
+      this.syncAudioControls();
+    });
+
+    this.el.sliderSfx?.addEventListener('input', (ev) => {
+      const pct = Number(ev.target.value) || 0;
+      sound.ensure();
+      sound.setSfxVolume(pct / 100);
+      if (pct === 0 && !sound.sfxMuted) sound.toggleSfx();
+      this.syncAudioControls();
+    });
+    this.el.sliderSfx?.addEventListener('change', () => {
+      if (!sound.sfxMuted && sound.sfxVolume > 0) sound.stamp();
     });
 
     this.el.btnPause.addEventListener('click', () => this.togglePause());
@@ -282,14 +462,14 @@ export class UIController {
     const g = this.getActiveGuide();
     if (this.el.titleActiveGuide) {
       if (g) {
-        this.el.titleActiveGuide.textContent = `★ 当前追踪流派：${g.name}（商店与无相佛龛将自动标星核心件）`;
+        this.el.titleActiveGuide.textContent = `当前追踪配器：${g.name}（商店与佛龛出现对应器物时会标星提示）`;
         this.el.titleActiveGuide.classList.remove('hidden');
       } else {
         this.el.titleActiveGuide.classList.add('hidden');
       }
     }
     if (this.el.btnOpenGuidesShop) {
-      this.el.btnOpenGuidesShop.textContent = g ? `★ 秘籍·${g.name}` : '流派秘籍';
+      this.el.btnOpenGuidesShop.textContent = g ? `参考 · ${g.name}` : '配器参考';
       this.el.btnOpenGuidesShop.classList.toggle('tracking', Boolean(g));
     }
   }
@@ -333,15 +513,15 @@ export class UIController {
               <div class="guide-badge">${g.badge}</div>
             </div>
           </div>
-          <span class="guide-chip">推荐墨魂：${g.charName}</span>
+          <span class="guide-chip">推荐人物：${g.charName}</span>
         </div>
         <div class="guide-row"><span class="guide-row-label">核心兵器：</span>${weaponChips}</div>
         <div class="guide-row"><span class="guide-row-label">目标羁绊：</span><span class="trait-gold" style="font-weight:800;">${g.synergyNote}</span></div>
         <div class="guide-row"><span class="guide-row-label">核心禁术：</span>${mutChips}</div>
-        <div class="guide-row"><span class="guide-row-label">推荐奇物：</span>${itemChips}</div>
+        <div class="guide-row"><span class="guide-row-label">推荐器物：</span>${itemChips}</div>
         <div class="guide-tip">${g.tip}</div>
         <div class="guide-actions">
-          <button class="ink-btn btn-track-guide">${isTracked ? '✓ 已追踪此流派' : (inRun ? '★ 在商店中追踪高亮' : '★ 追踪并选用推荐墨魂')}</button>
+          <button class="ink-btn btn-track-guide">${isTracked ? '✓ 已追踪' : (inRun ? '在商店中标星追踪' : '追踪并选用推荐人物')}</button>
         </div>
       `;
 
@@ -401,6 +581,7 @@ export class UIController {
       `;
       btn.addEventListener('click', () => {
         this.engine.difficulty = d.id;
+        this.savePrefs();
         sound.stamp();
         this.renderDifficultySelect();
       });
@@ -440,11 +621,48 @@ export class UIController {
     }
   }
 
+  renderTitleRecords() {
+    if (!this.el.titleRecords) return;
+    const r = this.records;
+    const hasAny = r.totalRuns > 0 || r.endings.mortal || r.endings.keeper || r.endings.unbound;
+    if (!hasAny) {
+      this.el.titleRecords.classList.add('hidden');
+      return;
+    }
+    const sealMeta = [
+      ['mortal', '凡', '凡躯出刹（未求佛通关）'],
+      ['keeper', '守', '山门留守（借佛力通关）'],
+      ['unbound', '破', '画卷初开（破古佛通关）'],
+    ];
+    const sealsHtml = sealMeta.map(([k, ch, tip]) => (
+      `<span class="record-seal ${r.endings[k] ? 'unlocked' : ''}" title="${tip}${r.endings[k] ? ' · 已刻' : ' · 未启'}">${ch}</span>`
+    )).join('');
+    const statsParts = [
+      `最高第 ${r.bestWave} 波`,
+      r.bestEndlessWave > 10 ? `无尽第 ${r.bestEndlessWave} 波` : null,
+      r.bestStreak >= 6 ? `连斩 ${r.bestStreak}` : null,
+      r.totalPrecisionDodges > 0 ? `精准闪避 ${r.totalPrecisionDodges}` : null,
+    ].filter(Boolean).join(' · ');
+
+    this.el.titleRecords.innerHTML = `
+      <span class="records-title">行卷录</span>
+      <span class="records-seals">${sealsHtml}</span>
+      <span class="records-stats">${statsParts}</span>
+    `;
+    this.el.titleRecords.classList.remove('hidden');
+  }
+
   renderCharacterSelect() {
     this.el.charGrid.innerHTML = '';
     for (const c of CHARACTERS) {
       const card = document.createElement('button');
       const selected = this.engine.selectedCharId === c.id;
+      const cRec = this.records?.chars?.[c.id];
+      const badgeText = cRec?.clearedAsura
+        ? '险局已破'
+        : cRec?.clearedNormal
+          ? '常局已破'
+          : (cRec?.bestWave > 0 ? `第${cRec.bestWave}波` : '');
       card.type = 'button';
       card.className = `char-card ${selected ? 'selected' : ''}`;
       card.dataset.character = c.id;
@@ -455,6 +673,7 @@ export class UIController {
         ? `<img src="${pixelUrl}" alt="${c.name}" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated;" />`
         : (Q_HERO_SVGS[c.id] || c.emblem);
       card.innerHTML = `
+        ${badgeText ? `<span class="char-clear-tag ${cRec?.clearedAsura ? 'asura' : cRec?.clearedNormal ? 'cleared' : ''}">${badgeText}</span>` : ''}
         <span class="char-top">
           <span class="char-avatar">${avatarHtml}</span>
           <span>
@@ -470,6 +689,7 @@ export class UIController {
       card.addEventListener('click', () => {
         if (selected) return;
         this.engine.selectedCharId = c.id;
+        this.savePrefs();
         sound.stamp();
         this.renderCharacterSelect();
         this.el.charGrid.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
@@ -493,10 +713,13 @@ export class UIController {
 
     if (phase === 'title') {
       this.engine.state = 'title';
+      this._recordedThisRun = false;
       this.el.hud.classList.add('hidden');
       this.el.screenTitle.classList.remove('hidden');
       this.renderCharacterSelect();
+      this.renderTitleRecords();
     } else if (phase === 'playing') {
+      if (this.engine.wave === 1) this._recordedThisRun = false;
       this.el.hud.classList.remove('hidden');
       if (!this.introComplete && this.engine.intro && this.engine.wave === 2) {
         this.introComplete = true;
@@ -518,6 +741,7 @@ export class UIController {
       this.renderShop();
     } else if (phase === 'paused') {
       this.el.screenPause.classList.remove('hidden');
+      this.renderPauseSummary();
     } else if (phase === 'gameover' || phase === 'victory') {
       this.el.screenEnd.classList.remove('hidden');
       this.renderEndScreen(phase === 'victory');
@@ -590,7 +814,25 @@ export class UIController {
     this.el.waveTime.textContent = e.shrineTrial === 'active' && e.waveTimeLeft <= 0
       ? '决' : `${Math.ceil(e.waveTimeLeft)}`;
 
-    // 4. Boss / Elite Banner
+    // 4. Active Bell Challenge Badge + Boss Banner + Kill Streak Indicator
+    if (this.el.bellActiveBadge) {
+      this.el.bellActiveBadge.classList.toggle('hidden', !e.bellChallengeActive);
+    }
+    if (this.el.streakIndicator && this.el.streakCount) {
+      const showStreak = e.state === 'playing' && (e.killStreak || 0) >= 6;
+      this.el.streakIndicator.classList.toggle('hidden', !showStreak);
+      if (showStreak) {
+        if (this._lastStreakShown !== e.killStreak) {
+          this._lastStreakShown = e.killStreak;
+          this.el.streakCount.textContent = String(e.killStreak);
+          this.el.streakIndicator.classList.remove('streak-pop');
+          void this.el.streakIndicator.offsetWidth;
+          this.el.streakIndicator.classList.add('streak-pop');
+        }
+      } else {
+        this._lastStreakShown = 0;
+      }
+    }
     if (e.bossRef && e.bossRef.hp > 0) {
       this.el.bossBanner.classList.remove('hidden');
       this.el.bossName.textContent = e.bossRef.name;
@@ -629,7 +871,7 @@ export class UIController {
       const w = e.weapons[i];
       if (w) {
         const def = WEAPONS[w.id];
-        const evoTip = w.tier >= 4 && def.tier4Evo ? ` · ★超武「${def.tier4Evo.name}」${def.tier4Evo.desc}` : '';
+        const evoTip = w.tier >= 4 && def.tier4Evo ? ` · 四阶成器「${def.tier4Evo.name}」${def.tier4Evo.desc}` : '';
         html += `
           <div class="hud-weapon-slot tier-${w.tier}" title="${def.name} (${TIER_NAMES[w.tier]})${evoTip}">
             <span class="weapon-glyph">${def.glyph}</span>
@@ -693,7 +935,7 @@ export class UIController {
     altarHpNote.textContent = `生命上限 ${hp} · 至少保留 25`;
     shrinePhase.textContent = `${SHRINE_PHASES[stage]} · ${e.altarSacrifices} 次`;
     shrineHint.textContent = e.endless
-      ? '无尽墨劫 · 仍可折寿求法，不再触发终局。'
+      ? '无尽模式 · 仍可折寿求法，不再触发终局。'
       : stage === 5 ? '封印已破 · 第十波须击败「古佛·无相」。'
       : stage === 4 ? '再求一次，古佛苏醒 · 第十波将改为讨伐古佛。'
       : '折寿会永久降低本局生命上限。求法五次，古佛苏醒。';
@@ -712,7 +954,7 @@ export class UIController {
       card.innerHTML = `
         <div class="shrine-copy">
           <strong>${offer.name}</strong>
-          ${match ? '<span class="guide-star-badge">★ 流派核心</span>' : ''}
+          ${match ? '<span class="guide-star-badge">★ 配器推荐</span>' : ''}
           <p>${offer.desc}</p>
         </div>
         <div class="shrine-deal">
@@ -754,10 +996,10 @@ export class UIController {
       this.el.bellChallengeBox.classList.toggle('is-armed', armed);
       if (this.el.bellChallengeDesc) {
         this.el.bellChallengeDesc.textContent = armed
-          ? `已鸣钟！第 ${e.wave + 1} 波东院将现身 ${nextCount} 名鎏金赏金鬼将（击杀爆赏金 + 下一货架全品七五折）`
-          : `下波东院额外现身 ${nextCount} 名鎏金赏金鬼将 · 击杀爆巨额魂印，且下一次货架全品七五折`;
+          ? `已敲钟。第 ${e.wave + 1} 波东院将现身 ${nextCount} 名金甲鬼将，击破得赏金且下一货架全品七五折`
+          : `下波东院额外现身 ${nextCount} 名金甲鬼将 · 击破可获额外魂印，下一次货架全品七五折`;
       }
-      this.el.btnBellChallenge.textContent = armed ? '✓ 钟鸣已起（取消）' : '鸣钟请劫';
+      this.el.btnBellChallenge.textContent = armed ? '已敲钟（取消）' : '敲钟加试';
     }
 
     // 4 Shop Shelf Cards
@@ -800,7 +1042,7 @@ export class UIController {
           return [`购入后${action}${tag}羁绊 · ${synergy.count + 1} 件`];
         }) : [];
         const evoPreview = (slot.tier >= 4 || (mergeTarget && slot.tier === 3)) && def.tier4Evo
-          ? `<div class="evo-line">★ 绝世超武「${def.tier4Evo.name}」：${def.tier4Evo.desc}</div>`
+          ? `<div class="evo-line">四阶成器 · ${def.tier4Evo.name}：${def.tier4Evo.desc}</div>`
           : '';
         headerHtml = `<span>兵器 · ${TIER_NAMES[slot.tier]}</span> ${def.tags.map((t) => `<span class="tag-pill">${t}</span>`).join('')}`;
         nameHtml = `${def.name} ${TIER_ROMAN[slot.tier]}`;
@@ -833,8 +1075,8 @@ export class UIController {
         const tier = slot.tier || 1;
         const scaled = scaleItemForTier(item, tier);
         headerHtml = item.mythic
-          ? `<span class="trait-gold">★ 天命神话 · 极罕奇遇</span>`
-          : `<span>奇物 · ${TIER_NAMES[tier]}</span>`;
+          ? `<span class="trait-gold">罕见奇物</span>`
+          : `<span>器物 · ${TIER_NAMES[tier]}</span>`;
         nameHtml = item.mythic || tier <= 1 ? item.name : `${item.name} ${TIER_ROMAN[tier]}`;
         bodyHtml = scaled.lines.map((l) => `<div class="trait-${l.type}">${l.text}</div>`).join('');
       }
@@ -857,6 +1099,13 @@ export class UIController {
       card.querySelector('.btn-buy').addEventListener('click', () => {
         const res = e.buyShopSlot(idx);
         if (res.ok) {
+          if (res.forgedTier4 && res.weaponId) {
+            this._forgedWeaponUid = res.weaponUid || null;
+            const def = WEAPONS[res.weaponId];
+            if (def?.tier4Evo) {
+              this.showBanner(`四阶成器 · ${def.name} · ${def.tier4Evo.name}`);
+            }
+          }
           this.renderShop();
           this.updateHud(true);
         }
@@ -885,9 +1134,10 @@ export class UIController {
         const def = WEAPONS[w.id];
         const canMerge = e.canMergeWeapon(w);
         const refund = Math.max(4, Math.round(getWeaponTierCost(def, w.tier) * 0.5));
-        slotEl.className = `shop-wslot tier-${w.tier} ${canMerge ? 'can-merge' : ''}`;
+        const justForged = this._forgedWeaponUid && w.uid === this._forgedWeaponUid;
+        slotEl.className = `shop-wslot tier-${w.tier} ${canMerge ? 'can-merge' : ''} ${justForged ? 'just-forged' : ''}`;
         if (w.tier >= 4 && def.tier4Evo) {
-          slotEl.title = `★ 绝世超武「${def.tier4Evo.name}」：${def.tier4Evo.desc}`;
+          slotEl.title = `四阶成器「${def.tier4Evo.name}」：${def.tier4Evo.desc}`;
         }
         slotEl.innerHTML = `
           <div class="wslot-name">${def.name}</div>
@@ -901,7 +1151,15 @@ export class UIController {
         if (mBtn) {
           mBtn.addEventListener('click', (ev) => {
             ev.stopPropagation();
-            if (e.mergeWeapon(w.uid)) {
+            const res = e.mergeWeapon(w.uid);
+            if (res) {
+              if (res.forgedTier4 && res.weaponId) {
+                this._forgedWeaponUid = res.weaponUid || null;
+                const d2 = WEAPONS[res.weaponId];
+                if (d2?.tier4Evo) {
+                  this.showBanner(`四阶成器 · ${d2.name} · ${d2.tier4Evo.name}`);
+                }
+              }
               this.renderShop();
               this.updateHud(true);
             }
@@ -920,6 +1178,7 @@ export class UIController {
       }
       this.el.shopWeapons.appendChild(slotEl);
     }
+    this._forgedWeaponUid = null;
 
     // Sidebar: Synergies
     this.el.shopSynergies.innerHTML = Object.entries(e.synergyState)
@@ -951,38 +1210,104 @@ export class UIController {
       .join('');
   }
 
+  // ==================== PAUSE SUMMARY ====================
+  renderPauseSummary() {
+    this.syncAudioControls();
+    if (!this.el.pauseBuildSummary) return;
+    const e = this.engine;
+    const s = e.computedStats;
+    const diffName = DIFFICULTIES[e.difficulty]?.name || '常局';
+    const weaponChips = (e.weapons || []).map((w) => {
+      const def = WEAPONS[w.id];
+      return `<span class="pause-chip tier-${w.tier}">${def.name} ${TIER_ROMAN[w.tier]}</span>`;
+    }).join('');
+    const mutChips = [...(e.mutations || [])].map((id) => `<span class="pause-chip mut">${MUTATIONS[id].name}</span>`).join('');
+    const synChips = Object.entries(e.synergyState || {})
+      .filter(([, st]) => st.activeTier >= 0)
+      .map(([tag, st]) => `<span class="pause-chip syn">${tag} ${st.count}</span>`)
+      .join('');
+
+    this.el.pauseBuildSummary.innerHTML = `
+      <div class="pause-meta">${e.charDef?.name || '墨客'} · ${diffName} · 第 ${e.wave} 波 · Lv.${e.level}</div>
+      <div class="pause-chips">${weaponChips || '<span class="pause-empty">无佩器</span>'}</div>
+      ${(synChips || mutChips) ? `<div class="pause-chips">${synChips}${mutChips}</div>` : ''}
+      ${s ? `
+        <div class="pause-stats-line">
+          <span>伤害 ${s.damagePct >= 0 ? '+' : ''}${Math.round(s.damagePct)}%</span>
+          <span>攻速 ${s.attackSpeedPct >= 0 ? '+' : ''}${Math.round(s.attackSpeedPct)}%</span>
+          <span>暴击 ${Math.round(s.critChance * 100)}%</span>
+          <span>护甲 ${Math.round(s.armor)}</span>
+          <span>闪避 ${Math.round(s.dodge * 100)}%</span>
+        </div>
+      ` : ''}
+    `;
+  }
+
   // ==================== END SCREEN ====================
   renderEndScreen(isVictory) {
     const e = this.engine;
+    const recFlags = this.recordRunResult(isVictory);
+    if (this.el.endNewRecord) {
+      this.el.endNewRecord.classList.toggle('hidden', !recFlags.anyNew);
+    }
+
     const endings = {
-      mortal: ['凡', '不求佛 · 凡躯破劫', '山门已静。你从未折寿，凭一身凡骨走出了古刹。'],
-      keeper: ['守', '借佛力 · 新任守刹人', '妖皇伏诛。你留在山门前，守着那尊还未醒来的佛。'],
-      unbound: ['破', '神佛不渡 · 弑佛破局', '金泪落尽，古佛崩解。最后一缕香火熄灭，你终于走出画卷。'],
+      mortal: ['凡', '凡躯出刹', '山门已静。你未借佛力，凭自身刀兵走出了古刹。'],
+      keeper: ['守', '山门留守', '墨尊已退。你留在山门前，守着那尊尚未苏醒的古佛。'],
+      unbound: ['破', '画卷初开', '金泪落尽，古佛归寂。最后一缕香火熄灭，山门之外风声渐起。'],
     };
     const defeat = e.shrineTrial === 'failed'
-      ? ['陨', '无相劫 · 困于画中', '古佛收走了最后一缕阳寿。山门前，又多了一尊石像。']
-      : ['陨', '墨尽刃折', `止步于第 ${e.wave} 波`];
+      ? ['陨', '困于画中', '香火未尽，古佛收回了最后一缕阳寿。']
+      : ['陨', '力竭而止', `止步于第 ${e.wave} 波`];
     const [seal, title, story] = isVictory ? endings[e.shrineEnding] : defeat;
     this.el.endSeal.textContent = seal;
     this.el.endTitle.textContent = title;
     this.el.endSub.textContent = story;
 
     this.el.btnEndless.classList.toggle('hidden', !isVictory);
-    const [topWeaponId, topWeaponDamage] = [...e.weaponDamage].sort((a, b) => b[1] - a[1])[0] || [];
+    const weaponEntries = [...e.weaponDamage].filter(([, dmg]) => dmg > 0).sort((a, b) => b[1] - a[1]);
+    const totalWeaponDmg = weaponEntries.reduce((sum, [, dmg]) => sum + dmg, 0);
+    const maxWeaponDmg = weaponEntries[0]?.[1] || 1;
     const damageSources = [...e.waveDamageTaken].sort((a, b) => b[1] - a[1]);
     const [topSource, topDamage] = damageSources[0] || [];
     const totalTaken = damageSources.reduce((sum, [, damage]) => sum + damage, 0);
+    const diffName = DIFFICULTIES[e.difficulty]?.name || '常局';
+
+    const barsHtml = weaponEntries.length > 0 ? `
+      <div class="end-bars-section">
+        <div class="end-bars-title">兵器伤害占比</div>
+        <div class="end-bars-list">
+          ${weaponEntries.map(([id, dmg]) => {
+            const label = WEAPONS[id]?.name || (id === 'iaido' ? '居合反斩' : id);
+            const pct = totalWeaponDmg > 0 ? Math.round((dmg / totalWeaponDmg) * 100) : 0;
+            const widthPct = Math.max(4, Math.round((dmg / maxWeaponDmg) * 100));
+            return `
+              <div class="end-bar-row">
+                <span class="end-bar-name">${label}</span>
+                <div class="end-bar-track"><div class="end-bar-fill" style="width:${widthPct}%"></div></div>
+                <span class="end-bar-val">${Math.round(dmg).toLocaleString()} <small>${pct}%</small></span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    ` : '';
+
     this.el.endSummary.innerHTML = `
-      <div>所用墨魂：<strong>${e.charDef.name}</strong></div>
-      <div>到达波次：<strong>第 ${e.wave} 波</strong></div>
-      <div>击破敌数：<strong>${e.totalKills}</strong></div>
-      <div>累计伤害：<strong>${e.totalDamage.toLocaleString()}</strong></div>
-      <div>掌握禁术：<strong>${e.mutations.size} 种</strong></div>
-      <div>佛龛求法：<strong>${e.altarSacrifices} 次 · ${SHRINE_PHASES[shrineStage(e)]}</strong></div>
-      <div>当前境界：<strong>Lv.${e.level}</strong></div>
-      ${topWeaponId ? `<div title="按兵器直击、弹体与溅射的有效伤害统计">输出最高兵器：<strong>${WEAPONS[topWeaponId].name} · ${topWeaponDamage.toLocaleString()}</strong></div>` : ''}
-      ${!isVictory && e.defeatSource ? `<div>最后一击：<strong>${e.defeatSource}</strong></div>` : ''}
-      ${!isVictory && topSource ? `<div>本波主要掉血来源：<strong>${topSource} · ${Math.round(100 * topDamage / totalTaken)}%</strong></div>` : ''}
+      <div class="end-stats-grid">
+        <div>所用人物：<strong>${e.charDef.name} · ${diffName}</strong></div>
+        <div>到达波次：<strong>第 ${e.wave} 波</strong></div>
+        <div>击破敌数：<strong>${e.totalKills}</strong></div>
+        <div>累计伤害：<strong>${Math.round(e.totalDamage).toLocaleString()}</strong></div>
+        <div>最高连斩：<strong>${e.bestKillStreak || 0}</strong></div>
+        <div>精准闪避：<strong>${e.precisionDodgeCount || 0} 次</strong></div>
+        <div>佛龛求法：<strong>${e.altarSacrifices} 次 · ${SHRINE_PHASES[shrineStage(e)]}</strong></div>
+        <div>已习禁术：<strong>${e.mutations.size} 种 · Lv.${e.level}</strong></div>
+        ${e.reactionDamageTotal > 0 ? `<div>元素反应：<strong>${Math.round(e.reactionDamageTotal).toLocaleString()}</strong></div>` : ''}
+        ${!isVictory && e.defeatSource ? `<div>最后一击：<strong>${e.defeatSource}</strong></div>` : ''}
+        ${!isVictory && topSource ? `<div>主要掉血：<strong>${topSource} · ${Math.round(100 * topDamage / totalTaken)}%</strong></div>` : ''}
+      </div>
+      ${barsHtml}
     `;
   }
 }

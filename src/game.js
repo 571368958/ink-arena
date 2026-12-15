@@ -151,7 +151,9 @@ export class GameEngine {
 
     // Feature 6: Combat Flow Kill-Streak & Low-HP Heartbeat
     this.killStreak = 0;
+    this.bestKillStreak = 0;
     this.killStreakTimer = 0;
+    this.precisionDodgeCount = 0;
     this.heartbeatTimer = 0;
   }
 
@@ -442,7 +444,7 @@ export class GameEngine {
     this.cb.onHudDirty?.(true);
     if (openingLesson) this.cb.onBanner?.('精准闪避练习 · 等牛妖冲近，再向侧面闪');
     else if (shrineFight) this.cb.onBanner?.('无相睁眼 · 击破古佛，方能归来');
-    else if (bellActive) this.cb.onBanner?.('东楼钟鸣 · 鎏金赏金鬼将现身！（击杀爆赏金 · 下波货架七五折）');
+    else if (bellActive) this.cb.onBanner?.('东楼钟鸣 · 金甲鬼将现身（击破得赏金，下波货架七五折）');
   }
 
   triggerDash() {
@@ -584,6 +586,7 @@ export class GameEngine {
     // Spend this dash's precision reward once -> Ink-Wash Slow-Mo + 1.0s Dash CD Refund + Iaido Counter-Slash!
     this.precisionDash = null;
     this.precisionSlowTime = PRECISION_SLOW_DURATION;
+    this.precisionDodgeCount = (this.precisionDodgeCount || 0) + 1;
     if (p) p.dashCd = Math.max(0, p.dashCd - 1.0);
     this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: 84, fromCenter: true, alpha: 1, color: '#F2CB72' });
     this.popups.push({ x: p.x, y: p.y - 32, text: '精准闪避', color: '#F2CB72', scale: 1.45, life: 0.48, vy: -85 });
@@ -1462,7 +1465,7 @@ export class GameEngine {
   triggerMidWaveSurge() {
     sound.taiko(true);
     const midElites = this.waveCfg?.midElites || 0;
-    this.cb.onBanner?.(midElites > 0 ? `赤甲鬼将增援 · 远程妖阵合围!` : `墨潮奇袭 · 妖灯合围!`);
+    this.cb.onBanner?.(midElites > 0 ? '鬼将入阵 · 妖众合围' : '妖众增援');
     const count = Math.min(6, 3 + Math.floor(this.wave * 0.4));
     const maxSpitters = Math.min(5, 2 + Math.floor(this.wave * 0.5));
     let curSpitters = this.enemies.filter((e) => e.kind === 'spitter').length +
@@ -1613,9 +1616,10 @@ export class GameEngine {
     const e = {
       uid: this.nextUid++,
       kind,
-      name: isBounty ? '鎏金赏金鬼将' : t.name,
+      name: isBounty ? '金甲鬼将' : t.name,
       bountyElite: isBounty,
       shrineBoss,
+      phase2Triggered: false,
       shrineCastCount: 0,
       x,
       y,
@@ -1786,7 +1790,7 @@ export class GameEngine {
                 band: 24,
                 dmg: Math.round(e.dmg * 0.88),
                 color: e.bountyElite ? '#F7C12D' : '#E23728',
-                source: `${e.name} · 震地环波`,
+                source: `${e.name} · 震地`,
                 sourceEnemy: e,
                 hitPlayer: false,
                 precisionDodged: false,
@@ -1806,7 +1810,7 @@ export class GameEngine {
                   timer: 1.05,
                   maxTimer: 1.05,
                   dmg: Math.round(e.dmg * 1.1),
-                  source: '鎏金赏金鬼将 · 散财金雷',
+                  source: '金甲鬼将 · 金雷',
                 });
               }
             }
@@ -1843,7 +1847,7 @@ export class GameEngine {
             }
             if (e.whirlHitCd <= 0 && d <= whirlR) {
               e.whirlHitCd = 0.52;
-              this.damagePlayer(Math.round(e.dmg * 0.72), `${e.name} · 鬼将旋风斩`);
+              this.damagePlayer(Math.round(e.dmg * 0.72), `${e.name} · 旋风`);
               if (this.state === 'gameover') return;
             }
             // Spawn rapid spinning crimson afterimages & swirling sumi-ink wind droplets!
@@ -1959,7 +1963,7 @@ export class GameEngine {
                 band: 24,
                 dmg: Math.round(e.dmg * 0.84),
                 color: waveIdx % 2 === 0 ? '#E85334' : '#F7C12D',
-                source: '古佛·无相 · 万佛震环',
+                source: '古佛·无相 · 佛震',
                 sourceEnemy: e,
                 hitPlayer: false,
                 precisionDodged: false,
@@ -1985,7 +1989,7 @@ export class GameEngine {
                 timer: 1.12,
                 maxTimer: 1.12,
                 dmg: Math.round(e.dmg * 0.74),
-                source: `${e.name} · 滞燃墨迹`,
+                source: `${e.name} · 墨痕`,
                 inkTrail: true,
               });
             }
@@ -2307,7 +2311,7 @@ export class GameEngine {
         flashTimer: 0,
         width: 24,
         dmg: Math.round(e.dmg * 0.90),
-        source: `${e.name} · 无间居合`,
+        source: `${e.name} · 连闪`,
         sourceEnemy: e,
         triggered: false,
         precisionDodged: false,
@@ -2353,7 +2357,7 @@ export class GameEngine {
         flashTimer: 0,
         width: 22,
         dmg: Math.round(e.dmg * 0.85),
-        source: `${e.name} · 无间居合`,
+        source: `${e.name} · 连闪`,
         sourceEnemy: e,
         triggered: false,
         precisionDodged: false,
@@ -2400,7 +2404,7 @@ export class GameEngine {
         flashTimer: 0,
         width: 20,
         dmg: Math.round(e.dmg * 0.86),
-        source: `${e.name} · 墨狱剑阵`,
+        source: `${e.name} · 剑阵`,
         sourceEnemy: e,
         triggered: false,
         precisionDodged: false,
@@ -2443,7 +2447,7 @@ export class GameEngine {
       maxWindup: 1.0,
       duration: 3.8,
       dmg: Math.round(e.dmg * 0.88),
-      source: '古佛·无相 · 大日转轮',
+      source: '古佛·无相 · 转轮',
       hitCd: 0,
       precisionDodged: false,
     });
@@ -2675,6 +2679,20 @@ export class GameEngine {
     // Directional calligraphic ink droplets flying along hit vector!
     this.spawnParticles(e.x, e.y, isCrit ? 9 : 4, isCrit ? '#B78947' : '#141210', isCrit ? 260 : 180, hitAngle, true);
 
+    // Boss 50% HP Phase-2 Transition: crisp slow-mo pulse + ground ring + restrained banner
+    if (e.kind === 'boss' && !e.phase2Triggered && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
+      e.phase2Triggered = true;
+      this.bulletTime = Math.max(this.bulletTime, 0.24);
+      this.addCameraImpact(8.5, 1.035, 0.03, true);
+      const ringColor = e.shrineBoss ? '#F2B844' : '#E23728';
+      this.slashes.push({ type: 'ring', x: e.x, y: e.y, maxRadius: 195, fromCenter: true, alpha: 1, color: ringColor });
+      this.spawnParticles(e.x, e.y, 18, ringColor, 260);
+      this.spawnKanjiBurst(e.x, e.y - 56, e.shrineBoss ? '明' : '急', ringColor, 42);
+      if (e.shrineBoss) sound.templeBell();
+      else sound.taiko(true);
+      this.cb.onBanner?.(e.shrineBoss ? '古佛半血 · 佛影渐明' : '墨尊半血 · 剑势转急');
+    }
+
     if (e.hp <= 0) {
       this.killEnemy(e, fromExplosion, hitAngle);
     }
@@ -2686,6 +2704,9 @@ export class GameEngine {
     this.totalKills++;
     // Feature 6: Combat flow kill-streak tracking + extra golden sparks on rapid streaks
     this.killStreak = (this.killStreak || 0) + 1;
+    if (this.killStreak > (this.bestKillStreak || 0)) {
+      this.bestKillStreak = this.killStreak;
+    }
     this.killStreakTimer = 2.4;
     if (this.killStreak >= 6) {
       this.spawnParticles(e.x, e.y, Math.min(10, 4 + Math.floor(this.killStreak / 3)), '#F7C12D', 260, hitAngle, true);
@@ -2921,9 +2942,9 @@ export class GameEngine {
       const burst = Math.round((26 + stacks * 12 + baseDmg * 1.65) * scale * bossResist);
       this.reactionDamageTotal += burst;
       this.triggerExplosion(e.x, e.y, 96, burst, '#D63324');
-      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: `血墨爆燃 ${burst}!`, color: '#E02416', scale: 1.34, life: 0.75, vy: -115 });
+      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: `爆燃 ${burst}`, color: '#E02416', scale: 1.30, life: 0.75, vy: -115 });
     } else if (hasBurn && hasBind) {
-      // 【炼魂朱雷】Crackling gold-vermilion chain lightning arcing across up to 3 nearby mobs
+      // 【雷链】Crackling gold-vermilion chain lightning arcing across up to 3 nearby mobs
       e.burnStacks = 0; e.burnTimer = 0;
       e.bindTimer = 0;
       e.reactionCd = 1.55;
@@ -2940,9 +2961,9 @@ export class GameEngine {
         this.damageEnemy(nxt, Math.round(arcDmg * 0.78), false, 0, 0, true);
         prev = nxt;
       }
-      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: `朱雷连锁!`, color: '#C9963B', scale: 1.28, life: 0.70, vy: -110 });
+      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: '雷链', color: '#C9963B', scale: 1.24, life: 0.70, vy: -110 });
     } else if (hasBleed && hasBind) {
-      // 【碎墨凌迟】Armor-rending single-target burst + executes normal mobs < 20% HP
+      // 【碎墨】Armor-rending single-target burst + executes normal mobs < 20% HP
       e.bleedStacks = 0; e.bleedTimer = 0;
       e.bindTimer = 0;
       e.reactionCd = 1.55;
@@ -2951,7 +2972,7 @@ export class GameEngine {
       const rendDmg = isNormalExec ? e.hp + 10 : Math.round((30 + baseDmg * 1.85) * scale * bossResist);
       this.reactionDamageTotal += rendDmg;
       this.damageEnemy(e, rendDmg, true, Math.cos(hitAngle) * 160, Math.sin(hitAngle) * 160, true);
-      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: isNormalExec ? '碎墨处决!' : `碎墨 ${rendDmg}!`, color: '#6D3B8E', scale: 1.32, life: 0.72, vy: -115 });
+      this.popups.push({ x: e.x, y: e.y - e.radius - 26, text: isNormalExec ? '碎墨' : `碎墨 ${rendDmg}`, color: '#6D3B8E', scale: 1.28, life: 0.72, vy: -115 });
     }
   }
 
@@ -3049,7 +3070,7 @@ export class GameEngine {
     }
     this.enemyBullets = this.enemyBullets.filter((b) => dist(p.x, p.y, b.x, b.y) > 320);
     this.director.onPowerSpike(1.8);
-    this.cb.onBanner?.('绝境逢生 · 墨莲护主！（双倍补短板赐福）');
+    this.cb.onBanner?.('绝处逢生 · 获双倍择印');
     sound.fanfare();
   }
 
@@ -3102,7 +3123,7 @@ export class GameEngine {
       this.player.maxHp += 3;
       this.player.baseStats.maxHp += 3;
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + 5);
-      this.popups.push({ x: this.player.x, y: this.player.y - 40, text: '境 界 突 破 !', color: '#C9963B', scale: 1.35, life: 1.0, vy: -40 });
+      this.popups.push({ x: this.player.x, y: this.player.y - 40, text: '修为精进', color: '#C9963B', scale: 1.28, life: 0.95, vy: -40 });
       sound.fanfare();
     }
   }
@@ -3537,11 +3558,14 @@ export class GameEngine {
       if (!match && this.weapons.length < 6) {
         this.gold -= slot.cost;
         this.addWeapon(slot.weaponId, slot.tier);
+        const added = this.weapons.at(-1);
         slot.sold = true;
         slot.locked = false;
         this.director.onPowerSpike(slot.tier >= 2 ? 1.8 : 1.1);
-        sound.stamp();
-        return { ok: true };
+        const forgedTier4 = slot.tier >= 4;
+        if (forgedTier4) sound.templeBell();
+        else sound.stamp();
+        return { ok: true, forgedTier4, weaponId: slot.weaponId, weaponUid: added?.uid };
       }
       if (match) {
         this.gold -= slot.cost;
@@ -3550,8 +3574,10 @@ export class GameEngine {
         slot.locked = false;
         this.recalcStats();
         this.director.onPowerSpike(2.2);
-        sound.fanfare();
-        return { ok: true, merged: true };
+        const forgedTier4 = match.tier >= 4;
+        if (forgedTier4) sound.templeBell();
+        else sound.fanfare();
+        return { ok: true, merged: true, forgedTier4, weaponId: match.id, weaponUid: match.uid };
       }
       return { ok: false, reason: '兵器栏已满（可先合阶或售出）' };
     }
@@ -3624,8 +3650,10 @@ export class GameEngine {
     target.tier++;
     this.recalcStats();
     this.director.onPowerSpike(2.2);
-    sound.fanfare();
-    return true;
+    const forgedTier4 = target.tier >= 4;
+    if (forgedTier4) sound.templeBell();
+    else sound.fanfare();
+    return { ok: true, forgedTier4, weaponId: target.id, weaponUid: target.uid };
   }
 
   sellWeapon(uid) {

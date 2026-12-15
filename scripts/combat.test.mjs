@@ -569,7 +569,7 @@ test('East Bell Tower greed challenge spawns Bounty Elite, drops bounty gold, an
   game.updateSpawning(1.0);
   const bounty = game.enemies.find((e) => e.bountyElite);
   assert.ok(bounty, 'Bounty Elite should spawn in the East courtyard');
-  assert.equal(bounty.name, '鎏金赏金鬼将');
+  assert.equal(bounty.name, '金甲鬼将');
 
   const pickupsBefore = game.pickups.length;
   game.killEnemy(bounty, false, 0);
@@ -699,4 +699,46 @@ test('Boss and Elite signature skills trigger shockwaves, whirlwinds, cross-slas
     maxWavesSeen = Math.max(maxWavesSeen, game.enemyShockwaves.length);
   }
   assert.ok(maxWavesSeen >= 2, 'Shrine Buddha waves should release staggered golden shockwave rings');
+});
+
+test('Boss 50% HP phase-2 transition, Tier-4 forge flag, precisionDodgeCount, and bestKillStreak track cleanly', () => {
+  const banners = [];
+  const game = new GameEngine({ onBanner: (text) => banners.push(text) });
+  game.startNewRun('wanderer');
+  game.spawnMarkers = [];
+  game.enemies = [];
+
+  // 1. Boss 50% HP phase-2 trigger once
+  game.startWave(10);
+  game.updateSpawning(1.2);
+  const boss = game.bossRef;
+  assert.equal(boss.phase2Triggered, false);
+  game.damageEnemy(boss, Math.ceil(boss.maxHp * 0.55), false);
+  assert.equal(boss.phase2Triggered, true);
+  assert.ok(game.bulletTime >= 0.24);
+  assert.ok(banners.includes('墨尊半血 · 剑势转急'));
+
+  // 2. Tier-4 merge returns forgedTier4 = true
+  game.weapons = [];
+  game.addWeapon('katana', 3);
+  game.addWeapon('katana', 3);
+  const res = game.mergeWeapon(game.weapons[0].uid);
+  assert.equal(res.ok, true);
+  assert.equal(res.forgedTier4, true);
+  assert.equal(game.weapons[0].tier, 4);
+
+  // 3. Kill streak tracks bestKillStreak across decay
+  game.enemies = [];
+  for (let i = 0; i < 7; i++) {
+    game.spawnEnemy('imp', 300 + i * 24, 300);
+    game.killEnemy(game.enemies[0], false, 0);
+  }
+  assert.equal(game.bestKillStreak, 7);
+
+  // 4. Precision dodge increments precisionDodgeCount
+  const p = game.player;
+  game.precisionDash = { x: p.x, y: p.y, remaining: 0.3 };
+  const ok = game.tryPrecisionDodge(p.x - 10, p.y, p.x + 10, p.y, 40, false, false, null);
+  assert.equal(ok, true);
+  assert.equal(game.precisionDodgeCount, 1);
 });

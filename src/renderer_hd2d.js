@@ -2613,7 +2613,7 @@ export class HD2DRenderer {
     const titleEl = stampEl.querySelector('.boss-stamp-name');
     const subEl = stampEl.querySelector('.boss-stamp-sub');
     if (titleEl) titleEl.textContent = bossName;
-    if (subEl) subEl.textContent = isShrineBoss ? '古刹试炼 · 破妄' : '一骑讨 · 死斗';
+    if (subEl) subEl.textContent = isShrineBoss ? '古刹试炼' : '山门对决';
     stampEl.classList.remove('hidden', 'stamp-play');
     // Force reflow so repeat Boss triggers cleanly replay the elastic ink-stamp punch!
     void stampEl.offsetWidth;
@@ -3195,9 +3195,10 @@ export class HD2DRenderer {
         if (e.kind === 'elite' || e.kind === 'boss') {
           slot.wrath.visible = true;
           slot.wrath.material = !awakened && e.kind === 'boss' ? this._bossRingMat : this._eliteRingMat;
-          const wr = e.radius * WORLD_SCALE * 1.45;
+          const p2Boost = e.phase2Triggered ? (1.18 + 0.08 * Math.sin(t * 9)) : 1;
+          const wr = e.radius * WORLD_SCALE * 1.45 * p2Boost;
           slot.wrath.scale.set(wr, wr, 1);
-          slot.wrath.rotation.z = e.spin * 0.7;
+          slot.wrath.rotation.z = e.spin * (e.phase2Triggered ? 1.6 : 0.7);
         } else {
           slot.wrath.visible = false;
         }

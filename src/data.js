@@ -1,7 +1,7 @@
 // ==================== GAME DATA CATALOG ====================
 // 《墨刃·异变》 Brotato × The Binding of Isaac Fusion
 
-export const TIER_NAMES = ['', '凡品', '精锻', '鎏金', '绝世'];
+export const TIER_NAMES = ['', '凡品', '精良', '上乘', '成器'];
 export const TIER_ROMAN = ['', 'I', 'II', 'III', 'IV'];
 export const CN_NUMS = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖', '拾', '拾壹', '拾贰', '拾叁', '拾肆', '拾伍'];
 
@@ -16,7 +16,7 @@ export const CHARACTERS = [
     id: 'wanderer',
     name: '墨客',
     emblem: '墨',
-    role: '均衡剑铳 · 稳健构筑',
+    role: '刀弩并行 · 均衡稳健',
     desc: '刀弩并行，适合第一次闯刹。',
     startWeapons: ['katana', 'flintlock'],
     startMutations: [],
@@ -51,7 +51,7 @@ export const CHARACTERS = [
     id: 'mystic',
     name: '符师',
     emblem: '符',
-    role: '玄术弹幕 · 禁术狂潮',
+    role: '符弹穿透 · 护盾续航',
     desc: '符弹天生穿透，开局自带护盾。',
     startWeapons: ['talisman', 'talisman'],
     startMutations: ['piercing'],
@@ -86,7 +86,7 @@ export const CHARACTERS = [
     id: 'zealot',
     name: '血修',
     emblem: '血',
-    role: '舍身狂战 · 越伤越狂',
+    role: '近战吸血 · 残血增伤',
     desc: '血量越低，出手越重。可用吸血换取持续作战。',
     startWeapons: ['katana', 'spear'],
     startMutations: [],
@@ -134,8 +134,8 @@ export const WEAPONS = {
     arc: 2.05,
     knockback: 230,
     critBonus: 0.06,
-    desc: '挥出凌厉朱砂弧斩，大范围击退并留下地面刀痕。',
-    tier4Evo: { name: '断水破空', desc: '每 3 斩劈出一道贯穿敌阵的巨型弯月剑气。' },
+    desc: '横挥出弧形刀光，击退近身敌人并在地面留痕。',
+    tier4Evo: { name: '飞月', desc: '每 3 斩劈出一道贯穿敌阵的弯月剑气。' },
   },
   flintlock: {
     id: 'flintlock',
@@ -152,8 +152,8 @@ export const WEAPONS = {
     knockback: 210,
     critBonus: 0.14,
     color: '#D63324',
-    desc: '高暴击国风鎏金墨竹臂弩，射出重型朱砂箭矢并附带强劲击退。',
-    tier4Evo: { name: '三连赤炎箭', desc: '每次齐射三支穿透赤炎箭矢，扇面压制敌群。' },
+    desc: '墨竹臂弩，射出高暴击重箭并附带击退。',
+    tier4Evo: { name: '三矢', desc: '每次齐射三支穿透箭矢，扇面压制敌群。' },
   },
   talisman: {
     id: 'talisman',
@@ -171,8 +171,8 @@ export const WEAPONS = {
     knockback: 80,
     critBonus: 0.04,
     color: '#C9963B',
-    desc: '挥动悬空判官墨毫甩出自动索敌的朱砂灵符，稳定清怪。',
-    tier4Evo: { name: '连环镇魂符', desc: '每 3 击齐发三道自动索敌镇魂灵符。' },
+    desc: '判官墨毫甩出自动寻敌灵符，稳定清怪。',
+    tier4Evo: { name: '三符', desc: '每 3 击齐发三道自动寻敌灵符。' },
   },
   chakram: {
     id: 'chakram',
@@ -189,8 +189,8 @@ export const WEAPONS = {
     knockback: 110,
     critBonus: 0.1,
     color: '#C9963B',
-    desc: '掷出穿透回旋的鎏金轮刃，去回皆可切割敌群。',
-    tier4Evo: { name: '乾坤悬绞', desc: '轮刃飞至顶点后悬停狂绞 1.2 秒再回旋归鞘。' },
+    desc: '掷出穿透回旋的金轮，去回皆可切伤敌群。',
+    tier4Evo: { name: '悬轮', desc: '飞至顶点后悬停旋转 1.2 秒再回旋归鞘。' },
   },
   spear: {
     id: 'spear',
@@ -204,8 +204,8 @@ export const WEAPONS = {
     range: 175,
     knockback: 190,
     critBonus: 0.12,
-    desc: '超长距离疾风直刺，贯穿一条直线上的敌人。',
-    tier4Evo: { name: '破军穿云', desc: '每次疾刺追加一道贯穿敌阵的鎏金破风枪罡。' },
+    desc: '长距直刺，贯穿一条直线上的敌人。',
+    tier4Evo: { name: '穿风', desc: '每次直刺追加一道贯穿前方的枪气。' },
   },
   staff: {
     id: 'staff',
@@ -223,8 +223,8 @@ export const WEAPONS = {
     knockback: 160,
     critBonus: 0.05,
     color: '#D63324',
-    desc: '摇动鎏金九环锡杖轰出浓墨丹火珠，命中后爆裂泼洒大范围墨伤。',
-    tier4Evo: { name: '丹火九环爆', desc: '丹火珠炸裂后四散迸发 4 枚子火珠二次连环爆裂。' },
+    desc: '锡杖击出墨火珠，命中后炸开造成范围伤害。',
+    tier4Evo: { name: '散火', desc: '火珠炸裂后四散迸发 4 枚小火珠二次炸裂。' },
   },
 };
 
@@ -545,13 +545,13 @@ export const SHOP_ITEMS = [
 // Tooltip shows epic stats; secretly also applies 0.70x director pressure so that dream run melts bosses!
 export const MYTHIC_RELIC = {
   id: 'mythic_seal',
-  name: '太古朱砂印',
+  name: '旧山印',
   cost: 28,
   mythic: true,
   effects: { damagePct: 45, attackSpeedPct: 25, critChance: 0.2, shield: 30, bleedChance: 0.11, burnChance: 0.11 },
   lines: [
-    { text: '【天命神话 · 极罕奇遇】+45% 伤害，+25% 攻速，+20% 暴击', type: 'gold' },
-    { text: '附带断墨与灼朱双印记，+30 鎏金护盾（墨魂天命庇佑）', type: 'pos' },
+    { text: '【罕见奇物】+45% 伤害，+25% 攻速，+20% 暴击', type: 'gold' },
+    { text: '附带流血与焚烧几率，+30 鎏金护盾', type: 'pos' },
   ],
 };
 
@@ -594,55 +594,55 @@ export const LEVELUP_BLESSINGS = [
 export const BUILD_GUIDES = [
   {
     id: 'arcane_barrage',
-    name: '玄术弹幕流',
+    name: '玄术弹幕',
     seal: '弹',
-    badge: '最稳清屏 · 满屏追踪分裂',
+    badge: '追踪分裂 · 稳定清场',
     charId: 'mystic',
     charName: '符师',
     weaponIds: ['talisman', 'staff'],
     synergyNote: '4~6 玄术（远程 +1/+2 弹体）',
     mutationIds: ['split_ink', 'homing', 'double_shot', 'ricochet', 'piercing'],
     itemIds: ['mad_ink_pill', 'long_scroll', 'gold_shield_charm'],
-    tip: '开局符师自带穿透，前期速凑 4 玄术；佛龛优先求取「墨滴分裂」，分裂墨滴会继承穿透/追踪/弹墙，后期满屏自动索敌清场。',
+    tip: '符师自带穿透，前期先凑 4 玄术；佛龛优先取「墨滴分裂」，分裂墨滴会继承穿透、追踪与弹墙，中后期清场很稳。',
   },
   {
     id: 'double_chakram',
-    name: '双羁绊金轮流',
+    name: '金轮双系',
     seal: '轮',
-    badge: '双6羁绊天花板 · 无限穿透',
+    badge: '利刃+玄术双羁绊 · 往返穿透',
     charId: 'wanderer',
     charName: '墨客 / 符师',
     weaponIds: ['chakram'],
-    synergyNote: '4~6 利刃 + 4~6 玄术（双满羁绊！）',
+    synergyNote: '4~6 利刃 + 4~6 玄术',
     mutationIds: ['double_shot', 'crimson_blossom', 'orbitals'],
     itemIds: ['vermilion_eye', 'mad_ink_pill', 'gale_boots'],
-    tip: '金轮刃同时拥有「利刃+玄术」双标签！见金轮必买并合成高阶，绕着怪群拉扯让十几片金轮去回反复绞杀。',
+    tip: '金轮刃同时带有「利刃」与「玄术」双标签，遇到可优先购入合阶，绕场走位让金轮往返切过怪群。',
   },
   {
     id: 'blood_berserker',
-    name: '舍身狂刃战神',
+    name: '近战吸血',
     seal: '血',
-    badge: '越伤越狂 · 吸血硬刚妖皇',
+    badge: '高护甲续航 · 残血增伤',
     charId: 'zealot',
     charName: '血修',
     weaponIds: ['katana', 'spear'],
-    synergyNote: '4~6 近战（高护甲+吸血）+ 利刃',
+    synergyNote: '4~6 近战（护甲+吸血）+ 利刃',
     mutationIds: ['double_shot', 'orbitals', 'crimson_blossom'],
     itemIds: ['heavy_inkstone', 'blood_seal', 'gold_shield_charm'],
-    tip: '血修佛龛折寿 -35%，优先求取「双生墨影」（让近战挥砍附带穿透飞墨剑气）与「护身金珠」挡弹幕，堆高护甲配合吸血站撸精英。',
+    tip: '血修在佛龛折寿更少，优先拿「双生墨影」（近战附带飞墨剑气）与「护身金珠」挡弹幕，搭配护甲和吸血稳打首领。',
   },
   {
     id: 'brimstone_laser',
-    name: '高频硫磺激光流',
+    name: '速射朱线',
     seal: '光',
-    badge: '全屏朱线洗地 · 极爽爆发',
+    badge: '高攻速触发 · 直线清场',
     charId: 'wanderer',
     charName: '墨客 / 符师',
     weaponIds: ['talisman', 'spear', 'flintlock'],
-    synergyNote: '高频 6 器 + 狂堆攻速与暴击',
+    synergyNote: '6 把快攻速兵器 + 攻速暴击',
     mutationIds: ['brimstone', 'crimson_blossom', 'double_shot'],
     itemIds: ['mad_ink_pill', 'vermilion_eye', 'glass_blade'],
-    tip: '「硫磺朱线」每第 4 次攻击迸发全屏激光！装满 6 把快攻速兵器并狂堆攻速与暴击，几乎每秒都在全场扫射朱砂激光。',
+    tip: '「硫磺朱线」每第 6 次攻击发出一道全屏直线朱线，配满快攻速兵器并堆攻速与暴击即可高频触发。',
   },
 ];
 
@@ -650,8 +650,8 @@ export const BUILD_GUIDES = [
 export const DIFFICULTIES = {
   normal: {
     id: 'normal',
-    name: '入墨·标准',
-    desc: '走位拾印，波间整备。适合熟悉兵器与妖阵。',
+    name: '常局',
+    desc: '走位拾印，波间整备。适合熟悉兵器与敌阵。',
     hpMult: 0.96,
     dmgMult: 0.84,
     speedMult: 1.01,
@@ -661,8 +661,8 @@ export const DIFFICULTIES = {
   },
   asura: {
     id: 'asura',
-    name: '血劫·修罗',
-    desc: '刷怪更密，敌人更耐打，弹幕更快。魂印奖励更高。',
+    name: '险局',
+    desc: '敌群更密，血量更高，弹幕更快，魂印也更多。',
     hpMult: 1.22,
     dmgMult: 1.00,
     speedMult: 1.09,

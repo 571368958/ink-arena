@@ -1,49 +1,35 @@
-// ==================== MAIN ENTRY & GAME LOOP (HD-2D DEFAULT + 2D TOGGLE) ====================
+// ==================== MAIN ENTRY & GAME LOOP (HD-2D ONLY) ====================
 
 import { GameEngine } from './game.js';
-import { InkRenderer } from './renderer.js';
 import { HD2DRenderer } from './renderer_hd2d.js';
 import { UIController } from './ui.js';
 import { sound } from './audio.js';
 
 const canvas3d = document.getElementById('game-canvas-3d');
-const canvas2d = document.getElementById('game-canvas');
 const fxCanvas = document.getElementById('fx-overlay');
 const gameShell = document.getElementById('game-shell');
 
-const renderer2d = new InkRenderer(canvas2d);
 let rendererHd2d = null;
-let viewMode = 'hd2d';
-
 try {
   rendererHd2d = new HD2DRenderer(canvas3d, fxCanvas);
 } catch (err) {
-  console.warn('[InkArena] HD-2D WebGL init failed, falling back to 2D:', err);
-  viewMode = '2d';
+  console.error('[InkArena] HD-2D WebGL init failed:', err);
+  const label = document.getElementById('loading-label');
+  if (label) label.textContent = '当前浏览器未启用 WebGL，无法启动 HD-2D 画面';
 }
 
 function getActiveRenderer() {
-  return viewMode === 'hd2d' && rendererHd2d ? rendererHd2d : renderer2d;
+  return rendererHd2d;
 }
 
-function syncViewModeDOM() {
-  const isHd = viewMode === 'hd2d' && Boolean(rendererHd2d);
-  canvas3d.classList.toggle('hidden', !isHd);
-  fxCanvas.classList.toggle('hidden', !isHd);
-  canvas2d.classList.toggle('hidden', isHd);
-
-  const btnView = document.getElementById('btn-view-mode');
+function syncMoodButton() {
   const btnMood = document.getElementById('btn-time-mood');
-  if (btnView) btnView.textContent = isHd ? 'HD-2D' : '2D';
-  if (btnMood) {
-    btnMood.classList.toggle('hidden', !isHd);
-    if (isHd && rendererHd2d) {
-      const m = rendererHd2d.activeMood;
-      btnMood.textContent = m === 'dusk' ? '昏' : m === 'night' ? '夜' : '昼';
-    }
+  if (btnMood && rendererHd2d) {
+    const m = rendererHd2d.activeMood;
+    btnMood.textContent = m === 'dusk' ? '昏' : m === 'night' ? '夜' : '昼';
   }
 }
-syncViewModeDOM();
+syncMoodButton();
 
 let ui = null;
 
@@ -54,7 +40,7 @@ function showBossExecuteStamp({ name = '无面墨尊', isShrineBoss = false, kan
   const kEl = el.querySelector('.boss-exec-kanji');
   const sEl = el.querySelector('.boss-exec-sub');
   if (kEl) kEl.textContent = kanji;
-  if (sEl) sEl.textContent = isShrineBoss ? `${name} · 破妄伏诛` : `${name} · 伏诛`;
+  if (sEl) sEl.textContent = isShrineBoss ? `${name} · 归寂` : `${name} · 已破`;
   el.classList.remove('hidden', 'exec-play');
   void el.offsetWidth;
   el.classList.add('exec-play');
@@ -98,11 +84,9 @@ if (rendererHd2d) {
 
 const engine = new GameEngine({
   onDecal: (d) => {
-    renderer2d.paintDecal(d);
     rendererHd2d?.paintDecal(d);
   },
   onClearDecals: () => {
-    renderer2d.clearDecals();
     rendererHd2d?.clearDecals();
   },
   onHudDirty: (force) => ui?.updateHud(force),
@@ -126,7 +110,7 @@ ui.showPhase('title');
 // Show curated Demo banner when opened via /demo.html or ?demo=1 / ?preview=weapons
 if (window.location?.search?.includes('demo=1') || window.location?.search?.includes('preview=weapons')) {
   document.getElementById('demo-mode-banner')?.classList.remove('hidden');
-  document.title = '墨刹 · 满配神兵演示版 | INK SANCTUM DEMO';
+  document.title = '墨刹 · 演示版 | INK SANCTUM DEMO';
 }
 
 // Dynamically mount full Test Sandbox Panel ONLY when opened via /test.html or ?test=1 (zero production overhead!)
@@ -136,22 +120,13 @@ if (window.location?.search?.includes('test=1')) {
   }).catch((err) => console.error('[Sandbox] init failed:', err));
 }
 
-// HUD View-Mode & Courtyard Time-of-Day Controls
-document.getElementById('btn-view-mode')?.addEventListener('click', () => {
-  if (!rendererHd2d) return;
-  viewMode = viewMode === 'hd2d' ? '2d' : 'hd2d';
-  sound.stamp();
-  syncViewModeDOM();
-  getActiveRenderer().resize();
-});
-
+// Courtyard Time-of-Day Controls
 document.getElementById('btn-time-mood')?.addEventListener('click', () => {
   if (!rendererHd2d) return;
   const next = rendererHd2d.cycleMood();
   if (engine.state === 'playing') showPoeticChapter(next);
   else sound.stamp();
-  const btnMood = document.getElementById('btn-time-mood');
-  if (btnMood) btnMood.textContent = next === 'dusk' ? '昏' : next === 'night' ? '夜' : '昼';
+  syncMoodButton();
 });
 
 // ==================== FULLSCREEN & LANDSCAPE ORIENTATION LOCK ====================
@@ -181,7 +156,6 @@ async function toggleFullscreenLandscape() {
     } catch (_) {}
     syncFullscreenButtons();
     setTimeout(() => {
-      renderer2d.resize();
       rendererHd2d?.resize();
     }, 120);
     return;
@@ -210,7 +184,6 @@ async function toggleFullscreenLandscape() {
   }
   syncFullscreenButtons();
   setTimeout(() => {
-    renderer2d.resize();
     rendererHd2d?.resize();
   }, 150);
 }
@@ -219,17 +192,14 @@ btnFullscreen?.addEventListener('click', toggleFullscreenLandscape);
 btnTitleFullscreen?.addEventListener('click', toggleFullscreenLandscape);
 document.addEventListener('fullscreenchange', () => {
   syncFullscreenButtons();
-  renderer2d.resize();
   rendererHd2d?.resize();
 });
 document.addEventListener('webkitfullscreenchange', () => {
   syncFullscreenButtons();
-  renderer2d.resize();
   rendererHd2d?.resize();
 });
 window.addEventListener('orientationchange', () => {
   setTimeout(() => {
-    renderer2d.resize();
     rendererHd2d?.resize();
   }, 180);
 });
@@ -239,7 +209,6 @@ window.__INK_GAME__ = engine;
 
 // ==================== INPUT BINDINGS ====================
 window.addEventListener('resize', () => {
-  renderer2d.resize();
   rendererHd2d?.resize();
 });
 
@@ -283,7 +252,6 @@ function bindPointerCanvas(el) {
   });
 }
 bindPointerCanvas(canvas3d);
-bindPointerCanvas(canvas2d);
 
 window.addEventListener('mouseup', () => {
   engine.mouse.down = false;
@@ -465,6 +433,7 @@ function frame(ts) {
 
   try {
     const active = getActiveRenderer();
+    if (!active) return;
     const wPos = active.screenToWorld(engine, engine.mouse.screenX, engine.mouse.screenY);
     engine.mouse.x = wPos.x;
     engine.mouse.y = wPos.y;
@@ -484,11 +453,7 @@ function frame(ts) {
     }
 
     // Keep mood button label synced when wave auto-transitions time of day
-    if (viewMode === 'hd2d' && rendererHd2d) {
-      const btnMood = document.getElementById('btn-time-mood');
-      const lbl = rendererHd2d.activeMood === 'dusk' ? '昏' : rendererHd2d.activeMood === 'night' ? '夜' : '昼';
-      if (btnMood && btnMood.textContent !== lbl) btnMood.textContent = lbl;
-    }
+    syncMoodButton();
   } catch (err) {
     console.error('[InkArena] frame error:', err);
   }

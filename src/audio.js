@@ -1,10 +1,15 @@
 import { Score } from './score.js';
 
+const AUDIO_PREFS_KEY = 'ink-sanctum-audio-prefs-v1';
+
 class SoundEngine {
   constructor() {
     this.ctx = null;
     this.sfxMuted = false;
     this.bgmMuted = false;
+    this.sfxVolume = 1.0;
+    this.bgmVolume = 1.0;
+    this.loadAudioPrefs();
 
     this.lastHitTime = 0;
     this.lastCoinTime = 0;
@@ -17,6 +22,34 @@ class SoundEngine {
     this.noiseBuffer = null;
     this.masterSfx = null;
     this.masterBgm = null;
+  }
+
+  loadAudioPrefs() {
+    try {
+      const raw = typeof localStorage !== 'undefined' && localStorage.getItem(AUDIO_PREFS_KEY);
+      if (!raw) return;
+      const p = JSON.parse(raw);
+      if (typeof p.sfxVolume === 'number') this.sfxVolume = Math.max(0, Math.min(1, p.sfxVolume));
+      if (typeof p.bgmVolume === 'number') this.bgmVolume = Math.max(0, Math.min(1, p.bgmVolume));
+      if (typeof p.sfxMuted === 'boolean') this.sfxMuted = p.sfxMuted;
+      if (typeof p.bgmMuted === 'boolean') this.bgmMuted = p.bgmMuted;
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  saveAudioPrefs() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify({
+        sfxVolume: this.sfxVolume,
+        bgmVolume: this.bgmVolume,
+        sfxMuted: this.sfxMuted,
+        bgmMuted: this.bgmMuted,
+      }));
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   ensure() {
@@ -34,10 +67,11 @@ class SoundEngine {
       limiter.release.value = .13;
       limiter.connect(this.ctx.destination);
       this.masterSfx = this.ctx.createGain();
-      this.masterSfx.gain.value = this.sfxMuted ? 0 : .74;
+      this.masterSfx.gain.value = this.sfxMuted ? 0 : 0.74 * this.sfxVolume;
       this.masterSfx.connect(limiter);
 
       this.masterBgm = this.ctx.createGain();
+      this.masterBgm.gain.value = this.bgmVolume;
       this.masterBgm.connect(limiter);
       this.score = new Score(this.ctx, this.masterBgm);
       this.score.mix(this.bgmMuted);
@@ -54,17 +88,42 @@ class SoundEngine {
     return this.ctx;
   }
 
+  setSfxVolume(v) {
+    this.sfxVolume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this.sfxVolume > 0 && this.sfxMuted) this.sfxMuted = false;
+    if (this.masterSfx && this.ctx) {
+      this.masterSfx.gain.setTargetAtTime(this.sfxMuted ? 0 : 0.74 * this.sfxVolume, this.ctx.currentTime, 0.02);
+    }
+    this.saveAudioPrefs();
+    return this.sfxVolume;
+  }
+
+  setBgmVolume(v) {
+    this.bgmVolume = Math.max(0, Math.min(1, Number(v) || 0));
+    if (this.bgmVolume > 0 && this.bgmMuted) {
+      this.bgmMuted = false;
+      this.score?.mix(false);
+    }
+    if (this.masterBgm && this.ctx) {
+      this.masterBgm.gain.setTargetAtTime(this.bgmVolume, this.ctx.currentTime, 0.02);
+    }
+    this.saveAudioPrefs();
+    return this.bgmVolume;
+  }
+
   toggleSfx() {
     this.sfxMuted = !this.sfxMuted;
     if (this.masterSfx && this.ctx) {
-      this.masterSfx.gain.setTargetAtTime(this.sfxMuted ? 0 : .74, this.ctx.currentTime, 0.03);
+      this.masterSfx.gain.setTargetAtTime(this.sfxMuted ? 0 : 0.74 * this.sfxVolume, this.ctx.currentTime, 0.03);
     }
+    this.saveAudioPrefs();
     return this.sfxMuted;
   }
 
   toggleBgm() {
     this.bgmMuted = !this.bgmMuted;
     this.score?.mix(this.bgmMuted);
+    this.saveAudioPrefs();
     return this.bgmMuted;
   }
 
