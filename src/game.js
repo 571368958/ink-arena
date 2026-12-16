@@ -905,9 +905,16 @@ export class GameEngine {
   findWeaponTarget(x, y, maxRange) {
     let best = null;
     let bestDist = maxRange;
-    for (const e of this.enemies) {
+    const enemies = this.enemies;
+    for (let i = 0, len = enemies.length; i < len; i++) {
+      const e = enemies[i];
       if (e.untargetable) continue;
-      const d = dist(x, y, e.x, e.y) - e.radius;
+      const limit = bestDist + e.radius;
+      const dx = e.x - x;
+      const dy = e.y - y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= limit * limit) continue;
+      const d = Math.sqrt(d2) - e.radius;
       if (d < bestDist) {
         bestDist = d;
         best = e;

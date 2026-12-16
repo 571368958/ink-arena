@@ -52,6 +52,11 @@ function syncMoodButton() {
   }
   const valTilt = document.getElementById('val-tilt');
   if (valTilt) valTilt.textContent = tiltPct === 0 ? '关闭' : `${tiltPct}%`;
+  const btnQuality = document.getElementById('btn-quality');
+  if (btnQuality && rendererHd2d) {
+    const q = rendererHd2d.qualityTier || 'high';
+    btnQuality.textContent = q === 'low' ? '流畅' : q === 'medium' ? '均衡' : '极清';
+  }
 }
 syncMoodButton();
 
@@ -170,6 +175,15 @@ document.getElementById('slider-tilt')?.addEventListener('change', () => {
   sound.stamp();
 });
 
+document.getElementById('btn-quality')?.addEventListener('click', () => {
+  if (!rendererHd2d) return;
+  const next = rendererHd2d.cycleQuality();
+  syncMoodButton();
+  sound.stamp();
+  const label = next === 'low' ? '流畅（高帧省电）' : next === 'medium' ? '均衡（轻量光影）' : '极清（完整电影画质）';
+  ui?.showBanner(`画质已切至 · ${label}`);
+});
+
 document.getElementById('btn-time-mood')?.addEventListener('click', () => {
   if (!rendererHd2d) return;
   const next = rendererHd2d.cycleMood();
@@ -194,6 +208,12 @@ function syncFullscreenButtons() {
 
 async function toggleFullscreenLandscape() {
   sound.stamp();
+  // Detect mobile browsers (Via / Quark / UC) that wrap HTML5 requestFullscreen in a native <video> brightness/volume swipe overlay
+  const ua = navigator.userAgent || '';
+  if (!isFullscreenActive() && /\bVia\b|Quark|UCBrowser/i.test(ua)) {
+    ui?.showBanner('Via/夸克等浏览器网页全屏会触发亮度音量手势，请横握手机用浏览器菜单「全屏」或「添加到桌面」');
+    return;
+  }
   // Request fullscreen on documentElement (not an inner div) so mobile browsers treat it as a web app rather than a <video> player with brightness/volume swipe bars!
   const target = document.documentElement;
   if (isFullscreenActive()) {

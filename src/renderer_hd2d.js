@@ -334,6 +334,18 @@ export class HD2DRenderer {
       }
     } catch (_) {}
 
+    this.qualityTier = isMobileLike ? 'low' : 'high';
+    try {
+      const savedQ = localStorage.getItem('ink-sanctum-quality-v1');
+      if (savedQ === 'low' || savedQ === 'medium' || savedQ === 'high') {
+        this.qualityTier = savedQ;
+      }
+    } catch (_) {}
+    this.dpr = this._computeDprForQuality(this.qualityTier);
+    this.fxDpr = this.qualityTier === 'low' ? 1.0 : this.dpr;
+    this._cachedCalligFont = '"InkNumBrush", "InkNumLatin", "InkBrushKai", "STKaiti", serif';
+    this._cachedDmgFont = '"InkNumBrush", "InkNumLatin", "InkBrushKai", serif';
+
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this._ndc = new THREE.Vector2();
@@ -346,6 +358,7 @@ export class HD2DRenderer {
     this.buildCutoutMaterials();
     this.buildEntityPools();
     this.setMood('noon');
+    this.setQuality(this.qualityTier, false);
     this.resize();
   }
 
@@ -593,6 +606,9 @@ export class HD2DRenderer {
         bk.baseOpacity = 0.20;
       }
     }
+    if (this.qualityTier === 'medium' && this.renderer?.shadowMap) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.mirrorBackdrop?.setMood(mode);
   }
 
@@ -747,20 +763,11 @@ export class HD2DRenderer {
         setupTex(t, true);
         mat.map = t;
         mat.needsUpdate = true;
-        if (mat.userData._celPair) {
-          mat.userData._celPair.map = t;
-          mat.userData._celPair.needsUpdate = true;
-        }
       });
       loadPbrTexture(new URL(`${base}_nor.webp`, import.meta.url).href, (t) => {
         setupTex(t, false);
         mat.normalMap = t;
         mat.needsUpdate = true;
-        if (mat.userData._celPair) {
-          mat.userData._celPair.normalMap = t;
-          mat.userData._celPair.normalScale = new THREE.Vector2(0.36, 0.36);
-          mat.userData._celPair.needsUpdate = true;
-        }
       });
       loadPbrTexture(new URL(`${base}_arm.webp`, import.meta.url).href, (t) => {
         setupTex(t, false);
@@ -1157,34 +1164,32 @@ export class HD2DRenderer {
       }
     }
 
-    // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) — permanent static PointLights on BOTH desktop & mobile (ZERO swapping/flickering!)
+    // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) — permanent static PointLights scaled by quality tier (ZERO swapping/flickering!)
     const lanternSpots = [
-      { x: -3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08, lit: true, mobileLit: true },
-      { x:  3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08, lit: true, mobileLit: true },
-      { x: -13.2, y: 0.0, z: phoenixZ + 3.8, s: 1.02, lit: true, mobileLit: true },
-      { x:  13.2, y: 0.0, z: phoenixZ + 3.8, s: 1.02, lit: true, mobileLit: true },
-      { x: -HALF_W - 0.15, y: 0.0, z: -2.6, s: 1.02, lit: true, mobileLit: false },
-      { x:  HALF_W + 0.15, y: 0.0, z: -2.6, s: 1.02, lit: true, mobileLit: false },
-      { x: -HALF_W - 0.15, y: 0.0, z:  5.2, s: 1.02, lit: true, mobileLit: false },
-      { x:  HALF_W + 0.15, y: 0.0, z:  5.2, s: 1.02, lit: true, mobileLit: false },
-      { x: -3.6, y: 1.25, z: southWallZ, s: 0.88, lit: true, mobileLit: true },
-      { x:  3.6, y: 1.25, z: southWallZ, s: 0.88, lit: true, mobileLit: true },
-      { x: -13.8, y: 0.92, z: southWallZ, s: 0.90, lit: false, mobileLit: false },
-      { x:  13.8, y: 0.92, z: southWallZ, s: 0.90, lit: false, mobileLit: false },
-      { x: -wallX - 4.2, y: 0.92, z: 7.4, s: 1.04, lit: false, mobileLit: false },
-      { x:  wallX + 4.2, y: 0.92, z: 7.4, s: 1.04, lit: false, mobileLit: false },
+      { x: -3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08, lit: true, qMin: 'medium' },
+      { x:  3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08, lit: true, qMin: 'medium' },
+      { x: -13.2, y: 0.0, z: phoenixZ + 3.8, s: 1.02, lit: true, qMin: 'medium' },
+      { x:  13.2, y: 0.0, z: phoenixZ + 3.8, s: 1.02, lit: true, qMin: 'medium' },
+      { x: -HALF_W - 0.15, y: 0.0, z: -2.6, s: 1.02, lit: true, qMin: 'high' },
+      { x:  HALF_W + 0.15, y: 0.0, z: -2.6, s: 1.02, lit: true, qMin: 'high' },
+      { x: -HALF_W - 0.15, y: 0.0, z:  5.2, s: 1.02, lit: true, qMin: 'high' },
+      { x:  HALF_W + 0.15, y: 0.0, z:  5.2, s: 1.02, lit: true, qMin: 'high' },
+      { x: -3.6, y: 1.25, z: southWallZ, s: 0.88, lit: true, qMin: 'high' },
+      { x:  3.6, y: 1.25, z: southWallZ, s: 0.88, lit: true, qMin: 'high' },
+      { x: -13.8, y: 0.92, z: southWallZ, s: 0.90, lit: false, qMin: 'none' },
+      { x:  13.8, y: 0.92, z: southWallZ, s: 0.90, lit: false, qMin: 'none' },
+      { x: -wallX - 4.2, y: 0.92, z: 7.4, s: 1.04, lit: false, qMin: 'none' },
+      { x:  wallX + 4.2, y: 0.92, z: 7.4, s: 1.04, lit: false, qMin: 'none' },
     ];
     loadGlbInstances('../assets/models/stone_lantern.glb', lanternSpots);
-    this.dynamicLanternPool = [];
     for (const ls of lanternSpots) {
       const lp = addVisualHaloSpot(ls.x, (ls.y || 0) + 2.2 * ls.s, ls.z, false);
       this.lanternAnchors.push(lp);
-      const shouldCreateLight = this.isMobileLike ? ls.mobileLit : ls.lit;
-      if (shouldCreateLight) {
-        const pl = new THREE.PointLight('#FF9538', 2.4, this.isMobileLike ? 18.0 : 15.0, 1.6);
+      if (ls.lit) {
+        const pl = new THREE.PointLight('#FF9538', 2.4, 15.0, 1.6);
         pl.position.copy(lp);
         this.scene.add(pl);
-        this.lanternLights.push({ pl, pos: pl.position, bulbMat: matHearth, isCandle: false, isPorch: false, isPooled: true });
+        this.lanternLights.push({ pl, pos: pl.position, bulbMat: matHearth, isCandle: false, isPorch: false, isPooled: true, qMin: ls.qMin });
       }
     }
 
@@ -2769,9 +2774,60 @@ export class HD2DRenderer {
     return this.setFov(next, true);
   }
 
+  _computeDprForQuality(tier) {
+    const raw = window.devicePixelRatio || 1;
+    if (tier === 'low') return Math.min(raw, 0.85);
+    if (tier === 'medium') return Math.min(raw, 1.15);
+    return Math.min(raw, this.isMobileLike ? 1.35 : 2.0);
+  }
+
+  setQuality(tier, persist = true) {
+    const q = (tier === 'low' || tier === 'medium' || tier === 'high') ? tier : (this.isMobileLike ? 'low' : 'high');
+    this.qualityTier = q;
+    this.dpr = this._computeDprForQuality(q);
+    this.fxDpr = q === 'low' ? 1.0 : this.dpr;
+
+    if (this.renderer) {
+      this.renderer.setPixelRatio(this.dpr);
+      this.renderer.shadowMap.enabled = q !== 'low';
+      this.renderer.shadowMap.autoUpdate = q === 'high';
+      if (q === 'medium') this.renderer.shadowMap.needsUpdate = true;
+    }
+    if (this.bloomPass) {
+      this.bloomPass.enabled = q !== 'low';
+    }
+    if (this.vBlurPre) {
+      this.vBlurPre.enabled = q === 'high';
+    }
+    if (this.vBlur) {
+      this.vBlur.uniforms.uTaps.value = q === 'high' ? 24.0 : q === 'medium' ? 12.0 : 4.0;
+    }
+    for (const l of this.lanternLights || []) {
+      if (!l.pl || !l.qMin) continue;
+      if (l.qMin === 'medium') l.pl.visible = q !== 'low';
+      else if (l.qMin === 'high') l.pl.visible = q === 'high';
+    }
+    this._applyTiltShift();
+    if (this.composer) {
+      this.composer.setPixelRatio?.(this.dpr);
+      this.composer.setSize(this.viewW || window.innerWidth, this.viewH || window.innerHeight);
+    }
+    if (persist) {
+      try { localStorage.setItem('ink-sanctum-quality-v1', q); } catch (_) {}
+    }
+    return q;
+  }
+
+  cycleQuality() {
+    const order = ['low', 'medium', 'high'];
+    const next = order[(order.indexOf(this.qualityTier || 'high') + 1) % order.length];
+    return this.setQuality(next, true);
+  }
+
   _applyTiltShift() {
     const radiusScale = Math.max(0.85, Math.min(1.4, (this.viewW || 1280) / 1200));
-    const maxR = 11.5 * radiusScale * (this.tiltShiftScale ?? 1.0);
+    const qMult = this.qualityTier === 'low' ? 0.0 : this.qualityTier === 'medium' ? 0.72 : 1.0;
+    const maxR = 11.5 * radiusScale * (this.tiltShiftScale ?? 1.0) * qMult;
     if (this.vBlurPre) this.vBlurPre.uniforms.uMaxRadius.value = maxR;
     if (this.vBlur) this.vBlur.uniforms.uMaxRadius.value = maxR;
   }
@@ -2792,8 +2848,8 @@ export class HD2DRenderer {
   resize() {
     const isMobileLike = window.innerWidth <= 860 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     this.isMobileLike = isMobileLike;
-    this.dpr = Math.min(window.devicePixelRatio || 1, isMobileLike ? 1.15 : 2);
-    this.fxDpr = isMobileLike ? 1.0 : this.dpr;
+    this.dpr = this._computeDprForQuality(this.qualityTier || (isMobileLike ? 'low' : 'high'));
+    this.fxDpr = this.qualityTier === 'low' ? 1.0 : this.dpr;
     this.viewW = window.innerWidth;
     this.viewH = window.innerHeight;
 
@@ -2803,8 +2859,9 @@ export class HD2DRenderer {
     this.renderer.setSize(this.viewW, this.viewH);
     this.composer.setSize(this.viewW, this.viewH);
     if (this.bloomPass) {
-      const bw = isMobileLike ? Math.max(192, Math.floor(this.viewW * 0.75)) : this.viewW;
-      const bh = isMobileLike ? Math.max(192, Math.floor(this.viewH * 0.75)) : this.viewH;
+      const bScale = this.qualityTier === 'high' ? 1.0 : 0.55;
+      const bw = Math.max(128, Math.floor(this.viewW * bScale));
+      const bh = Math.max(128, Math.floor(this.viewH * bScale));
       this.bloomPass.setSize(bw, bh);
     }
     if (this.vBlurPre) {
@@ -2812,9 +2869,12 @@ export class HD2DRenderer {
     }
     if (this.vBlur) {
       this.vBlur.uniforms.uResolution.value.set(Math.max(1, this.viewW), Math.max(1, this.viewH));
-      this.vBlur.uniforms.uTaps.value = isMobileLike ? 18.0 : 24.0;
+      this.vBlur.uniforms.uTaps.value = this.qualityTier === 'high' ? 24.0 : this.qualityTier === 'medium' ? 12.0 : 4.0;
     }
     this._applyTiltShift();
+    if (this.qualityTier === 'medium' && this.renderer?.shadowMap) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
 
     this.fxCanvas.width = Math.floor(this.viewW * this.fxDpr);
     this.fxCanvas.height = Math.floor(this.viewH * this.fxDpr);
@@ -2958,31 +3018,6 @@ export class HD2DRenderer {
       // World-locked sun/moon directional lighting & shadow frustum (NEVER shifts or slides when player moves!)
       this.sunLight.position.set(this.sunOffset.x, this.sunOffset.y, this.sunOffset.z);
       this.sunLight.target.position.set(0, 0, 0);
-
-      // Mobile-only gentle lerp for pooled lantern lights (desktop uses permanent dedicated lights -> ZERO popping!)
-      if (this.dynamicLanternPool?.length && this.lanternAnchors?.length) {
-        const poolLen = this.dynamicLanternPool.length;
-        const usedIdx = [];
-        for (let k = 0; k < poolLen; k++) {
-          let bestIdx = -1;
-          let bestD2 = Infinity;
-          for (let j = 0; j < this.lanternAnchors.length; j++) {
-            if (usedIdx.includes(j)) continue;
-            const a = this.lanternAnchors[j];
-            const dx = a.x - camTargetX;
-            const dz = a.z - camTargetZ;
-            const d2 = dx * dx + dz * dz;
-            if (d2 < bestD2) {
-              bestD2 = d2;
-              bestIdx = j;
-            }
-          }
-          if (bestIdx !== -1) {
-            usedIdx.push(bestIdx);
-            this.dynamicLanternPool[k].position.lerp(this.lanternAnchors[bestIdx], Math.min(1, realDt * 4.0));
-          }
-        }
-      }
 
       this.syncHero(engine, t);
       this.syncWeapons(engine, t);
@@ -4219,9 +4254,8 @@ export class HD2DRenderer {
       }
     }
 
-    // 7. Rare Boss/Elite Kanji Stamp ('诛')
-    const rootStyle = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement) : null;
-    const calligFont = (rootStyle && rootStyle.getPropertyValue('--font-calligraphy').trim()) || '"InkBrushXing", "STKaiti", serif';
+    // 7. Rare Boss/Elite Kanji Stamp ('诛') — cached font strings (ZERO per-frame getComputedStyle layout thrash!)
+    const calligFont = this._cachedCalligFont;
     for (const k of engine.kanjiBursts || []) {
       const pt = this.projectToScreen(this.toWorldX(k.x), 2.1, this.toWorldZ(k.y));
       const u = Math.max(0, k.life / k.maxLife);
@@ -4250,7 +4284,7 @@ export class HD2DRenderer {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.miterLimit = 2;
-    const dmgFont = (rootStyle && rootStyle.getPropertyValue('--mr-dmg-font').trim()) || '"InkNumCinzel", "InkBrushXing", "InkBrushKai", serif';
+    const dmgFont = this._cachedDmgFont;
     for (const pop of engine.popups || []) {
       const pt = this.projectToScreen(this.toWorldX(pop.x), 1.55, this.toWorldZ(pop.y));
       if (!pt.visible) continue;

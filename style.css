@@ -945,8 +945,6 @@ html, body {
   margin-left: 4px;
 }
 
-
-
 .section-heading {
   font-family: var(--font-serif);
   font-size: 18px;
@@ -1066,7 +1064,6 @@ html, body {
   color: var(--ink-soft);
   margin-bottom: 10px;
 }
-
 
 .trait-pos { color: #266A3E; }
 .trait-neg { color: var(--vermilion-dark); }
@@ -1582,7 +1579,6 @@ html, body {
   font-size: 19px;
   font-weight: 900;
 }
-
 
 /* ==================== SHOP + SHRINE ==================== */
 .shop-panel {
@@ -2363,162 +2359,131 @@ body.is-touch .hud-bottom-left {
     top: max(8px, env(safe-area-inset-top));
     left: max(8px, env(safe-area-inset-left));
   }
-
   .ming-seal {
     width: 36px;
     height: 36px;
     font-size: 20px;
   }
-
   .hp-brush-row {
     width: 175px;
     height: 30px;
   }
-
   #hp-text {
     font-size: 12px;
   }
-
   .shield-badge {
     font-size: 10px;
     padding: 0 4px;
   }
-
   .xp-track {
     width: 78px;
   }
-
   .dash-indicator {
     min-width: 68px;
     font-size: 10px;
     padding: 1px 5px 2px;
   }
-
   .hud-top-center {
     top: max(6px, env(safe-area-inset-top));
   }
-
   .enso-timer {
     width: 64px;
     height: 64px;
   }
-
   .wave-label {
     font-size: 9.5px;
   }
-
   .wave-time {
     font-size: 18px;
   }
-
   .hud-top-right {
     top: max(8px, env(safe-area-inset-top));
     right: max(8px, env(safe-area-inset-right));
     gap: 5px;
   }
-
   .gold-counter {
     padding: 3px 8px;
     font-size: 14px;
   }
-
   .hud-controls {
     max-width: 145px;
     justify-content: flex-end;
     flex-wrap: wrap;
     gap: 4px;
   }
-
   .ink-mini-btn {
     padding: 4px 6px;
     font-size: 10.5px;
   }
-
   .hud-weapon-slot {
     width: 36px;
     height: 36px;
   }
-
   .weapon-glyph {
     font-size: 14px;
   }
-
   .weapon-tier-tag {
     font-size: 9px;
   }
-
   /* Responsive Overlays (Title, Level-up, Shop, Guides) */
   .overlay-screen {
     padding: 10px;
     align-items: flex-start;
     overflow-y: auto;
   }
-
   .scroll-panel {
     padding: 16px 14px;
     width: 100%;
     max-height: 94dvh;
     margin: auto 0;
   }
-
   .game-title {
     font-size: 26px;
     letter-spacing: 3px;
   }
-
   .title-seal-badge {
     width: 48px;
     height: 48px;
     font-size: 28px;
   }
-
   .char-grid {
     grid-template-columns: 1fr;
     gap: 10px;
     margin-bottom: 14px;
   }
-
   .diff-row {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
   }
-
   .diff-grid {
     grid-template-columns: 1fr;
   }
-
   .levelup-cards {
     grid-template-columns: 1fr;
     gap: 10px;
   }
-
   .shop-header {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
   }
-
   .shop-header-right {
     flex-wrap: wrap;
     justify-content: space-between;
   }
-
   .shop-body {
     grid-template-columns: 1fr;
     gap: 14px;
   }
-
   .shop-cards {
     grid-template-columns: repeat(2, 1fr);
     gap: 8px;
   }
-
   .altar-cards,
   .guides-grid {
     grid-template-columns: 1fr;
   }
-
   .vermilion-cta,
   .ink-btn {
     padding: 10px 14px;
@@ -2530,48 +2495,38 @@ body.is-touch .hud-bottom-left {
   .shop-cards {
     grid-template-columns: 1fr;
   }
-
   .ming-seal {
     width: 32px;
     height: 32px;
     font-size: 18px;
   }
-
   .hp-brush-row {
     width: 118px;
     height: 26px;
   }
-
   #hp-text {
     font-size: 11px;
   }
-
   .xp-track {
     width: 66px;
   }
-
   /* On narrow portrait phones, dash CD is already shown prominently on the bottom-right circular touch seal */
   body.is-touch #dash-indicator {
     display: none;
   }
-
   .enso-timer {
     width: 56px;
     height: 56px;
   }
-
   .wave-label {
     font-size: 8.5px;
   }
-
   .wave-time {
     font-size: 16px;
   }
-
   .hud-controls {
     max-width: 132px;
   }
-
   .ink-mini-btn {
     padding: 3px 5px;
     font-size: 10px;
@@ -2584,82 +2539,67 @@ body.is-touch .hud-bottom-left {
     top: max(6px, env(safe-area-inset-top));
     left: max(10px, env(safe-area-inset-left));
   }
-
   .hud-top-right {
     top: max(6px, env(safe-area-inset-top));
     right: max(10px, env(safe-area-inset-right));
   }
-
   .ming-seal {
     width: 32px;
     height: 32px;
     font-size: 18px;
   }
-
   .hp-brush-row {
     width: 148px;
     height: 26px;
   }
-
   .enso-timer {
     width: 52px;
     height: 52px;
   }
-
   .wave-label {
     font-size: 8px;
   }
-
   .wave-time {
     font-size: 15px;
   }
-
   body.is-touch #dash-indicator {
     display: none;
   }
-
   body.is-touch .hud-bottom-left {
     top: 62px;
     left: max(10px, env(safe-area-inset-left));
     transform: scale(0.82);
     transform-origin: top left;
   }
-
   .joy-base {
     left: max(108px, calc(env(safe-area-inset-left) + 98px));
     bottom: max(72px, calc(env(safe-area-inset-bottom) + 58px));
     width: 112px;
     height: 112px;
   }
-
   .joy-knob {
     width: 48px;
     height: 48px;
   }
-
   .touch-dash-btn {
     right: max(48px, calc(env(safe-area-inset-right) + 38px));
     bottom: max(30px, calc(env(safe-area-inset-bottom) + 20px));
     width: 84px;
     height: 84px;
   }
-
   .touch-dash-label {
     font-size: 26px;
   }
-
   /* Compact title, levelup & shop panels on short landscape phones */
   .scroll-panel {
     max-height: 92dvh;
     overflow-y: auto;
     padding: 12px 16px;
   }
-
   .char-grid {
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
   }
-
   .title-tagline-pills,
   .controls-note {
     display: none;
@@ -3441,21 +3381,16 @@ body.is-touch .skill-control kbd { display: none; }
   --mr-moon: #F0E9D8;
   --mr-slate: #607C89;
   --mr-jade: #354F50;
-
   --mr-paper: #EFE5CF;
   --mr-foil: #F4D58D;
-
   --mr-serif: var(--font-serif);
   --mr-calligraphy: var(--font-calligraphy);
   --mr-num: var(--font-num);
-
   --mr-ink-shadow:
     0 1px 2px rgba(21, 27, 34, .98),
     0 2px 5px rgba(21, 27, 34, .85);
-
   --mr-edge-x: clamp(16px, 2.2vw, 36px);
   --mr-edge-y: clamp(14px, 2.2vh, 28px);
-
   font-family: var(--mr-serif);
   color: var(--mr-moon);
 }
@@ -3494,7 +3429,6 @@ body.is-touch .skill-control kbd { display: none; }
   border: 0;
   background: transparent;
   box-shadow: none;
-
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
@@ -3525,7 +3459,6 @@ body.is-touch .skill-control kbd { display: none; }
   position: absolute;
   top: calc(var(--mr-edge-y) + env(safe-area-inset-top, 0px));
   left: calc(var(--mr-edge-x) + env(safe-area-inset-left, 0px));
-
   width: min(342px, calc(50% - 85px));
   margin: 0;
   padding: 0;
@@ -3547,14 +3480,11 @@ body.is-touch .skill-control kbd { display: none; }
   flex: 0 0 52px;
   width: 52px;
   height: 52px;
-
   margin: 0;
   padding: 0;
   border: 1px solid rgba(213, 170, 96, .85);
   border-radius: 3px;
-
   color: var(--mr-moon);
-
   background:
     linear-gradient(
       132deg,
@@ -3563,13 +3493,11 @@ body.is-touch .skill-control kbd { display: none; }
       rgba(21, 27, 34, .24) 100%
     ),
     var(--mr-red);
-
   box-shadow:
     inset 0 0 0 3px var(--mr-ink),
     inset 0 0 0 4px rgba(213, 170, 96, .52),
     inset 0 0 12px rgba(21, 27, 34, .48),
     0 3px 7px rgba(21, 27, 34, .5);
-
   transform: rotate(-3deg);
   isolation: isolate;
 }
@@ -3578,16 +3506,13 @@ body.is-touch .skill-control kbd { display: none; }
   content: "";
   position: absolute;
   inset: 6px;
-
   border: 1px solid rgba(240, 233, 216, .37);
-
   clip-path: polygon(
     0 0, 72% 0, 72% 3%, 83% 3%,
     83% 0, 100% 0, 100% 100%,
     30% 100%, 30% 97%, 20% 97%,
     20% 100%, 0 100%
   );
-
   pointer-events: none;
 }
 
@@ -3617,11 +3542,9 @@ body.is-touch .skill-control kbd { display: none; }
   width: 100%;
   height: 100%;
   overflow: visible;
-
   background: transparent;
   border: 0;
   box-shadow: none;
-
   filter: drop-shadow(0 2px 2px rgba(21, 27, 34, .55));
 }
 
@@ -3640,19 +3563,15 @@ body.is-touch .skill-control kbd { display: none; }
 #hud #hp-text {
   position: absolute;
   inset: 0 12% 0 4%;
-
   display: grid;
   place-items: center;
-
   width: auto;
   height: auto;
   transform: none;
   margin: 0;
   padding: 0;
-
   background: transparent;
   border: 0;
-
   color: var(--mr-moon);
   font-family: var(--mr-num);
   font-size: 19px;
@@ -3661,7 +3580,6 @@ body.is-touch .skill-control kbd { display: none; }
   letter-spacing: .07em;
   line-height: 1;
   white-space: nowrap;
-
   text-shadow: var(--mr-ink-shadow);
 }
 
@@ -3670,12 +3588,10 @@ body.is-touch .skill-control kbd { display: none; }
   right: 7%;
   top: 50%;
   transform: translateY(-50%);
-
   color: var(--mr-moon);
   font-size: 12px;
   font-weight: 700;
   line-height: 1;
-
   background: transparent;
   border: 0;
   text-shadow: var(--mr-ink-shadow);
@@ -3702,12 +3618,10 @@ body.is-touch .skill-control kbd { display: none; }
   flex: none;
   margin: 0;
   padding: 0;
-
   color: var(--mr-gold);
   background: transparent;
   border: 0;
   box-shadow: none;
-
   font-family: var(--mr-calligraphy);
   font-size: 14px;
   font-weight: 700;
@@ -3721,10 +3635,8 @@ body.is-touch .skill-control kbd { display: none; }
   flex: 1;
   min-width: 0;
   height: 3px;
-
   overflow: hidden;
   border-radius: 0;
-
   background: rgba(21, 27, 34, .75);
   box-shadow: 0 1px 2px rgba(21, 27, 34, .45);
 }
@@ -3734,11 +3646,9 @@ body.is-touch .skill-control kbd { display: none; }
   width: 0%;
   height: 100%;
   margin: 0;
-
   background: var(--mr-gold);
   border: 0;
   border-radius: 0;
-
   box-shadow: 0 0 5px rgba(213, 170, 96, .6);
   transition: width .16s ease-out;
 }
@@ -3757,25 +3667,21 @@ body.is-touch .skill-control kbd { display: none; }
 
 #hud #dash-indicator {
   --mr-dash-progress: 100;
-
   position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
-
   width: auto;
   min-width: 0;
   height: 36px;
   padding: 0;
   margin: 0;
-
   color: var(--mr-slate);
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   backdrop-filter: none;
-
   transition: color .18s ease;
 }
 
@@ -3783,7 +3689,6 @@ body.is-touch .skill-control kbd { display: none; }
   width: 36px;
   height: 36px;
   flex: none;
-
   filter: drop-shadow(0 1px 2px var(--mr-ink));
 }
 
@@ -3819,7 +3724,6 @@ body.is-touch .skill-control kbd { display: none; }
   inset: 0 auto 0 0;
   width: 100%;
   height: 2px;
-
   background: var(--mr-slate);
   border: 0;
   border-radius: 0;
@@ -3835,13 +3739,11 @@ body.is-touch .skill-control kbd { display: none; }
   position: static;
   padding: 0;
   margin: 0;
-
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--mr-moon);
   text-shadow: var(--mr-ink-shadow);
-
   background: transparent;
   border: 0;
 }
@@ -3856,7 +3758,6 @@ body.is-touch .skill-control kbd { display: none; }
   align-items: center;
   flex-wrap: wrap;
   gap: 5px;
-
   margin: 0;
   padding: 0;
   background: transparent;
@@ -3867,7 +3768,6 @@ body.is-touch .skill-control kbd { display: none; }
 #hud #hud-mutations > * {
   font-size: 12px;
   color: var(--mr-moon);
-
   padding: 2px 5px;
   background: rgba(53, 79, 80, .78);
   border: 1px solid rgba(213, 170, 96, .36);
@@ -3883,19 +3783,16 @@ body.is-touch .skill-control kbd { display: none; }
   top: calc(8px + env(safe-area-inset-top, 0px));
   left: 50%;
   transform: translateX(-50%);
-
   width: 116px;
   height: 116px;
   padding: 0;
   margin: 0;
-
   color: var(--mr-gold);
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   backdrop-filter: none;
-
   isolation: isolate;
 }
 
@@ -3904,7 +3801,6 @@ body.is-touch .skill-control kbd { display: none; }
   inset: 0;
   width: 100%;
   height: 100%;
-
   overflow: visible;
   background: transparent;
   filter: drop-shadow(0 1px 2px rgba(21, 27, 34, .95));
@@ -3913,28 +3809,23 @@ body.is-touch .skill-control kbd { display: none; }
 #hud #enso-ring {
   fill: none;
   stroke: currentColor;
-
   background: transparent;
   box-shadow: none;
-
   transition: stroke .24s ease;
 }
 
 #hud .mr-wave-copy {
   position: absolute;
   inset: 0;
-
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 1px;
   padding-top: 3px;
-
   color: var(--mr-moon);
   background: transparent;
   border: 0;
-
   text-align: center;
   text-shadow: var(--mr-ink-shadow);
 }
@@ -3943,7 +3834,6 @@ body.is-touch .skill-control kbd { display: none; }
   position: static;
   margin: 0;
   padding: 0;
-
   color: var(--mr-moon);
   font-family: var(--mr-calligraphy);
   font-size: 18px;
@@ -3951,7 +3841,6 @@ body.is-touch .skill-control kbd { display: none; }
   line-height: 1.15;
   letter-spacing: .12em;
   white-space: nowrap;
-
   background: transparent;
   border: 0;
   text-shadow: var(--mr-ink-shadow);
@@ -3961,7 +3850,6 @@ body.is-touch .skill-control kbd { display: none; }
   position: static;
   margin: 0;
   padding: 0;
-
   font-family: var(--mr-num);
   font-size: 40px;
   font-weight: 700;
@@ -3969,7 +3857,6 @@ body.is-touch .skill-control kbd { display: none; }
   line-height: 1.02;
   letter-spacing: -.01em;
   color: var(--mr-moon);
-
   background: transparent;
   border: 0;
   text-shadow: var(--mr-ink-shadow);
@@ -3992,7 +3879,6 @@ body.is-touch .skill-control kbd { display: none; }
     transform: scale(1);
     text-shadow: var(--mr-ink-shadow);
   }
-
   45% {
     transform: scale(1.075);
     text-shadow:
@@ -4006,16 +3892,13 @@ body.is-touch .skill-control kbd { display: none; }
   top: calc(100% - 2px);
   left: 50%;
   transform: translateX(-50%);
-
   width: max-content;
   max-width: 170px;
   padding: 3px 10px;
   margin: 0;
-
   border: 1px solid rgba(213, 170, 96, .65);
   border-radius: 1px;
   background: rgba(21, 27, 34, .82);
-
   color: var(--mr-gold);
   font-size: 13px;
   font-weight: 700;
@@ -4031,17 +3914,14 @@ body.is-touch .skill-control kbd { display: none; }
   position: absolute;
   top: calc(var(--mr-edge-y) + env(safe-area-inset-top, 0px));
   right: calc(var(--mr-edge-x) + env(safe-area-inset-right, 0px));
-
   display: flex;
   flex-flow: row nowrap;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-
   width: auto;
   padding: 0;
   margin: 0;
-
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -4053,7 +3933,6 @@ body.is-touch .skill-control kbd { display: none; }
   gap: 7px;
   margin-right: 5px;
   padding: 0;
-
   background: transparent;
   border: 0;
 }
@@ -4062,7 +3941,6 @@ body.is-touch .skill-control kbd { display: none; }
   width: 32px;
   height: 32px;
   flex: none;
-
   filter: drop-shadow(0 2px 2px rgba(21, 27, 34, .85));
 }
 
@@ -4070,7 +3948,6 @@ body.is-touch .skill-control kbd { display: none; }
   position: static;
   margin: 0;
   padding: 0;
-
   color: var(--mr-moon);
   font-family: var(--mr-num);
   font-size: 24px;
@@ -4079,7 +3956,6 @@ body.is-touch .skill-control kbd { display: none; }
   line-height: 1;
   letter-spacing: .04em;
   white-space: nowrap;
-
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -4093,16 +3969,13 @@ body.is-touch .skill-control kbd { display: none; }
   display: grid;
   place-items: center;
   flex: none;
-
   width: 42px;
   min-width: 42px;
   height: 42px;
   min-height: 42px;
   padding: 0;
   margin: 0;
-
   color: var(--mr-moon);
-
   background:
     linear-gradient(
       135deg,
@@ -4110,17 +3983,13 @@ body.is-touch .skill-control kbd { display: none; }
       transparent 55%
     ),
     rgba(21, 27, 34, .94);
-
   border: 1px solid rgba(213, 170, 96, .78);
   border-radius: 3px;
-
   box-shadow:
     inset 0 0 0 2px rgba(21, 27, 34, .72),
     0 2px 5px rgba(21, 27, 34, .42);
-
   cursor: pointer;
   transform: none;
-
   transition:
     color .16s ease,
     border-color .16s ease,
@@ -4139,7 +4008,6 @@ body.is-touch .skill-control kbd { display: none; }
   #hud #btn-pause:hover {
     color: var(--mr-foil);
     border-color: var(--mr-foil);
-
     box-shadow:
       inset 0 0 10px rgba(213, 170, 96, .12),
       0 0 9px rgba(213, 170, 96, .24);
@@ -4299,15 +4167,12 @@ body.is-touch .skill-control kbd { display: none; }
   position: absolute;
   bottom: calc(var(--mr-edge-y) + env(safe-area-inset-bottom, 0px));
   left: calc(var(--mr-edge-x) + env(safe-area-inset-left, 0px));
-
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 7px;
-
   width: max-content;
   max-width: calc(100% - 32px);
-
   padding: 0;
   margin: 0;
   background: transparent;
@@ -4319,14 +4184,12 @@ body.is-touch .skill-control kbd { display: none; }
   display: flex;
   align-items: center;
   gap: 8px;
-
   color: var(--mr-moon);
   font-family: var(--mr-calligraphy);
   font-size: 15px;
   font-weight: 700;
   letter-spacing: .14em;
   line-height: 1;
-
   text-shadow: var(--mr-ink-shadow);
 }
 
@@ -4351,10 +4214,8 @@ body.is-touch .skill-control kbd { display: none; }
   grid-template-columns: repeat(6, 38px);
   grid-auto-rows: 64px;
   gap: 7px;
-
   width: auto;
   height: auto;
-
   margin: 0;
   padding: 0;
   background: transparent;
@@ -4365,35 +4226,28 @@ body.is-touch .skill-control kbd { display: none; }
 
 #hud #hud-weapons .hud-weapon-slot {
   --mr-slot-accent: rgba(213, 170, 96, .45);
-
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-
   width: 38px;
   min-width: 0;
   height: 64px;
   min-height: 0;
-
   margin: 0;
   padding: 6px 2px 5px;
   overflow: hidden;
   isolation: isolate;
-
   background: rgba(21, 27, 34, .72);
   border: 1px solid rgba(213, 170, 96, .35);
   border-radius: 2px;
-
   color: var(--mr-gold);
   opacity: 1;
-
   box-shadow:
     inset 0 0 9px rgba(21, 27, 34, .45),
     0 2px 4px rgba(21, 27, 34, .36);
-
   transform-origin: 50% 75%;
 }
 
@@ -4403,7 +4257,6 @@ body.is-touch .skill-control kbd { display: none; }
   content: "";
   position: absolute;
   inset: 3px;
-
   background:
     linear-gradient(var(--mr-slot-accent), var(--mr-slot-accent))
       left top / 7px 1px no-repeat,
@@ -4421,7 +4274,6 @@ body.is-touch .skill-control kbd { display: none; }
       right bottom / 7px 1px no-repeat,
     linear-gradient(var(--mr-slot-accent), var(--mr-slot-accent))
       right bottom / 1px 7px no-repeat;
-
   pointer-events: none;
   z-index: 1;
 }
@@ -4434,7 +4286,6 @@ body.is-touch .skill-control kbd { display: none; }
 #hud .mr-talisman-glyph {
   position: relative;
   z-index: 2;
-
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4442,7 +4293,6 @@ body.is-touch .skill-control kbd { display: none; }
   margin: 0;
   padding: 0;
   text-align: center;
-
   font-family: var(--mr-calligraphy);
   font-size: 31px;
   font-weight: 400;
@@ -4455,7 +4305,6 @@ body.is-touch .skill-control kbd { display: none; }
   z-index: 2;
   width: 100%;
   text-align: center;
-
   font-family: var(--mr-num);
   font-size: 12px;
   font-weight: 700;
@@ -4467,9 +4316,7 @@ body.is-touch .skill-control kbd { display: none; }
 
 #hud #hud-weapons .hud-weapon-slot[data-tier="1"] {
   --mr-slot-accent: rgba(198, 50, 36, .45);
-
   color: var(--mr-ink);
-
   background:
     repeating-linear-gradient(
       101deg,
@@ -4477,9 +4324,7 @@ body.is-touch .skill-control kbd { display: none; }
       rgba(21, 27, 34, .025) 5px 6px
     ),
     var(--mr-paper);
-
   border-color: var(--mr-gold);
-
   box-shadow:
     inset 0 0 7px rgba(53, 79, 80, .23),
     0 2px 5px rgba(21, 27, 34, .45);
@@ -4493,9 +4338,7 @@ body.is-touch .skill-control kbd { display: none; }
 
 #hud #hud-weapons .hud-weapon-slot[data-tier="2"] {
   --mr-slot-accent: rgba(240, 233, 216, .55);
-
   color: var(--mr-moon);
-
   background:
     linear-gradient(
       165deg,
@@ -4503,9 +4346,7 @@ body.is-touch .skill-control kbd { display: none; }
       rgba(21, 27, 34, .48)
     ),
     var(--mr-red);
-
   border-color: var(--mr-gold);
-
   box-shadow:
     inset 0 0 8px rgba(21, 27, 34, .45),
     0 2px 5px rgba(21, 27, 34, .5);
@@ -4516,9 +4357,7 @@ body.is-touch .skill-control kbd { display: none; }
 #hud #hud-weapons .hud-weapon-slot[data-tier="3"],
 #hud #hud-weapons .hud-weapon-slot[data-tier="4"] {
   --mr-slot-accent: var(--mr-gold);
-
   color: var(--mr-gold);
-
   background:
     linear-gradient(
       150deg,
@@ -4526,9 +4365,7 @@ body.is-touch .skill-control kbd { display: none; }
       rgba(21, 27, 34, .15) 52%
     ),
     var(--mr-ink);
-
   border-color: var(--mr-gold);
-
   box-shadow:
     inset 0 0 0 2px rgba(213, 170, 96, .13),
     inset 0 0 10px rgba(213, 170, 96, .12),
@@ -4537,10 +4374,8 @@ body.is-touch .skill-control kbd { display: none; }
 
 #hud #hud-weapons .hud-weapon-slot[data-tier="4"] {
   --mr-slot-accent: var(--mr-foil);
-
   color: var(--mr-foil);
   border-color: var(--mr-foil);
-
   box-shadow:
     inset 0 0 0 2px rgba(213, 170, 96, .25),
     inset 0 0 13px rgba(213, 170, 96, .18),
@@ -4555,7 +4390,6 @@ body.is-touch .skill-control kbd { display: none; }
   position: absolute;
   inset: -35% -65%;
   z-index: 3;
-
   background: linear-gradient(
     110deg,
     transparent 39%,
@@ -4564,7 +4398,6 @@ body.is-touch .skill-control kbd { display: none; }
     rgba(244, 213, 141, .08) 55%,
     transparent 61%
   );
-
   transform: translateX(-85%);
   animation: mrGoldFoil 5.4s ease-in-out infinite;
   pointer-events: none;
@@ -4578,7 +4411,6 @@ body.is-touch .skill-control kbd { display: none; }
   0%, 65% {
     transform: translateX(-85%);
   }
-
   90%, 100% {
     transform: translateX(85%);
   }
@@ -4591,17 +4423,13 @@ body.is-touch .skill-control kbd { display: none; }
   right: 5px;
   top: 6px;
   z-index: 2;
-
   width: 7px;
   height: 9px;
-
   background: var(--mr-red);
   border: 1px solid rgba(240, 233, 216, .67);
   border-radius: 1px;
-
   box-shadow: 0 0 4px rgba(198, 50, 36, .65);
   transform: rotate(-7deg);
-
   animation: mrSealGlint 3.1s ease-in-out infinite;
 }
 
@@ -4609,7 +4437,6 @@ body.is-touch .skill-control kbd { display: none; }
   0%, 75%, 100% {
     opacity: .8;
   }
-
   85% {
     opacity: 1;
     box-shadow: 0 0 7px rgba(198, 50, 36, .95);
@@ -4629,24 +4456,19 @@ body.is-touch .skill-control kbd { display: none; }
     opacity: 0;
     transform: translateY(-24px) scale(1.36) rotate(-8deg);
   }
-
   42% {
     opacity: 1;
     transform: translateY(3px) scale(.91, .88) rotate(1deg);
-
     box-shadow:
       0 0 0 2px var(--mr-red),
       0 0 19px rgba(198, 50, 36, .8);
   }
-
   66% {
     transform: translateY(-3px) scale(1.045) rotate(-1deg);
   }
-
   84% {
     transform: translateY(1px) scale(.985);
   }
-
   100% {
     opacity: 1;
     transform: translateY(0) scale(1) rotate(0);
@@ -4659,16 +4481,13 @@ body.is-touch .skill-control kbd { display: none; }
 
 #hud #hud-synergies {
   position: static;
-
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-
   max-width: 310px;
   margin: 0;
   padding: 0;
-
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -4680,17 +4499,14 @@ body.is-touch .skill-control kbd { display: none; }
 
 #hud #hud-synergies > * {
   padding: 2px 7px;
-
   color: var(--mr-gold);
   font-family: var(--mr-serif);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.35;
-
   background: rgba(21, 27, 34, .72);
   border: 1px solid rgba(213, 170, 96, .36);
   border-radius: 1px;
-
   text-shadow: var(--mr-ink-shadow);
 }
 
@@ -4702,22 +4518,17 @@ body.is-touch .skill-control kbd { display: none; }
   position: absolute;
   right: calc(var(--mr-edge-x) + env(safe-area-inset-right, 0px));
   top: 44%;
-
   width: auto;
   min-width: 0;
   height: auto;
-
   margin: 0;
   padding: 0;
-
   color: var(--mr-gold);
-
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   backdrop-filter: none;
-
   text-align: right;
   white-space: nowrap;
   transform: translateY(-50%);
@@ -4726,7 +4537,6 @@ body.is-touch .skill-control kbd { display: none; }
 #hud #streak-count {
   display: inline-block;
   vertical-align: baseline;
-
   color: var(--mr-gold);
   font-family: var(--mr-calligraphy);
   font-size: clamp(42px, 4.5vw, 76px);
@@ -4734,7 +4544,6 @@ body.is-touch .skill-control kbd { display: none; }
   font-variant-numeric: tabular-nums;
   line-height: 1;
   letter-spacing: -.06em;
-
   text-shadow:
     0 2px 2px var(--mr-ink),
     0 3px 6px rgba(21, 27, 34, .9),
@@ -4744,13 +4553,11 @@ body.is-touch .skill-control kbd { display: none; }
 #hud .mr-streak-label {
   display: inline-block;
   margin-left: 5px;
-
   color: var(--mr-moon);
   font-family: var(--mr-calligraphy);
   font-size: clamp(18px, 1.75vw, 29px);
   font-weight: 800;
   letter-spacing: .04em;
-
   text-shadow: var(--mr-ink-shadow);
 }
 
@@ -4762,34 +4569,27 @@ body.is-touch .skill-control kbd { display: none; }
   position: absolute;
   inset: 0;
   z-index: 100;
-
   /* Retain the application's existing display/hidden logic. */
   align-items: center;
   justify-content: center;
-
   padding: 20px;
   overflow: auto;
   overscroll-behavior: contain;
-
   background: rgba(21, 27, 34, .68);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
-
   pointer-events: auto;
 }
 
 #screen-pause .mr-pause-frame {
   position: relative;
-
   width: min(100%, 520px);
   max-height: calc(100vh - 40px);
   max-height: calc(100dvh - 40px);
-
   margin: auto;
   padding: 7px;
   overflow: auto;
   overscroll-behavior: contain;
-
   background:
     linear-gradient(
       145deg,
@@ -4797,15 +4597,12 @@ body.is-touch .skill-control kbd { display: none; }
       transparent 47%
     ),
     var(--mr-ink);
-
   border: 1px solid var(--mr-gold);
   border-radius: 3px;
-
   box-shadow:
     inset 0 0 0 3px var(--mr-ink),
     inset 0 0 0 4px rgba(213, 170, 96, .42),
     0 18px 65px rgba(21, 27, 34, .7);
-
   scrollbar-width: thin;
   scrollbar-color: var(--mr-gold) var(--mr-ink);
 }
@@ -4814,7 +4611,6 @@ body.is-touch .skill-control kbd { display: none; }
   display: flex;
   align-items: center;
   gap: 15px;
-
   padding: 16px 23px 18px;
   color: var(--mr-moon);
 }
@@ -4822,7 +4618,6 @@ body.is-touch .skill-control kbd { display: none; }
 #screen-pause .mr-pause-header h2 {
   margin: 0;
   padding: 0;
-
   font-family: var(--mr-calligraphy);
   font-size: 34px;
   font-weight: 900;
@@ -4834,7 +4629,6 @@ body.is-touch .skill-control kbd { display: none; }
 #screen-pause .mr-pause-header p {
   margin: 5px 0 0;
   padding: 0;
-
   color: var(--mr-gold);
   font-size: 12px;
   letter-spacing: .3em;
@@ -4843,23 +4637,18 @@ body.is-touch .skill-control kbd { display: none; }
 #screen-pause .mr-pause-seal {
   display: grid;
   place-items: center;
-
   width: 42px;
   height: 42px;
-
   color: var(--mr-moon);
   background: var(--mr-red);
   border: 1px solid var(--mr-gold);
-
   box-shadow:
     inset 0 0 0 3px var(--mr-red),
     inset 0 0 0 4px rgba(240, 233, 216, .53);
-
   font-family: var(--mr-calligraphy);
   font-size: 27px;
   font-weight: 900;
   line-height: 1;
-
   transform: rotate(-4deg);
 }
 
@@ -4872,9 +4661,7 @@ body.is-touch .skill-control kbd { display: none; }
 
 #screen-pause .mr-pause-paper {
   padding: 20px 25px;
-
   color: var(--mr-ink);
-
   background:
     repeating-linear-gradient(
       102deg,
@@ -4888,9 +4675,7 @@ body.is-touch .skill-control kbd { display: none; }
       rgba(96, 124, 137, .08)
     ),
     var(--mr-paper);
-
   border: 1px solid rgba(213, 170, 96, .82);
-
   box-shadow:
     inset 0 0 22px rgba(53, 79, 80, .13);
 }
@@ -4905,10 +4690,8 @@ body.is-touch .skill-control kbd { display: none; }
   display: flex;
   align-items: center;
   gap: 8px;
-
   margin: 0 0 13px;
   padding: 0;
-
   color: var(--mr-jade);
   font-family: var(--mr-serif);
   font-size: 16px;
@@ -4933,7 +4716,6 @@ body.is-touch .skill-control kbd { display: none; }
   grid-template-columns: 48px minmax(0, 1fr) 58px;
   align-items: center;
   gap: 15px;
-
   min-height: 38px;
   margin: 3px 0;
 }
@@ -4956,17 +4738,14 @@ body.is-touch .skill-control kbd { display: none; }
 
 #screen-pause input[type="range"] {
   --mr-range-pct: 50%;
-
   appearance: none;
   -webkit-appearance: none;
-
   display: block;
   width: 100%;
   min-width: 0;
   height: 28px;
   margin: 0;
   padding: 0;
-
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -4977,7 +4756,6 @@ body.is-touch .skill-control kbd { display: none; }
 #screen-pause input[type="range"]::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 0;
-
   background: linear-gradient(
     to right,
     var(--mr-red) 0%,
@@ -4990,15 +4768,12 @@ body.is-touch .skill-control kbd { display: none; }
 #screen-pause input[type="range"]::-webkit-slider-thumb {
   appearance: none;
   -webkit-appearance: none;
-
   width: 15px;
   height: 15px;
   margin-top: -5.5px;
-
   border: 2px solid var(--mr-gold);
   border-radius: 2px;
   background: var(--mr-red);
-
   box-shadow: 0 1px 3px rgba(21, 27, 34, .4);
   transform: rotate(45deg);
 }
@@ -5017,11 +4792,9 @@ body.is-touch .skill-control kbd { display: none; }
 #screen-pause input[type="range"]::-moz-range-thumb {
   width: 13px;
   height: 13px;
-
   background: var(--mr-red);
   border: 2px solid var(--mr-gold);
   border-radius: 2px;
-
   transform: rotate(45deg);
 }
 
@@ -5057,17 +4830,13 @@ body.is-touch .skill-control kbd { display: none; }
 #screen-pause button {
   appearance: none;
   position: static;
-
   min-width: 0;
   margin: 0;
-
   font-family: var(--mr-serif);
   font-weight: 700;
   text-shadow: none;
-
   cursor: pointer;
   touch-action: manipulation;
-
   transition:
     background-color .16s ease,
     border-color .16s ease,
@@ -5080,15 +4849,12 @@ body.is-touch .skill-control kbd { display: none; }
   display: inline-flex;
   justify-content: center;
   align-items: center;
-
   width: 100%;
   min-height: 38px;
   padding: 7px 5px;
-
   color: var(--mr-jade);
   font-size: 14px;
   line-height: 1.25;
-
   background: rgba(53, 79, 80, .055);
   border: 1px solid rgba(53, 79, 80, .48);
   border-radius: 2px;
@@ -5135,20 +4901,16 @@ body.is-touch .skill-control kbd { display: none; }
   position: static;
   margin: 0;
   padding: 0;
-
   max-height: 144px;
   overflow: auto;
   overscroll-behavior: contain;
-
   color: var(--mr-ink);
   font-size: 14px;
   line-height: 1.85;
-
   background: transparent;
   border: 0;
   border-radius: 0;
   box-shadow: none;
-
   scrollbar-width: thin;
   scrollbar-color: var(--mr-slate) transparent;
 }
@@ -5170,10 +4932,8 @@ body.is-touch .skill-control kbd { display: none; }
   width: 100%;
   min-height: 48px;
   padding: 10px;
-
   border: 1px solid var(--mr-gold);
   border-radius: 2px;
-
   font-family: var(--mr-calligraphy);
   font-size: 20px;
   font-weight: 800;
@@ -5183,7 +4943,6 @@ body.is-touch .skill-control kbd { display: none; }
 #screen-pause #btn-resume {
   background: var(--mr-red);
   color: var(--mr-moon);
-
   box-shadow:
     inset 0 0 0 3px rgba(21, 27, 34, .15),
     inset 0 0 0 4px rgba(240, 233, 216, .2);
@@ -5210,7 +4969,6 @@ body.is-touch .skill-control kbd { display: none; }
 
 #screen-pause .mr-pause-hint {
   padding: 4px 0 10px;
-
   text-align: center;
   font-size: 11px;
   letter-spacing: .17em;
@@ -5227,46 +4985,36 @@ body.is-touch .skill-control kbd { display: none; }
     --mr-edge-x: 15px;
     --mr-edge-y: 14px;
   }
-
   #hud .mr-vitals {
     width: min(290px, calc(50% - 72px));
   }
-
   #hud #ming-seal {
     flex-basis: 46px;
     width: 46px;
     height: 46px;
   }
-
   #hud #ming-seal span {
     font-size: 29px;
   }
-
   #hud .mr-hp-stroke {
     height: 34px;
   }
-
   #hud #hp-text {
     font-size: 16px;
   }
-
   #hud .mr-wave {
     width: 100px;
     height: 100px;
   }
-
   #hud #wave-label {
     font-size: 13px;
   }
-
   #hud #wave-time {
     font-size: 34px;
   }
-
   #hud .mr-console {
     gap: 7px;
   }
-
   #hud #btn-settings,
   #hud #btn-pause {
     width: 38px;
@@ -5274,12 +5022,10 @@ body.is-touch .skill-control kbd { display: none; }
     height: 38px;
     min-height: 38px;
   }
-
   #hud .mr-soul svg {
     width: 27px;
     height: 27px;
   }
-
   #hud #gold-text {
     font-size: 19px;
   }
@@ -5294,120 +5040,95 @@ body.is-touch .skill-control kbd { display: none; }
     --mr-edge-x: 9px;
     --mr-edge-y: 10px;
   }
-
   #hud .mr-vitals {
     width: calc(50% - 50px);
   }
-
   #hud .mr-life-row {
     gap: 5px;
   }
-
   #hud #ming-seal {
     flex-basis: 34px;
     width: 34px;
     height: 34px;
   }
-
   #hud #ming-seal::before {
     inset: 5px;
   }
-
   #hud #ming-seal span {
     font-size: 21px;
   }
-
   #hud .mr-hp-stroke {
     height: 27px;
   }
-
   #hud #hp-text {
     font-size: clamp(10px, 3.2vw, 14px);
     letter-spacing: 0;
   }
-
   #hud #shield-text {
     top: 100%;
     right: 0;
     font-size: 10px;
   }
-
   #hud .mr-xp-row {
     gap: 5px;
     padding-right: 0;
   }
-
   #hud #lvl-text {
     font-size: 10px;
     letter-spacing: 0;
   }
-
   #hud .mr-secondary-row {
     gap: 5px;
     margin-top: 5px;
   }
-
   #hud #dash-indicator {
     height: 28px;
     gap: 5px;
   }
-
   #hud #dash-indicator .mr-feather {
     width: 28px;
     height: 28px;
   }
-
   #hud .mr-dash-track {
     width: 30px;
   }
-
   #hud #dash-cd-text {
     font-size: 10px;
   }
-
   #hud #hud-mutations > * {
     font-size: 10px;
     padding: 1px 3px;
   }
-
   #hud .mr-wave {
     top: calc(6px + env(safe-area-inset-top, 0px));
     width: 76px;
     height: 76px;
   }
-
   #hud #wave-label {
     font-size: 11px;
     letter-spacing: .03em;
   }
-
   #hud #wave-time {
     font-size: 26px;
   }
-
   #hud #bell-active-badge {
     font-size: 10px;
     padding: 2px 5px;
   }
-
   #hud .mr-console {
     gap: 5px;
   }
-
   #hud .mr-soul {
     gap: 3px;
     margin-right: 0;
   }
-
   #hud .mr-soul svg {
     width: 21px;
     height: 21px;
   }
-
   #hud #gold-text {
     font-size: 16px;
   }
-
   #hud #btn-settings,
   #hud #btn-pause {
     width: 34px;
@@ -5415,108 +5136,85 @@ body.is-touch .skill-control kbd { display: none; }
     height: 34px;
     min-height: 34px;
   }
-
   #hud .mr-icon-button svg {
     width: 19px;
     height: 19px;
   }
-
   #hud #hud-weapons {
     grid-template-columns: repeat(6, 31px);
     grid-auto-rows: 52px;
     gap: 5px;
   }
-
   #hud #hud-weapons .hud-weapon-slot {
     width: 31px;
     height: 52px;
     gap: 2px;
     padding: 5px 1px;
   }
-
   #hud .mr-talisman-glyph {
     font-size: 21px;
   }
-
   #hud .mr-talisman-tier {
     font-size: 10px;
   }
-
   #hud .mr-talisman-mark {
     right: 4px;
     top: 5px;
     width: 5px;
     height: 7px;
   }
-
   #hud .mr-loadout {
     gap: 5px;
   }
-
   #hud .mr-loadout-title {
     font-size: 13px;
   }
-
   #hud #hud-synergies {
     max-width: 220px;
   }
-
   #hud #hud-synergies > * {
     font-size: 10px;
   }
-
   #hud #streak-count {
     font-size: 38px;
   }
-
   #hud .mr-streak-label {
     font-size: 16px;
   }
-
   #screen-pause {
     padding: 10px;
   }
-
   #screen-pause .mr-pause-frame {
     max-height: calc(100vh - 20px);
     max-height: calc(100dvh - 20px);
     padding: 5px;
   }
-
   #screen-pause .mr-pause-header {
     padding: 12px 15px;
   }
-
   #screen-pause .mr-pause-header h2 {
     font-size: 29px;
   }
-
   #screen-pause .mr-pause-paper {
     padding: 15px;
   }
-
   #screen-pause .mr-setting {
     grid-template-columns: 38px minmax(0, 1fr) 48px;
     gap: 9px;
   }
-
   #screen-pause .mr-setting label {
     font-size: 13px;
   }
-
   #screen-pause .mr-quick-settings {
     gap: 6px;
   }
-
   #screen-pause .mr-quick-setting button {
     font-size: 12px;
   }
-
   #screen-pause .mr-pause-actions {
     padding: 14px 10px 8px;
     gap: 8px;
   }
-
   #screen-pause #btn-resume,
   #screen-pause #btn-restart-pause {
     font-size: 17px;
@@ -5529,7 +5227,6 @@ body.is-touch .skill-control kbd { display: none; }
   #hud .mr-console {
     gap: 3px;
   }
-
   #hud #btn-settings,
   #hud #btn-pause {
     width: 29px;
@@ -5537,16 +5234,13 @@ body.is-touch .skill-control kbd { display: none; }
     height: 30px;
     min-height: 30px;
   }
-
   #hud .mr-soul svg {
     width: 16px;
     height: 16px;
   }
-
   #hud #gold-text {
     font-size: 13px;
   }
-
   #hud .mr-wave {
     width: 68px;
     height: 68px;
@@ -5559,43 +5253,34 @@ body.is-touch .skill-control kbd { display: none; }
   #hud {
     --mr-edge-y: 8px;
   }
-
   #hud .mr-wave {
     width: 76px;
     height: 76px;
   }
-
   #hud #wave-label {
     font-size: 11px;
   }
-
   #hud #wave-time {
     font-size: 26px;
   }
-
   #hud #hud-weapons {
     grid-template-columns: repeat(6, 30px);
     grid-auto-rows: 48px;
     gap: 5px;
   }
-
   #hud #hud-weapons .hud-weapon-slot {
     width: 30px;
     height: 48px;
   }
-
   #hud .mr-talisman-glyph {
     font-size: 20px;
   }
-
   #hud .mr-talisman-tier {
     font-size: 9px;
   }
-
   #screen-pause .mr-pause-header {
     padding-block: 10px;
   }
-
   #screen-pause .mr-pause-paper {
     padding-block: 12px;
   }
@@ -5632,7 +5317,6 @@ body.is-touch .skill-control kbd { display: none; }
     padding: 4px 6px;
     align-items: center;
   }
-
   #screen-shop .shop-panel {
     width: min(98vw, 100%);
     max-height: calc(100dvh - 8px);
@@ -5640,7 +5324,6 @@ body.is-touch .skill-control kbd { display: none; }
     overflow-y: auto;
     overscroll-behavior: contain;
   }
-
   #screen-shop .shop-header {
     position: sticky;
     top: -8px;
@@ -5655,78 +5338,64 @@ body.is-touch .skill-control kbd { display: none; }
     padding: 7px 12px;
     border-bottom: 1.5px solid rgba(22, 20, 18, 0.24);
   }
-
   #screen-shop .shop-title-group {
     gap: 8px;
   }
-
   #screen-shop .shop-title-group .modal-seal {
     width: 32px;
     height: 32px;
     font-size: 18px;
     flex: none;
   }
-
   #screen-shop .shop-title-group .modal-title {
     font-size: 15px;
     line-height: 1.15;
   }
-
   #screen-shop .shop-title-group .modal-sub {
     display: none;
   }
-
   #screen-shop .shop-header-right {
     gap: 6px;
     flex-wrap: wrap;
     justify-content: flex-end;
   }
-
   #screen-shop .shop-gold-pill {
     padding: 3px 9px 3px 5px;
     gap: 5px;
     font-size: 13px;
   }
-
   #screen-shop .shop-header-right .ink-btn,
   #screen-shop .shop-header-right .vermilion-cta {
     padding: 5px 10px;
     font-size: 12px;
     min-height: 30px;
   }
-
   #screen-shop .shop-body {
     grid-template-columns: 1fr 208px;
     gap: 10px;
   }
-
   #screen-shop .shelf-header {
     margin-bottom: 5px;
   }
-
   #screen-shop .shelf-title {
     font-size: 11.5px;
   }
-
   #screen-shop .shop-cards {
     grid-template-columns: repeat(4, 1fr);
     gap: 6px;
     margin-bottom: 8px;
   }
-
   #screen-shop .shop-card {
     min-height: 118px;
     padding: 7px 7px 6px;
     gap: 4px;
     box-shadow: 2px 2px 0 rgba(22, 20, 18, 0.6);
   }
-
   #screen-shop .shop-card .card-name,
   #screen-shop .shop-card h4 {
     font-size: 12.5px;
     line-height: 1.15;
   }
-
   #screen-shop .shop-card .card-desc,
   #screen-shop .shop-card .card-stat,
   #screen-shop .shop-card p,
@@ -5734,78 +5403,63 @@ body.is-touch .skill-control kbd { display: none; }
     font-size: 10.5px;
     line-height: 1.25;
   }
-
   #screen-shop .shop-card .buy-btn {
     padding: 4px 6px;
     font-size: 11px;
   }
-
   #screen-shop .bell-challenge-box {
     padding: 6px 8px;
     gap: 8px;
     margin-bottom: 8px;
   }
-
   #screen-shop .bell-challenge-seal {
     width: 30px;
     height: 30px;
     font-size: 16px;
   }
-
   #screen-shop .bell-challenge-copy strong {
     font-size: 12px;
   }
-
   #screen-shop .bell-challenge-copy span {
     font-size: 10.5px;
     line-height: 1.25;
   }
-
   #screen-shop .bell-challenge-btn {
     padding: 5px 9px;
     font-size: 11px;
   }
-
   #screen-shop .shrine {
     padding: 8px 10px;
     gap: 6px;
   }
-
   #screen-shop .shrine-header h3 {
     font-size: 14px;
   }
-
   #screen-shop .shrine-verse,
   #screen-shop .shrine-hint {
     font-size: 11px;
   }
-
   #screen-shop .shrine-icon {
     width: 84px;
     height: 84px;
     margin: 2px auto;
   }
-
   #screen-shop .shrine-icon canvas {
     width: 84px;
     height: 84px;
   }
-
   #screen-shop .altar-cards {
     grid-template-columns: repeat(2, 1fr);
     gap: 6px;
   }
-
   #screen-shop .side-section {
     padding: 6px 8px;
     margin-bottom: 6px;
   }
-
   #screen-shop .side-heading {
     font-size: 11.5px;
     margin-bottom: 5px;
   }
-
   #screen-shop .shop-stats-grid {
     gap: 3px 6px;
     font-size: 10.5px;
@@ -5816,7 +5470,6 @@ body.is-touch .skill-control kbd { display: none; }
   #screen-shop .shop-body {
     grid-template-columns: 1fr;
   }
-
   #screen-shop .shop-cards {
     grid-template-columns: repeat(2, 1fr);
   }
