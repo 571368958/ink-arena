@@ -4119,46 +4119,140 @@ body.is-touch .skill-control kbd { display: none; }
    07 · Boss and surge announcements
    ========================================================== */
 
-#hud #boss-banner,
+#hud #boss-banner {
+  position: absolute;
+  left: 50%;
+  top: 108px;
+  transform: translateX(-50%);
+  width: min(440px, 76vw);
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+#hud .boss-title-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+#hud .boss-ornament {
+  flex: 1;
+  max-width: 96px;
+  height: 1px;
+  position: relative;
+}
+
+#hud .boss-ornament-l {
+  background: linear-gradient(90deg, transparent, rgba(213, 170, 96, 0.85));
+}
+
+#hud .boss-ornament-r {
+  background: linear-gradient(270deg, transparent, rgba(213, 170, 96, 0.85));
+}
+
+#hud .boss-ornament::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  background: #D5AA60;
+  transform: translateY(-50%) rotate(45deg);
+  box-shadow: 0 0 6px rgba(213, 170, 96, 0.7);
+}
+
+#hud .boss-ornament-l::after { right: -2px; }
+#hud .boss-ornament-r::after { left: -2px; }
+
+#hud .boss-title {
+  font-family: var(--mr-calligraphy);
+  font-size: clamp(18px, 1.9vw, 24px);
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  padding-left: 0.24em;
+  color: #F0E9D8;
+  text-shadow:
+    0 2px 10px rgba(8, 11, 15, 0.96),
+    0 0 18px rgba(8, 11, 15, 0.82),
+    0 0 10px rgba(213, 170, 96, 0.28);
+  white-space: nowrap;
+}
+
+#hud .boss-hp-shell {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.72));
+}
+
+#hud .boss-hp-cap {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(213, 170, 96, 0.85);
+  background: #151B22;
+  transform: rotate(45deg);
+}
+
+#hud .boss-hp-track {
+  position: relative;
+  flex: 1;
+  height: 7px;
+  background: linear-gradient(180deg, rgba(11, 15, 20, 0.92), rgba(21, 27, 34, 0.86));
+  border: 0;
+  clip-path: polygon(8px 0%, calc(100% - 8px) 0%, 100% 50%, calc(100% - 8px) 100%, 8px 100%, 0% 50%);
+  box-shadow: inset 0 0 0 1px rgba(213, 170, 96, 0.42);
+  overflow: hidden;
+}
+
+#hud .boss-hp-fill {
+  position: relative;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #6E1410 0%, #B8291E 45%, #D9462C 88%, #F4D58D 100%);
+  transition: width 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+#hud .boss-hp-fill::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 10px;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 240, 200, 0.92));
+}
+
 #hud #surge-banner {
   position: absolute;
   left: 50%;
+  top: 176px;
   transform: translateX(-50%);
-
   width: max-content;
   max-width: 82%;
   margin: 0;
-  padding: 6px 22px;
-
-  background:
-    linear-gradient(
-      90deg,
-      transparent,
-      rgba(21, 27, 34, .82) 22%,
-      rgba(21, 27, 34, .82) 78%,
-      transparent
-    );
-
+  padding: 4px 18px;
+  background: transparent;
   border: 0;
-  border-radius: 0;
   box-shadow: none;
-
   font-family: var(--mr-calligraphy);
-  font-size: clamp(19px, 2vw, 30px);
+  font-size: clamp(18px, 1.8vw, 24px);
   font-weight: 800;
-  letter-spacing: .14em;
+  letter-spacing: 0.22em;
   text-align: center;
-  text-shadow: var(--mr-ink-shadow);
-}
-
-#hud #boss-banner {
-  top: 21%;
-  color: var(--mr-moon);
-}
-
-#hud #surge-banner {
-  top: 29%;
-  color: var(--mr-gold);
+  color: #D5AA60;
+  text-shadow: 0 2px 10px rgba(8, 11, 15, 0.95), 0 0 14px rgba(198, 50, 36, 0.45);
 }
 
 /* ==========================================================

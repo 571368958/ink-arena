@@ -454,107 +454,121 @@ export class HD2DRenderer {
   setMood(mode) {
     this.activeMood = mode;
     if (mode === 'noon') {
-      // 镜雨悬刹 · Cool misty rain-slate (60% #607C89/#354F50 cool atmosphere, 25% #151B22 dark architecture, 10% vermilion, 5% restrained gold!)
-      this.scene.background.set('#607C89');
-      this.scene.fog.color.set('#47606E');
-      this.sunLight.color.set('#D5E6EE');
-      this.sunLight.intensity = 2.15;
+      // 镜雨悬刹 · 昼：清朗微雨山岚，青石亮润清晰
+      this.scene.background.set('#7B9AA8');
+      this.scene.fog.color.set('#668494');
+      this.sunLight.color.set('#F2F8FC');
+      this.sunLight.intensity = 3.25;
       this.sunOffset = new THREE.Vector3(26, 22, -7);
-      this.hemiLight.color.set('#A5BCC5');
-      this.hemiLight.groundColor.set('#354F50');
-      this.hemiLight.intensity = 1.12;
-      if (this.renderer) this.renderer.toneMappingExposure = 0.94;
-      if (this.bloomPass) { this.bloomPass.strength = 0.28; this.bloomPass.radius = 0.36; this.bloomPass.threshold = 0.76; }
+      this.hemiLight.color.set('#CAE0EC');
+      this.hemiLight.groundColor.set('#5C7682');
+      this.hemiLight.intensity = 1.54;
+      if (this.renderer) this.renderer.toneMappingExposure = 1.08;
+      if (this.bloomPass) { this.bloomPass.strength = 0.26; this.bloomPass.radius = 0.36; this.bloomPass.threshold = 0.76; }
       if (this.vBlur) {
-        this.vBlur.uniforms.uVignette.value = 0.24;
-        this.vBlur.uniforms.uCinemaContrast.value = 0.66;
+        this.vBlur.uniforms.uVignette.value = 0.20;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.56;
         this.vBlur.uniforms.uBokehBoost.value = 2.8;
       }
-      if (this.matWindow) this.matWindow.emissiveIntensity = 0.72;
-      if (this.heroLight) this.heroLight.intensity = 1.45;
+      if (this.matWindow) this.matWindow.emissiveIntensity = 0.78;
+      if (this.matGatePaper) this.matGatePaper.emissiveIntensity = 0.52;
+      if (this.matGateSilk) this.matGateSilk.emissiveIntensity = 0.68;
+      if (this.heroLight) this.heroLight.intensity = 1.65;
       if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.14;
       if (this.dustPoints) { this.dustPoints.material.color.set('#F0E9D8'); this.dustPoints.material.opacity = 0.48; this.dustPoints.material.size = 0.20; }
       for (const l of this.lanternLights || []) {
-        if (l.pl) { l.pl.color.set('#D5AA60'); l.pl.intensity = l.isCandle ? 1.0 : (l.isPorch ? 2.0 : 1.65); }
-        l.bulbMat.emissiveIntensity = 1.35;
+        if (l.pl) { l.pl.color.set('#E2B86A'); l.pl.intensity = l.isCandle ? 1.2 : (l.isPorch ? 2.3 : 1.9); }
+        l.bulbMat.emissiveIntensity = 1.45;
         if (l.halo) l.halo.material.opacity = 0.22;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.uniforms.uColor.value.set('#D5E6EE');
-        sh.baseOpacity = 0.18;
+        sh.mat.uniforms.uColor.value.set('#E4F1FA');
+        sh.baseOpacity = 0.22;
         sh.m.rotation.z = -0.44;
       }
       for (const bk of this.bokehOrbs || []) {
         bk.baseOpacity = 0.05;
       }
     } else if (mode === 'dusk') {
-      // 血枫残阳 · Muted slate-dusk with restrained warm rim & crimson maples
-      this.scene.background.set('#526A75');
-      this.scene.fog.color.set('#3A505A');
-      this.sunLight.color.set('#D7C49C');
-      this.sunLight.intensity = 1.85;
+      // 血枫残阳 · 昏：明朗琥珀余晖 + 全场暖灯与窗格光晕大幅强化
+      this.scene.background.set('#7C6B72');
+      this.scene.fog.color.set('#6C626E');
+      this.sunLight.color.set('#FFCE8C');
+      this.sunLight.intensity = 3.10;
       this.sunOffset = new THREE.Vector3(28, 17.5, -6);
-      this.hemiLight.color.set('#91A5AD');
-      this.hemiLight.groundColor.set('#354F50');
-      this.hemiLight.intensity = 0.96;
-      if (this.renderer) this.renderer.toneMappingExposure = 0.92;
-      if (this.bloomPass) { this.bloomPass.strength = 0.30; this.bloomPass.radius = 0.36; this.bloomPass.threshold = 0.75; }
+      this.hemiLight.color.set('#D2B4AE');
+      this.hemiLight.groundColor.set('#5A646E');
+      this.hemiLight.intensity = 1.36;
+      if (this.renderer) this.renderer.toneMappingExposure = 1.07;
+      if (this.bloomPass) { this.bloomPass.strength = 0.40; this.bloomPass.radius = 0.44; this.bloomPass.threshold = 0.64; }
       if (this.vBlur) {
-        this.vBlur.uniforms.uVignette.value = 0.30;
-        this.vBlur.uniforms.uCinemaContrast.value = 0.74;
-        this.vBlur.uniforms.uBokehBoost.value = 3.2;
+        this.vBlur.uniforms.uVignette.value = 0.26;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.64;
+        this.vBlur.uniforms.uBokehBoost.value = 3.9;
       }
-      if (this.matWindow) this.matWindow.emissiveIntensity = 0.88;
-      if (this.heroLight) this.heroLight.intensity = 2.2;
-      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.28;
-      if (this.dustPoints) { this.dustPoints.material.color.set('#F0E9D8'); this.dustPoints.material.opacity = 0.56; this.dustPoints.material.size = 0.22; }
+      if (this.matWindow) this.matWindow.emissiveIntensity = 1.55;
+      if (this.matGatePaper) this.matGatePaper.emissiveIntensity = 1.12;
+      if (this.matGateSilk) this.matGateSilk.emissiveIntensity = 1.48;
+      if (this.heroLight) this.heroLight.intensity = 3.4;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.36;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#FFD894'); this.dustPoints.material.opacity = 0.66; this.dustPoints.material.size = 0.24; }
       for (const l of this.lanternLights || []) {
-        if (l.pl) { l.pl.color.set('#D5AA60'); l.pl.intensity = l.isPorch ? 2.8 : 2.3; }
-        l.bulbMat.emissiveIntensity = 1.65;
-        if (l.halo) l.halo.material.opacity = 0.30;
+        if (l.pl) {
+          l.pl.color.set('#FFB85C');
+          l.pl.intensity = l.isCandle ? 2.6 : (l.isPorch ? 5.2 : 4.2);
+          l.pl.distance = l.isCandle ? 9 : (l.isPorch ? 26 : 22);
+        }
+        l.bulbMat.emissiveIntensity = 2.75;
+        if (l.halo) l.halo.material.opacity = 0.48;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.uniforms.uColor.value.set('#E2C79B');
-        sh.baseOpacity = 0.20;
+        sh.mat.uniforms.uColor.value.set('#FFC986');
+        sh.baseOpacity = 0.26;
         sh.m.rotation.z = -0.46;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = 0.08;
+        bk.baseOpacity = 0.14;
       }
     } else {
-      // 晦夜骤雨 · Deep obsidian moonlit rain (#0D141C / #151B22) + glowing ancient-gold lantern anchors
-      this.scene.background.set('#0D141C');
-      this.scene.fog.color.set('#151B22');
-      this.sunLight.color.set('#9EBCCB');
-      this.sunLight.intensity = 1.55;
+      // 晦夜骤雨 · 夜：银蓝月光映湿青石（绝不死黑！）+ 万灯通明暖金光晕
+      this.scene.background.set('#18283B');
+      this.scene.fog.color.set('#263B52');
+      this.sunLight.color.set('#CBE4FF');
+      this.sunLight.intensity = 2.55;
       this.sunOffset = new THREE.Vector3(24, 21, -5);
-      this.hemiLight.color.set('#607C89');
-      this.hemiLight.groundColor.set('#151B22');
-      this.hemiLight.intensity = 0.78;
-      if (this.renderer) this.renderer.toneMappingExposure = 0.91;
-      if (this.bloomPass) { this.bloomPass.strength = 0.32; this.bloomPass.radius = 0.36; this.bloomPass.threshold = 0.74; }
+      this.hemiLight.color.set('#82AED6');
+      this.hemiLight.groundColor.set('#4A6680');
+      this.hemiLight.intensity = 1.34;
+      if (this.renderer) this.renderer.toneMappingExposure = 1.10;
+      if (this.bloomPass) { this.bloomPass.strength = 0.50; this.bloomPass.radius = 0.50; this.bloomPass.threshold = 0.56; }
       if (this.vBlur) {
-        this.vBlur.uniforms.uVignette.value = 0.36;
-        this.vBlur.uniforms.uCinemaContrast.value = 0.78;
-        this.vBlur.uniforms.uBokehBoost.value = 3.5;
+        this.vBlur.uniforms.uVignette.value = 0.28;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.64;
+        this.vBlur.uniforms.uBokehBoost.value = 4.6;
       }
-      if (this.matWindow) this.matWindow.emissiveIntensity = 0.95;
-      if (this.heroLight) this.heroLight.intensity = 2.8;
-      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.32;
-      if (this.dustPoints) { this.dustPoints.material.color.set('#DCEEFF'); this.dustPoints.material.opacity = 0.56; this.dustPoints.material.size = 0.22; }
+      if (this.matWindow) this.matWindow.emissiveIntensity = 1.85;
+      if (this.matGatePaper) this.matGatePaper.emissiveIntensity = 1.45;
+      if (this.matGateSilk) this.matGateSilk.emissiveIntensity = 1.85;
+      if (this.heroLight) this.heroLight.intensity = 4.6;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.46;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#E2F2FF'); this.dustPoints.material.opacity = 0.66; this.dustPoints.material.size = 0.24; }
       for (const l of this.lanternLights || []) {
         const isCandle = l.isCandle;
-        if (l.pl) { l.pl.color.set('#D5AA60'); l.pl.intensity = isCandle ? 1.5 : (l.isPorch ? 3.2 : 2.6); }
-        l.bulbMat.emissiveIntensity = isCandle ? 1.55 : 1.75;
-        if (l.halo) l.halo.material.opacity = isCandle ? 0.24 : 0.34;
+        if (l.pl) {
+          l.pl.color.set('#FFB658');
+          l.pl.intensity = isCandle ? 3.2 : (l.isPorch ? 6.4 : 5.2);
+          l.pl.distance = isCandle ? 10 : (l.isPorch ? 28 : 24);
+        }
+        l.bulbMat.emissiveIntensity = isCandle ? 2.8 : 3.3;
+        if (l.halo) l.halo.material.opacity = isCandle ? 0.42 : 0.58;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.uniforms.uColor.value.set('#9EBCCB');
-        sh.baseOpacity = 0.16;
+        sh.mat.uniforms.uColor.value.set('#A8D2FC');
+        sh.baseOpacity = 0.22;
         sh.m.rotation.z = -0.38;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = 0.11;
+        bk.baseOpacity = 0.20;
       }
     }
     this.mirrorBackdrop?.setMood(mode);
@@ -735,15 +749,15 @@ export class HD2DRenderer {
       return mat;
     };
 
-    // 镜雨悬刹 · Rain-wet blue-slate flagstones, cool obsidian-moss abyss floor & low-roughness wet reflections!
-    const matCobble = makePbrMat('mossy_cobblestone', 9.5, 7.0, { color: '#5F747D', roughness: 0.40, metalness: 0.035, normalScale: 1.32, aoIntensity: 0.85 });
-    const matForestFloor = makePbrMat('forest_leaves_02', 16, 12, { color: '#1F2C34', roughness: 0.82, normalScale: 1.05 });
-    const matHillFloor = makePbrMat('forest_leaves_02', 3.4, 4.8, { color: '#273842', roughness: 0.86, normalScale: 1.05 });
-    const matStoneWall = makePbrMat('japanese_stone_wall', 4.0, 0.72, { color: '#6E818B', roughness: 0.62, normalScale: 1.38 });
-    const matStoneWallZ = makePbrMat('japanese_stone_wall', 7.2, 0.58, { color: '#6E818B', roughness: 0.62, normalScale: 1.38 });
-    const matCopingX = makePbrMat('japanese_stone_wall', 4.2, 0.42, { color: '#647680', roughness: 0.56, normalScale: 1.25 });
-    const matCopingZ = makePbrMat('japanese_stone_wall', 0.42, 7.6, { color: '#647680', roughness: 0.56, normalScale: 1.25 });
-    const matStoneUnit = makePbrMat('japanese_stone_wall', 1.2, 1.2, { color: '#6A7B84', roughness: 0.60, normalScale: 1.30 });
+    // 镜雨悬刹 · Bright, clear rain-wet blue-slate flagstones (clearly legible in Noon, Dusk & Night — never crushed pitch-black!)
+    const matCobble = makePbrMat('mossy_cobblestone', 9.5, 7.0, { color: '#94AAB6', roughness: 0.48, metalness: 0.04, normalScale: 1.32, aoIntensity: 0.72 });
+    const matForestFloor = makePbrMat('forest_leaves_02', 16, 12, { color: '#344752', roughness: 0.80, normalScale: 1.05 });
+    const matHillFloor = makePbrMat('forest_leaves_02', 3.4, 4.8, { color: '#3E5460', roughness: 0.84, normalScale: 1.05 });
+    const matStoneWall = makePbrMat('japanese_stone_wall', 4.0, 0.72, { color: '#8C9FA9', roughness: 0.62, normalScale: 1.35 });
+    const matStoneWallZ = makePbrMat('japanese_stone_wall', 7.2, 0.58, { color: '#8C9FA9', roughness: 0.62, normalScale: 1.35 });
+    const matCopingX = makePbrMat('japanese_stone_wall', 4.2, 0.42, { color: '#8397A2', roughness: 0.56, normalScale: 1.25 });
+    const matCopingZ = makePbrMat('japanese_stone_wall', 0.42, 7.6, { color: '#8397A2', roughness: 0.56, normalScale: 1.25 });
+    const matStoneUnit = makePbrMat('japanese_stone_wall', 1.2, 1.2, { color: '#889BA5', roughness: 0.60, normalScale: 1.30 });
     const matRoof = makePbrMat('clay_roof_tiles_02', 2.6, 1.8, { color: '#8A8D96', roughness: 0.78, normalScale: 1.35 });
     const matWood = makePbrMat('oak_wood_planks', 1.6, 1.6, { color: '#8F7158', roughness: 0.86, normalScale: 1.15 });
     const matRedWood = makePbrMat('oak_wood_planks', 1.2, 2.0, { color: '#7D3025', roughness: 0.72, normalScale: 1.05 });
@@ -794,10 +808,10 @@ export class HD2DRenderer {
     }
     const edgeAlphaTex = new THREE.CanvasTexture(edgeCv);
     const matLeafDrift = makePbrMat('forest_leaves_02', 6.5, 5.0, {
-      color: '#2D3C42',
-      roughness: 0.44,
-      metalness: 0.015,
-      normalScale: 1.1,
+      color: '#495D68',
+      roughness: 0.52,
+      metalness: 0.02,
+      normalScale: 1.05,
       alphaMap: edgeAlphaTex,
       depthWrite: false,
     });
@@ -816,10 +830,10 @@ export class HD2DRenderer {
     pactx.fillRect(0, 0, 64, 128);
     const pathAlphaTex = new THREE.CanvasTexture(pathAlphaCv);
     const matPathStone = makePbrMat('mossy_cobblestone', 1.6, 6.2, {
-      color: '#4E626A',
-      roughness: 0.36,
+      color: '#849BA6',
+      roughness: 0.42,
       metalness: 0.045,
-      normalScale: 1.35,
+      normalScale: 1.30,
       alphaMap: pathAlphaTex,
       depthWrite: false,
     });
@@ -961,43 +975,44 @@ export class HD2DRenderer {
       southWallZ,
     });
     this.mirrorBackdrop.setMood(this.activeMood || 'noon');
-    this.mirrorBackdrop.setForegroundBand(0.22);
     this.gateLamps = [];
     this.windTrees = [];
     const painted = { vertexColors: true, aoIntensity: 0.4, normalScale: 0.74 };
+    this.matGatePaper = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      color: new THREE.Color('#E8C074'),
+      emissive: new THREE.Color('#E8B258'),
+      emissiveIntensity: 0.56,
+      roughness: 0.72,
+      metalness: 0,
+    });
+    this.matGateSilk = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      color: new THREE.Color('#D63A28'),
+      emissive: new THREE.Color('#E24328'),
+      emissiveIntensity: 0.72,
+      roughness: 0.65,
+      metalness: 0,
+    });
     const pbrNameMap = {
       gate_granite: makePbrMat('damaged_plaster', 1.1, 1.1, {
-        ...painted, color: new THREE.Color(0.88, 1.02, 1.16),
+        ...painted, color: new THREE.Color(1.02, 1.14, 1.26),
       }),
       gate_lacquer: makePbrMat('oak_wood_planks', 0.85, 0.65, {
-        ...painted, roughness: 0.78, color: new THREE.Color(1.85, 1.18, 0.96),
+        ...painted, roughness: 0.78, color: new THREE.Color(2.05, 1.32, 1.08),
       }),
       gate_plaster: makePbrMat('damaged_plaster', 1.1, 1.1, {
-        ...painted, roughness: 0.88, color: new THREE.Color(1.08, 1.10, 1.08),
+        ...painted, roughness: 0.88, color: new THREE.Color(1.22, 1.24, 1.20),
       }),
       gate_slate: makePbrMat('clay_roof_tiles_02', 1.2, 1.2, {
-        ...painted, roughness: 0.46, color: new THREE.Color(0.56, 0.96, 1.38),
+        ...painted, roughness: 0.46, color: new THREE.Color(0.68, 1.08, 1.52),
       }),
-      gate_bronze: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.34 }),
-      // Controlled ancient-gold shoji windows & vermilion silk lanterns — prevents blown-out white wash while forming round bokeh!
-      gate_paper: new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        color: new THREE.Color('#D5AA60'),
-        emissive: new THREE.Color('#D5AA60'),
-        emissiveIntensity: 0.56,
-        roughness: 0.75,
-        metalness: 0,
-      }),
-      gate_silk: new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        color: new THREE.Color('#C63224'),
-        emissive: new THREE.Color('#C63224'),
-        emissiveIntensity: 0.72,
-        roughness: 0.68,
-        metalness: 0,
-      }),
+      gate_bronze: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.40, metalness: 0.34 }),
+      // Mood-reactive glowing shoji windows & vermilion lanterns (restrained in Noon, luminous in Dusk & Night!)
+      gate_paper: this.matGatePaper,
+      gate_silk: this.matGateSilk,
       valley_terrain: makePbrMat('forest_leaves_02', 1.0, 1.0, {
-        ...painted, color: new THREE.Color(0.54, 0.68, 0.74), roughness: 0.88, normalScale: 1.10,
+        ...painted, color: new THREE.Color(0.76, 0.90, 0.96), roughness: 0.88, normalScale: 1.10,
       }),
       susuki_foliage: new THREE.MeshStandardMaterial({
         vertexColors: true, roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide,

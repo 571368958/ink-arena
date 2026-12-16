@@ -38,22 +38,22 @@ const PALETTE = Object.freeze({
 
 const MOODS = Object.freeze({
   noon: {
-    warmth: 0.12,
-    brightness: 1.0,
-    mist: '#607C89',
-    shadow: '#354F50',
+    warmth: 0.14,
+    brightness: 1.14,
+    mist: '#7593A2',
+    shadow: '#4A686E',
   },
   dusk: {
-    warmth: 0.82,
-    brightness: 0.82,
-    mist: '#526A75',
-    shadow: '#263B42',
+    warmth: 0.92,
+    brightness: 1.02,
+    mist: '#736D76',
+    shadow: '#3D4B54',
   },
   night: {
-    warmth: -0.48,
-    brightness: 0.51,
-    mist: '#354F50',
-    shadow: '#151B22',
+    warmth: 0.78,
+    brightness: 0.86,
+    mist: '#426078',
+    shadow: '#243648',
   },
 });
 
@@ -1584,18 +1584,19 @@ const COURTYARD_FRAGMENT = /* glsl */ `
 
     color = mix(color, INK * 0.58, lotus * 0.81);
 
-    color += JADE * engraving * 0.62;
+    color += JADE * engraving * 0.68;
 
-    color += GOLD * lantern * (0.57 + 0.12 * uMoodWarmth);
+    float lanternBoost = 0.68 + max(0.0, uMoodWarmth) * 0.92;
+    color += GOLD * lantern * lanternBoost;
 
     float alpha =
-      0.055 +
-      puddle * 0.14 +
+      0.045 +
+      puddle * 0.11 +
       shimmer * 0.055 +
-      lotus * 0.44 +
+      lotus * 0.38 +
       engraving * 0.12 +
-      lantern * 0.37 +
-      abs(drops) * 0.095;
+      lantern * (0.36 + max(0.0, uMoodWarmth) * 0.22) +
+      abs(drops) * 0.085;
 
     // Soft boundary at the courtyard edges.
     vec2 edge = min(vUv, 1.0 - vUv);
@@ -2392,7 +2393,6 @@ export class MirrorRainBackdrop {
     this._buildCourtyard();
     this._buildMountains();
     this._buildCloudSea();
-    this._buildPool();
     this._buildMaples();
 
     this.setMood('noon');
