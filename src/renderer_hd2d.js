@@ -464,40 +464,40 @@ export class HD2DRenderer {
   setMood(mode) {
     this.activeMood = mode;
     if (mode === 'noon') {
-      // 镜雨悬刹 · 昼：清朗微雨山岚，青石亮润清晰
-      this.scene.background.set('#7B9AA8');
-      this.scene.fog.color.set('#668494');
-      this.sunLight.color.set('#F2F8FC');
-      this.sunLight.intensity = 2.85;
-      this.sunOffset = new THREE.Vector3(26, 24, -6);
-      this.hemiLight.color.set('#CFE4F0');
-      this.hemiLight.groundColor.set('#6D8794');
-      this.hemiLight.intensity = 1.78;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.08;
-      if (this.bloomPass) { this.bloomPass.strength = 0.26; this.bloomPass.radius = 0.36; this.bloomPass.threshold = 0.76; }
+      // 秋岚通透 · 昼：明朗清脆微暖秋阳（3:1 立体光比）+ 清晰青石凹凸 + 柔和金白丁达尔光束与古灯暖意
+      this.scene.background.set('#92B4C6');
+      this.scene.fog.color.set('#80A3B6');
+      this.sunLight.color.set('#FFF0D4');
+      this.sunLight.intensity = 3.90;
+      this.sunOffset = new THREE.Vector3(28, 19.5, -5);
+      this.hemiLight.color.set('#A2C8DE');
+      this.hemiLight.groundColor.set('#4C6778');
+      this.hemiLight.intensity = 1.30;
+      if (this.renderer) this.renderer.toneMappingExposure = 1.07;
+      if (this.bloomPass) { this.bloomPass.strength = 0.31; this.bloomPass.radius = 0.40; this.bloomPass.threshold = 0.72; }
       if (this.vBlur) {
-        this.vBlur.uniforms.uVignette.value = 0.20;
-        this.vBlur.uniforms.uCinemaContrast.value = 0.56;
-        this.vBlur.uniforms.uBokehBoost.value = 2.8;
+        this.vBlur.uniforms.uVignette.value = 0.21;
+        this.vBlur.uniforms.uCinemaContrast.value = 0.65;
+        this.vBlur.uniforms.uBokehBoost.value = 3.2;
       }
-      if (this.matWindow) this.matWindow.emissiveIntensity = 0.78;
-      if (this.matGatePaper) this.matGatePaper.emissiveIntensity = 0.52;
-      if (this.matGateSilk) this.matGateSilk.emissiveIntensity = 0.68;
-      if (this.heroLight) this.heroLight.intensity = 1.65;
-      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.14;
-      if (this.dustPoints) { this.dustPoints.material.color.set('#F0E9D8'); this.dustPoints.material.opacity = 0.48; this.dustPoints.material.size = 0.20; }
+      if (this.matWindow) this.matWindow.emissiveIntensity = 1.12;
+      if (this.matGatePaper) this.matGatePaper.emissiveIntensity = 0.88;
+      if (this.matGateSilk) this.matGateSilk.emissiveIntensity = 1.18;
+      if (this.heroLight) this.heroLight.intensity = 2.15;
+      if (this.heroLanternHalo) this.heroLanternHalo.material.opacity = 0.22;
+      if (this.dustPoints) { this.dustPoints.material.color.set('#FFF4DC'); this.dustPoints.material.opacity = 0.56; this.dustPoints.material.size = 0.22; }
       for (const l of this.lanternLights || []) {
-        if (l.pl) { l.pl.color.set('#E2B86A'); l.pl.intensity = l.isCandle ? 1.2 : (l.isPorch ? 2.3 : 1.9); }
-        l.bulbMat.emissiveIntensity = 1.45;
-        if (l.halo) l.halo.material.opacity = 0.22;
+        if (l.pl) { l.pl.color.set('#F5BC62'); l.pl.intensity = l.isCandle ? 1.8 : (l.isPorch ? 3.5 : 2.8); l.pl.distance = l.isCandle ? 8 : (l.isPorch ? 23 : 19); }
+        l.bulbMat.emissiveIntensity = 2.10;
+        if (l.halo) l.halo.material.opacity = 0.32;
       }
       for (const sh of this.lightShafts || []) {
-        sh.mat.uniforms.uColor.value.set('#E4F1FA');
-        sh.baseOpacity = 0.22;
-        sh.m.rotation.z = -0.44;
+        sh.mat.uniforms.uColor.value.set('#FFF0CE');
+        sh.baseOpacity = 0.36;
+        sh.m.rotation.z = -0.46;
       }
       for (const bk of this.bokehOrbs || []) {
-        bk.baseOpacity = 0.05;
+        bk.baseOpacity = 0.09;
       }
     } else if (mode === 'dusk') {
       // 血枫残阳 · 昏：明朗琥珀余晖 + 全场暖灯与窗格光晕大幅强化
