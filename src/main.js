@@ -122,6 +122,7 @@ function showPoeticChapter(mood = 'noon') {
 
 if (rendererHd2d) {
   rendererHd2d.onMoodChanged = (mood) => {
+    syncMoodButton();
     if (engine.state === 'playing') showPoeticChapter(mood);
   };
 }
@@ -529,26 +530,31 @@ let precisionVignette = 0;
 let firstFrame = true;
 let fpsFrames = 0;
 let fpsLastSample = lastTs;
+let fpsWorstDtMs = 0;
 const fpsBadgeEl = document.getElementById('fps-badge');
 
 function frame(ts) {
   requestAnimationFrame(frame);
 
-  const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
+  const rawDtMs = Math.max(0, ts - lastTs);
+  const dt = Math.min(0.05, rawDtMs / 1000);
   lastTs = ts;
 
   if (showFps && fpsBadgeEl) {
     fpsFrames++;
+    if (rawDtMs > fpsWorstDtMs && rawDtMs < 400) fpsWorstDtMs = rawDtMs;
     const span = ts - fpsLastSample;
-    if (span >= 400) {
+    if (span >= 500) {
       const fps = Math.round((fpsFrames * 1000) / span);
+      const lowFps = fpsWorstDtMs > 0 ? Math.min(fps, Math.max(1, Math.round(1000 / fpsWorstDtMs))) : fps;
       const q = rendererHd2d?.qualityTier || 'high';
       const qLabel = q === 'low' ? '流畅' : q === 'medium' ? '均衡' : '极清';
-      fpsBadgeEl.textContent = `${fps} FPS · ${qLabel}`;
-      fpsBadgeEl.classList.toggle('fps-good', fps >= 48);
-      fpsBadgeEl.classList.toggle('fps-mid', fps >= 30 && fps < 48);
-      fpsBadgeEl.classList.toggle('fps-low', fps < 30);
+      fpsBadgeEl.textContent = `${fps} FPS · 低${lowFps} · ${qLabel}`;
+      fpsBadgeEl.classList.toggle('fps-good', fps >= 48 && lowFps >= 36);
+      fpsBadgeEl.classList.toggle('fps-mid', !(fps >= 48 && lowFps >= 36) && lowFps >= 22);
+      fpsBadgeEl.classList.toggle('fps-low', lowFps < 22);
       fpsFrames = 0;
+      fpsWorstDtMs = 0;
       fpsLastSample = ts;
     }
   }
@@ -573,9 +579,6 @@ function frame(ts) {
       firstFrame = false;
       ui.finishLoading();
     }
-
-    // Keep mood button label synced when wave auto-transitions time of day
-    syncMoodButton();
   } catch (err) {
     console.error('[InkArena] frame error:', err);
   }

@@ -773,6 +773,11 @@ export class UIController {
     const e = this.engine;
     const p = e.player;
     if (!p) return;
+    if (!forceStruct) {
+      const now = performance.now();
+      if (now - (this._lastHudTickMs || 0) < 66) return;
+      this._lastHudTickMs = now;
+    }
 
     // 1. Stylized Vermilion Dry-Brush HP Bar + Gold Shield Extension
     const totalCap = Math.max(p.maxHp, p.hp + p.shield);
@@ -852,8 +857,7 @@ export class UIController {
           this._lastStreakShown = e.killStreak;
           this.el.streakCount.textContent = String(e.killStreak);
           this.el.streakIndicator.classList.remove('streak-pop');
-          void this.el.streakIndicator.offsetWidth;
-          this.el.streakIndicator.classList.add('streak-pop');
+          requestAnimationFrame(() => this.el.streakIndicator?.classList.add('streak-pop'));
         }
       } else {
         this._lastStreakShown = 0;

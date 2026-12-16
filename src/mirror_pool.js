@@ -1271,11 +1271,19 @@ export class MirrorRainBackdrop {
    * Recommended range: 0.15–0.21.
    * Use 0 for a completely physical, world-space mirror pool.
    */
+  setLowQuality(isLow) {
+    this._lowQuality = !!isLow;
+    if (this.courtyard) this.courtyard.visible = !this._lowQuality;
+    if (this.cloudSea) this.cloudSea.visible = !this._lowQuality;
+    return this;
+  }
+
   update(t, stage = this._stage, mood) {
     if (this._disposed || !Number.isFinite(t)) return;
     if (mood !== undefined && mood !== this._mood) {
       this.setMood(mood);
     }
+    if (this._lowQuality) return;
 
     const nextStage = Number.isFinite(stage)
       ? THREE.MathUtils.clamp(Math.floor(stage), 0, 5)

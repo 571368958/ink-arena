@@ -616,6 +616,10 @@ export class HD2DRenderer {
     if (this.qualityTier === 'medium' && this.renderer?.shadowMap) {
       this.renderer.shadowMap.needsUpdate = true;
     }
+    const basicTint = mode === 'night' ? '#C6D6EC' : mode === 'dusk' ? '#F6E2CC' : '#FFFFFF';
+    for (const bm of Object.values(this.cutoutBasicMats || {})) {
+      bm.color.set(basicTint);
+    }
     this.mirrorBackdrop?.setMood(mode);
   }
 
@@ -629,7 +633,7 @@ export class HD2DRenderer {
 
   // ==================== PERSISTENT INK DECAL LAYER ON 3D FLAGSTONES ====================
   initDecalLayer() {
-    this.decalScale = 0.36;
+    this.decalScale = this.isMobileLike ? 0.24 : 0.36;
     this.decalCanvas = document.createElement('canvas');
     this.decalCanvas.width = Math.round(ARENA_W * this.decalScale);
     this.decalCanvas.height = Math.round(ARENA_H * this.decalScale);
@@ -638,8 +642,11 @@ export class HD2DRenderer {
 
     this.decalTex = new THREE.CanvasTexture(this.decalCanvas);
     this.decalTex.colorSpace = THREE.SRGBColorSpace;
+    this.decalTex.generateMipmaps = false;
     this.decalTex.minFilter = THREE.NearestFilter;
     this.decalTex.magFilter = THREE.NearestFilter;
+    this._decalDirty = false;
+    this._lastDecalUploadMs = 0;
 
     const decalMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(ARENA_W * WORLD_SCALE, ARENA_H * WORLD_SCALE),
@@ -658,10 +665,13 @@ export class HD2DRenderer {
 
   clearDecals() {
     this.decalCtx.clearRect(0, 0, this.decalCanvas.width, this.decalCanvas.height);
+    this._decalDirty = false;
     this.decalTex.needsUpdate = true;
+    this._lastDecalUploadMs = performance.now();
   }
 
   paintDecal(d) {
+    if (this.qualityTier === 'low' && d.type === 'slash') return;
     const c = this.decalCtx;
     const sc = this.decalScale;
     c.save();
@@ -726,7 +736,7 @@ export class HD2DRenderer {
       c.stroke();
     }
     c.restore();
-    this.decalTex.needsUpdate = true;
+    this._decalDirty = true;
   }
 
   // ==================== REALISTIC PBR + 3D GLB AUTUMN MOUNTAIN TEMPLE DIORAMA (HD-2D) ====================
@@ -1578,6 +1588,7 @@ export class HD2DRenderer {
   // ==================== 2D PIXEL PAPER-CUTOUT MATERIALS (16-BIT OCTOPATH Q-CHIBI CAST) ====================
   buildCutoutMaterials() {
     this.cutoutMats = {};
+    this.cutoutBasicMats = {};
     this.flashMats = {};
     this.weaponMats = {};
 
@@ -1609,6 +1620,18 @@ export class HD2DRenderer {
           });
       mat.userData.frameCount = frameCount;
       targetMap[key] = mat;
+
+      // Lightweight unlit MeshBasicMaterial mirror for 'low' quality (shares exact same texture, 0 extra VRAM, avoids PBR ALU on 60+ late-wave sprites!)
+      let basicMat = null;
+      if (targetMap === this.cutoutMats && !basicUnlit) {
+        basicMat = new THREE.MeshBasicMaterial({
+          map: dummyTex,
+          alphaTest: 0.42,
+          side: THREE.DoubleSide,
+        });
+        basicMat.userData.frameCount = frameCount;
+        this.cutoutBasicMats[key] = basicMat;
+      }
 
       let flashMat = null;
       if (needFlash) {
@@ -1646,6 +1669,10 @@ export class HD2DRenderer {
         mat.map = freshTex;
         if (!basicUnlit) mat.emissiveMap = freshTex;
         mat.needsUpdate = true;
+        if (basicMat) {
+          basicMat.map = freshTex;
+          basicMat.needsUpdate = true;
+        }
 
         if (needFlash && flashMat) {
           const flashCv = document.createElement('canvas');
@@ -2188,7 +2215,19 @@ export class HD2DRenderer {
       this.afterimagePool.push(m);
     }
 
-    // 4. Enemy Pool (95)
+    // Shared scratch transform helper & colors for InstancedMesh batching (collapses ~690 late-wave draw calls -> ~8!)
+    this._instObj = new THREE.Object3D();
+    this._instColorInk = new THREE.Color('#161412');
+    this._instColorRed = new THREE.Color('#E23728');
+    this._instColorGold = new THREE.Color('#EAB844');
+
+    // 4. Enemy Pool (95) + Batched Enemy Contact Shadows (1 InstancedMesh draw call instead of 95!)
+    this.enemyShadowInst = new THREE.InstancedMesh(this.unitPlaneGeo, this.contactShadowMat, 95);
+    this.enemyShadowInst.count = 0;
+    this.enemyShadowInst.frustumCulled = false;
+    this.enemyShadowInst.renderOrder = 1;
+    this.scene.add(this.enemyShadowInst);
+
     this.enemyPool = [];
     const ringGeo = new THREE.RingGeometry(0.88, 1.0, 28);
     const eliteRingMat = new THREE.MeshBasicMaterial({ color: '#EAB844', transparent: true, opacity: 0.85, side: THREE.DoubleSide });
@@ -2198,7 +2237,6 @@ export class HD2DRenderer {
 
     for (let i = 0; i < 95; i++) {
       const g = new THREE.Group();
-      const contactShadow = makeContactShadow(1.0, 0.58);
 
       const body = new THREE.Mesh(this.unitSpriteGeoR, this.cutoutMats.imp);
       body.rotation.x = -0.14;
@@ -2215,10 +2253,10 @@ export class HD2DRenderer {
       wrath.position.y = 0.05;
       wrath.visible = false;
 
-      g.add(contactShadow, body, flash, wrath);
+      g.add(body, flash, wrath);
       g.visible = false;
       this.scene.add(g);
-      this.enemyPool.push({ g, contactShadow, body, flash, wrath });
+      this.enemyPool.push({ g, body, flash, wrath });
     }
 
     // 5. Blasted Corpses Pool (28)
@@ -2232,36 +2270,35 @@ export class HD2DRenderer {
       this.corpsePool.push(m);
     }
 
-    // 6. Pickups Pool (85 — crisp 2D Wuxia Golden Square-Hole Coins & Crimson Healing Gourds!)
-    this.pickupPool = [];
-    for (let i = 0; i < 85; i++) {
-      const m = new THREE.Mesh(this.unitPlaneGeo, this.projCutoutMats.pickup_gold);
-      m.rotation.x = -0.14;
-      m.castShadow = false;
-      m.visible = false;
-      this.scene.add(m);
-      this.pickupPool.push(m);
+    // 6. Pickups InstancedMeshes (2 draw calls instead of 85 individual meshes!)
+    this.pickupGoldInst = new THREE.InstancedMesh(this.unitPlaneGeo, this.projCutoutMats.pickup_gold, 85);
+    this.pickupGoldInst.count = 0;
+    this.pickupGoldInst.frustumCulled = false;
+    this.scene.add(this.pickupGoldInst);
+
+    this.pickupHealInst = new THREE.InstancedMesh(this.unitPlaneGeo, this.projCutoutMats.pickup_heal, 40);
+    this.pickupHealInst.count = 0;
+    this.pickupHealInst.frustumCulled = false;
+    this.scene.add(this.pickupHealInst);
+
+    // 7. Player Projectiles InstancedMeshes by sprite key (~1-4 draw calls instead of 220 individual meshes!)
+    this.projInstKeys = ['slug', 'needle', 'talisman', 'chakram', 'orb', 'crescent', 'droplet_ink', 'droplet_purple'];
+    this.projInstMap = {};
+    this._projInstCounts = {};
+    for (const k of this.projInstKeys) {
+      const inst = new THREE.InstancedMesh(this.unitPlaneGeo, this.projCutoutMats[k] || this.projCutoutMats.slug, 220);
+      inst.count = 0;
+      inst.frustumCulled = false;
+      this.scene.add(inst);
+      this.projInstMap[k] = inst;
+      this._projInstCounts[k] = 0;
     }
 
-    // 7. Player Projectiles Pool (220 — crisp 2D Wuxia crossbow bolts, talismans, chakrams, fireballs!)
-    this.projPool = [];
-    for (let i = 0; i < 220; i++) {
-      const m = new THREE.Mesh(this.unitPlaneGeo, this.projCutoutMats.slug);
-      m.castShadow = false;
-      m.visible = false;
-      this.scene.add(m);
-      this.projPool.push(m);
-    }
-
-    // 8. Enemy Bullets Pool (110 — high-contrast crimson Demon-Eye Fire Orbs!)
-    this.enemyBulletPool = [];
-    for (let i = 0; i < 110; i++) {
-      const m = new THREE.Mesh(this.unitPlaneGeo, this.projCutoutMats.enemy_bullet);
-      m.castShadow = false;
-      m.visible = false;
-      this.scene.add(m);
-      this.enemyBulletPool.push(m);
-    }
+    // 8. Enemy Bullets InstancedMesh (1 draw call instead of 110 individual meshes!)
+    this.enemyBulletInst = new THREE.InstancedMesh(this.unitPlaneGeo, this.projCutoutMats.enemy_bullet, 110);
+    this.enemyBulletInst.count = 0;
+    this.enemyBulletInst.frustumCulled = false;
+    this.scene.add(this.enemyBulletInst);
 
     // 9. Orbitals (2 golden-vermilion Taiji prayer beads)
     this.orbitalMeshes = [
@@ -2276,18 +2313,13 @@ export class HD2DRenderer {
       this.scene.add(om);
     }
 
-    // 10. 3D Bouncing Shards & Particles Pool (180)
+    // 10. 3D Bouncing Shards & Particles InstancedMesh (1 draw call instead of 180 individual meshes!)
     const shardGeo = new THREE.TetrahedronGeometry(0.16, 0);
-    this.shardMatInk = new THREE.MeshBasicMaterial({ color: '#161412' });
-    this.shardMatRed = new THREE.MeshBasicMaterial({ color: '#E23728' });
-    this.shardMatGold = new THREE.MeshBasicMaterial({ color: '#EAB844' });
-    this.shardPool = [];
-    for (let i = 0; i < 180; i++) {
-      const m = new THREE.Mesh(shardGeo, this.shardMatInk);
-      m.visible = false;
-      this.scene.add(m);
-      this.shardPool.push(m);
-    }
+    this.shardInst = new THREE.InstancedMesh(shardGeo, new THREE.MeshBasicMaterial({ color: '#FFFFFF' }), 180);
+    this.shardInst.setColorAt(0, this._instColorInk);
+    this.shardInst.count = 0;
+    this.shardInst.frustumCulled = false;
+    this.scene.add(this.shardInst);
 
     // 11. True 3D Ground Curse Sealing Circles ('咒') — lies flat on PBR cobblestones UNDERNEATH all characters & bullets!
     const hzBaseCv = document.createElement('canvas');
@@ -2814,6 +2846,13 @@ export class HD2DRenderer {
       if (l.qMin === 'medium') l.pl.visible = q !== 'low';
       else if (l.qMin === 'high') l.pl.visible = q === 'high';
     }
+    const isLow = q === 'low';
+    this.mirrorBackdrop?.setLowQuality(isLow);
+    this.cinemaAtmo?.setLowQuality(isLow);
+    if (this.dustPoints) this.dustPoints.visible = !isLow;
+    for (const bk of this.bokehOrbs || []) bk.sp.visible = !isLow;
+    for (const sh of this.lightShafts || []) sh.m.visible = !isLow;
+    for (const lf of this.mapleLeaves || []) lf.m.visible = !isLow;
     this._applyTiltShift();
     if (this.composer) {
       this.composer.setPixelRatio?.(this.dpr);
@@ -2911,11 +2950,19 @@ export class HD2DRenderer {
   }
 
   syncCinemaDom(bossMix, isIntro) {
+    const active = bossMix > 0.08;
+    const introActive = isIntro && active;
+    if (active === this._lastCinemaActive && introActive === this._lastCinemaIntro && isIntro === this._lastCinemaRawIntro) {
+      return;
+    }
+    this._lastCinemaActive = active;
+    this._lastCinemaIntro = introActive;
+    this._lastCinemaRawIntro = isIntro;
     const bars = this._cinemaBarsEl || document.getElementById('cinema-bars');
     this._cinemaBarsEl = bars;
     if (bars) {
-      bars.classList.toggle('is-active', bossMix > 0.08);
-      bars.classList.toggle('is-intro', isIntro && bossMix > 0.08);
+      bars.classList.toggle('is-active', active);
+      bars.classList.toggle('is-intro', introActive);
     }
     if (this._bossStampEl && !isIntro) {
       this._bossStampEl.classList.remove('stamp-play');
@@ -3034,63 +3081,81 @@ export class HD2DRenderer {
       this.syncBossSkillVfx3D(engine, t);
     }
 
-    // Animate Octopath bokeh orbs (gentle breathing & lens twinkle), volumetric light shafts, hero lantern & fireflies!
-    for (const bk of this.bokehOrbs || []) {
-      const pulse = 0.84 + 0.16 * Math.sin(t * 1.45 + bk.phase);
-      bk.mat.opacity = bk.baseOpacity * pulse;
-      bk.sp.position.y = bk.baseY + Math.sin(t * 0.7 + bk.phase) * 0.10;
-    }
-    for (const sh of this.lightShafts || []) {
-      sh.mat.uniforms.uOpacity.value = sh.baseOpacity * (0.37 + 0.09 * Math.sin(t * 0.72 + sh.phase));
-      sh.mat.uniforms.uTime.value = t;
-    }
-    if (this.heroLanternHalo && this.heroLight) {
-      const flick = 0.97 + 0.03 * Math.sin(t * 2.4);
-      this.heroLanternHalo.scale.setScalar(0.88 * flick);
-    }
-
-    // Gentle floating sunlit dust / night fireflies + fluttering autumn crimson maple leaves!
-    this.dustPoints.rotation.y = t * 0.022;
-    this.dustPoints.position.y = Math.sin(t * 0.6) * 0.22;
-    // A shared directional wind (left -> right), timed in simulation seconds so perfect dodge slows the world too.
+    // Animate Octopath bokeh orbs, volumetric light shafts, hero lantern, dust, trees & maple leaves
+    const isLowQ = this.qualityTier === 'low';
     const dt = Math.min(0.08, Math.max(0, t - (this.lastWindTime ?? t)));
     this.lastWindTime = t;
-    const windBoost = 1.0 + this.bossCinemaMix * 0.85;
-    const breeze = (Math.sin(t * 0.82) + 0.42 * Math.sin(t * 1.71)) * windBoost;
     this.cinemaAtmo?.update(t, dt, this.activeMood, this.bossCinemaMix, camAnchorX, this.scene.fog.color);
     this.mirrorBackdrop?.update(t, stage, this.activeMood);
-    for (const { tree, phase, isClump } of this.windTrees) {
-      const swayMult = isClump ? 2.4 : 1.0;
-      tree.rotation.z = (-0.024 * windBoost + 0.016 * breeze + 0.009 * Math.sin(t * 1.3 + phase)) * swayMult;
-      tree.rotation.x = 0.007 * swayMult * Math.sin(t * 0.85 + phase);
-    }
-    for (const lamp of this.gateLamps) {
-      lamp.rotation.z = 0.085 * breeze + 0.04 * Math.sin(t * 2.34 + lamp.position.x);
-      lamp.rotation.x = 0.028 * Math.cos(t * 1.4 + lamp.position.x);
-    }
-    const rising = stage >= 3;
-    for (const lf of this.mapleLeaves || []) {
-      const sway = Math.sin(t * 2.1 + lf.phase);
-      // Unified Ghost of Tsushima wind sweeping crimson maple leaves briskly left -> right!
-      lf.m.position.x += ((lf.vx * 1.85 + 0.85) * windBoost + sway * 0.45) * dt;
-      lf.m.position.y += (lf.vy + Math.cos(t * 2.1 + lf.phase) * 0.08) * dt * (rising ? -1 : 1);
-      lf.m.position.z += (lf.vz + Math.cos(t * 1.5 + lf.phase) * 0.22) * dt;
-      lf.m.rotation.x = -0.9 + Math.sin(t * lf.spinSpd + lf.phase) * 0.75;
-      lf.m.rotation.y = t * (lf.spinSpd * 0.65) + lf.phase;
-      lf.m.rotation.z = sway * 0.65;
-      if ((rising ? lf.m.position.y > 8.5 : lf.m.position.y < 0.08) || lf.m.position.x > 22) {
-        if (lf.atGate) {
-          lf.m.position.set(-14 + Math.random() * 14, rising ? 0.16 : 6 + Math.random(), -HALF_H + Math.random());
-          continue;
+
+    if (!isLowQ) {
+      for (const bk of this.bokehOrbs || []) {
+        const pulse = 0.84 + 0.16 * Math.sin(t * 1.45 + bk.phase);
+        bk.mat.opacity = bk.baseOpacity * pulse;
+        bk.sp.position.y = bk.baseY + Math.sin(t * 0.7 + bk.phase) * 0.10;
+      }
+      for (const sh of this.lightShafts || []) {
+        sh.mat.uniforms.uOpacity.value = sh.baseOpacity * (0.37 + 0.09 * Math.sin(t * 0.72 + sh.phase));
+        sh.mat.uniforms.uTime.value = t;
+      }
+      if (this.heroLanternHalo && this.heroLight) {
+        const flick = 0.97 + 0.03 * Math.sin(t * 2.4);
+        this.heroLanternHalo.scale.setScalar(0.88 * flick);
+      }
+
+      // Gentle floating sunlit dust / night fireflies + fluttering autumn crimson maple leaves!
+      this.dustPoints.rotation.y = t * 0.022;
+      this.dustPoints.position.y = Math.sin(t * 0.6) * 0.22;
+      const windBoost = 1.0 + this.bossCinemaMix * 0.85;
+      const breeze = (Math.sin(t * 0.82) + 0.42 * Math.sin(t * 1.71)) * windBoost;
+      for (const { tree, phase, isClump } of this.windTrees) {
+        const swayMult = isClump ? 2.4 : 1.0;
+        tree.rotation.z = (-0.024 * windBoost + 0.016 * breeze + 0.009 * Math.sin(t * 1.3 + phase)) * swayMult;
+        tree.rotation.x = 0.007 * swayMult * Math.sin(t * 0.85 + phase);
+      }
+      for (const lamp of this.gateLamps) {
+        lamp.rotation.z = 0.085 * breeze + 0.04 * Math.sin(t * 2.34 + lamp.position.x);
+        lamp.rotation.x = 0.028 * Math.cos(t * 1.4 + lamp.position.x);
+      }
+      const rising = stage >= 3;
+      for (const lf of this.mapleLeaves || []) {
+        const sway = Math.sin(t * 2.1 + lf.phase);
+        // Unified Ghost of Tsushima wind sweeping crimson maple leaves briskly left -> right!
+        lf.m.position.x += ((lf.vx * 1.85 + 0.85) * windBoost + sway * 0.45) * dt;
+        lf.m.position.y += (lf.vy + Math.cos(t * 2.1 + lf.phase) * 0.08) * dt * (rising ? -1 : 1);
+        lf.m.position.z += (lf.vz + Math.cos(t * 1.5 + lf.phase) * 0.22) * dt;
+        lf.m.rotation.x = -0.9 + Math.sin(t * lf.spinSpd + lf.phase) * 0.75;
+        lf.m.rotation.y = t * (lf.spinSpd * 0.65) + lf.phase;
+        lf.m.rotation.z = sway * 0.65;
+        if ((rising ? lf.m.position.y > 8.5 : lf.m.position.y < 0.08) || lf.m.position.x > 22) {
+          if (lf.atGate) {
+            lf.m.position.set(-14 + Math.random() * 14, rising ? 0.16 : 6 + Math.random(), -HALF_H + Math.random());
+            continue;
+          }
+          lf.m.position.y = rising ? 0.16 : 7.8 + Math.random() * 1.8;
+          lf.m.position.x = -21 + Math.random() * 24;
+          lf.m.position.z = (Math.random() - 0.5) * 28;
         }
-        lf.m.position.y = rising ? 0.16 : 7.8 + Math.random() * 1.8;
-        lf.m.position.x = -21 + Math.random() * 24;
-        lf.m.position.z = (Math.random() - 0.5) * 28;
       }
     }
 
-    // 2. Render 3D HD-2D Scene with Bloom + Tilt-Shift DOF
-    this.composer.render();
+    // Batch GPU texture upload for combat floor decals (eliminates per-hit gl.texImage2D stalls on mobile!)
+    if (this._decalDirty) {
+      const nowMs = performance.now();
+      const uploadInterval = isLowQ ? 260 : this.qualityTier === 'medium' ? 120 : 50;
+      if (nowMs - (this._lastDecalUploadMs || 0) >= uploadInterval) {
+        this._decalDirty = false;
+        this._lastDecalUploadMs = nowMs;
+        this.decalTex.needsUpdate = true;
+      }
+    }
+
+    // 2. Render 3D HD-2D Scene: direct render on 'low' bypasses 64-bit HalfFloat EffectComposer FBO bandwidth stalls!
+    if (isLowQ && precisionStrength <= 0.01 && this.bossCinemaMix <= 0.01) {
+      this.renderer.render(this.scene, this.camera);
+    } else {
+      this.composer.render();
+    }
 
     // 3. Render Crisp 2D Projected Calligraphy VFX Overlay (slashes, beams, HP bars, popups, reticle)
     this.renderCalligraphyOverlay(engine, isTitle, precisionStrength);
@@ -3100,10 +3165,14 @@ export class HD2DRenderer {
     for (const slot of this.weaponPool) slot.g.visible = false;
     for (const m of this.afterimagePool) m.visible = false;
     for (const e of this.enemyPool) e.g.visible = false;
+    if (this.enemyShadowInst) this.enemyShadowInst.count = 0;
     for (const c of this.corpsePool) c.visible = false;
-    for (const pk of this.pickupPool) pk.visible = false;
-    for (const pr of this.projPool) pr.visible = false;
-    for (const eb of this.enemyBulletPool) eb.visible = false;
+    if (this.pickupGoldInst) this.pickupGoldInst.count = 0;
+    if (this.pickupHealInst) this.pickupHealInst.count = 0;
+    for (const k of this.projInstKeys || []) {
+      if (this.projInstMap[k]) this.projInstMap[k].count = 0;
+    }
+    if (this.enemyBulletInst) this.enemyBulletInst.count = 0;
     for (const hz of this.hazardPool || []) hz.g.visible = false;
     for (const wh of this.whirlPool || []) wh.g.visible = false;
     for (const sw of this.shockwavePool || []) sw.mesh.visible = false;
@@ -3113,7 +3182,7 @@ export class HD2DRenderer {
     if (this.shrineBeamHalo) this.shrineBeamHalo.visible = false;
     for (const ea of this.enemyAfterimagePool || []) ea.visible = false;
     for (const om of this.orbitalMeshes) om.visible = false;
-    for (const sh of this.shardPool) sh.visible = false;
+    if (this.shardInst) this.shardInst.count = 0;
   }
 
   // ==================== SYNC 3D POOLS WITH ENGINE STATE ====================
@@ -3349,6 +3418,11 @@ export class HD2DRenderer {
     };
 
     const eList = engine.enemies || [];
+    const isLowQ = this.qualityTier === 'low';
+    const matMap = isLowQ ? this.cutoutBasicMats : this.cutoutMats;
+    const dummy = this._instObj;
+    let shadowCount = 0;
+
     for (let i = 0; i < this.enemyPool.length; i++) {
       const slot = this.enemyPool[i];
       if (i < eList.length) {
@@ -3363,7 +3437,9 @@ export class HD2DRenderer {
         const jMag = e.hitJitter > 0 ? Math.min(7.5, e.hitJitter * 68) * WORLD_SCALE : 0;
         const jx = jMag > 0 ? (Math.random() - 0.5) * 2 * jMag : 0;
         const jz = jMag > 0 ? (Math.random() - 0.5) * 2 * jMag : 0;
-        slot.g.position.set(this.toWorldX(e.x) + jx, 0, this.toWorldZ(e.y) + jz);
+        const wx = this.toWorldX(e.x) + jx;
+        const wz = this.toWorldZ(e.y) + jz;
+        slot.g.position.set(wx, 0, wz);
 
         const awakened = e.shrineBoss && this.cutoutMats.shrine_avatar.map.image.width > 2;
         // 4-frame Octopath attack progression:
@@ -3392,7 +3468,9 @@ export class HD2DRenderer {
             forcedFrame = u < 0.34 ? 2 : 3;
           }
         }
-        const mat = awakened ? this.cutoutMats.shrine_avatar : this.cutoutMats[poseKey] || this.cutoutMats[e.kind] || this.cutoutMats.imp;
+        const mat = awakened
+          ? (matMap.shrine_avatar || this.cutoutMats.shrine_avatar)
+          : (matMap[poseKey] || matMap[e.kind] || this.cutoutMats[poseKey] || this.cutoutMats[e.kind] || this.cutoutMats.imp);
         const fmat = awakened ? this.flashMats.shrine_avatar : this.flashMats[poseKey] || this.flashMats[e.kind] || this.flashMats.imp;
         if (slot.body.material !== mat) slot.body.material = mat;
         if (slot.flash.material !== fmat) slot.flash.material = fmat;
@@ -3451,9 +3529,13 @@ export class HD2DRenderer {
         slot.body.rotation.z = wob;
         slot.body.scale.set(sx, sy, 1);
 
-        // Grounding Contact AO Shadow directly underneath each monster's feet
+        // Batched Grounding Contact AO Shadow directly underneath each monster's feet (1 draw call total!)
         const aoFoot = (isFloat ? 0.56 : 0.72) * h * Math.max(0.55, 1 - Math.max(0, bob) * 0.34);
-        slot.contactShadow.scale.set(aoFoot, aoFoot * 0.56, 1);
+        dummy.position.set(wx, 0.024, wz);
+        dummy.rotation.set(-Math.PI / 2, 0, 0);
+        dummy.scale.set(aoFoot, aoFoot * 0.56, 1);
+        dummy.updateMatrix();
+        this.enemyShadowInst.setMatrixAt(shadowCount++, dummy.matrix);
 
         const skillGlow = e.skillState === 'slam_windup' || e.skillState === 'whirl_windup' || e.skillState === 'iaido_windup';
         if (e.hitFlash > 0 || skillGlow) {
@@ -3480,12 +3562,15 @@ export class HD2DRenderer {
         slot.g.visible = false;
       }
     }
+    this.enemyShadowInst.count = shadowCount;
+    if (shadowCount > 0) this.enemyShadowInst.instanceMatrix.needsUpdate = true;
 
-    // Blasted tumbling corpses
+    // Blasted tumbling corpses (capped at 10 on 'low' quality to trim late-wave draw calls!)
     const cList = engine.corpses || [];
+    const maxCorpses = isLowQ ? Math.min(10, this.corpsePool.length) : this.corpsePool.length;
     for (let i = 0; i < this.corpsePool.length; i++) {
       const m = this.corpsePool[i];
-      if (i < cList.length) {
+      if (i < cList.length && i < maxCorpses) {
         const c = cList[i];
         const u = Math.max(0, c.life / c.maxLife);
         const mat = this.cutoutMats[c.kind] || this.cutoutMats.imp;
@@ -3506,30 +3591,39 @@ export class HD2DRenderer {
   }
 
   syncPickupsAndProjectiles(engine, t) {
-    // Pickups (Golden Square-Hole Coins & Crimson Healing Gourds)
+    const dummy = this._instObj;
+    const isLowQ = this.qualityTier === 'low';
+
+    // Pickups (Instanced: 2 draw calls total instead of 85!)
     const pkList = engine.pickups || [];
-    for (let i = 0; i < this.pickupPool.length; i++) {
-      const m = this.pickupPool[i];
-      if (i < pkList.length) {
-        const pk = pkList[i];
-        m.visible = true;
-        if (pk.type === 'heal') {
-          if (m.material !== this.projCutoutMats.pickup_heal) m.material = this.projCutoutMats.pickup_heal;
-          m.scale.set(0.68, 0.76, 1);
-          m.rotation.set(-0.14, 0, Math.sin(t * 4 + pk.x) * 0.12);
-        } else {
-          if (m.material !== this.projCutoutMats.pickup_gold) m.material = this.projCutoutMats.pickup_gold;
-          const spinW = 0.35 + Math.abs(Math.cos(t * 3.2 + pk.x)) * 0.27;
-          m.scale.set(spinW, 0.62, 1);
-          m.rotation.set(-0.14, 0, 0);
-        }
-        m.position.set(this.toWorldX(pk.x), 0.42 + Math.sin(t * 6 + pk.x) * 0.08, this.toWorldZ(pk.y));
+    let goldCount = 0;
+    let healCount = 0;
+    for (let i = 0; i < pkList.length; i++) {
+      const pk = pkList[i];
+      const py = 0.42 + Math.sin(t * 6 + pk.x) * 0.08;
+      if (pk.type === 'heal') {
+        if (healCount >= 40) continue;
+        dummy.position.set(this.toWorldX(pk.x), py, this.toWorldZ(pk.y));
+        dummy.rotation.set(-0.14, 0, Math.sin(t * 4 + pk.x) * 0.12);
+        dummy.scale.set(0.68, 0.76, 1);
+        dummy.updateMatrix();
+        this.pickupHealInst.setMatrixAt(healCount++, dummy.matrix);
       } else {
-        m.visible = false;
+        if (goldCount >= 85) continue;
+        const spinW = 0.35 + Math.abs(Math.cos(t * 3.2 + pk.x)) * 0.27;
+        dummy.position.set(this.toWorldX(pk.x), py, this.toWorldZ(pk.y));
+        dummy.rotation.set(-0.14, 0, 0);
+        dummy.scale.set(spinW, 0.62, 1);
+        dummy.updateMatrix();
+        this.pickupGoldInst.setMatrixAt(goldCount++, dummy.matrix);
       }
     }
+    this.pickupGoldInst.count = goldCount;
+    if (goldCount > 0) this.pickupGoldInst.instanceMatrix.needsUpdate = true;
+    this.pickupHealInst.count = healCount;
+    if (healCount > 0) this.pickupHealInst.instanceMatrix.needsUpdate = true;
 
-    // Player projectiles (Wuxia crossbow bolts, fluttering talismans, spinning chakrams, fireballs!)
+    // Player projectiles (Instanced by sprite key: ~1-4 draw calls instead of 220!)
     const prList = engine.projectiles || [];
     const projSize = {
       slug: [1.38, 0.68],
@@ -3541,58 +3635,59 @@ export class HD2DRenderer {
       droplet_ink: [0.68, 0.48],
       droplet_purple: [0.74, 0.52],
     };
-    for (let i = 0; i < this.projPool.length; i++) {
-      const m = this.projPool[i];
-      if (i < prList.length) {
-        const pr = prList[i];
-        m.visible = true;
+    for (const k of this.projInstKeys) this._projInstCounts[k] = 0;
+    for (let i = 0; i < prList.length; i++) {
+      const pr = prList[i];
+      let key = 'slug';
+      if (pr.shape === 'chakram') key = 'chakram';
+      else if (pr.shape === 'talisman') key = 'talisman';
+      else if (pr.shape === 'orb') key = 'orb';
+      else if (pr.shape === 'crescent') key = 'crescent';
+      else if (pr.shape === 'needle') key = 'needle';
+      else if (pr.isSplit || pr.shape === 'droplet') key = pr.color === '#6D3B8E' ? 'droplet_purple' : 'droplet_ink';
+
+      const inst = this.projInstMap[key];
+      const cnt = this._projInstCounts[key];
+      if (!inst || cnt >= 220) continue;
+
+      const [sw, sh] = projSize[key] || [1.2, 0.65];
+      const evoSc = pr.evoScale || 1;
+      dummy.position.set(this.toWorldX(pr.x), 0.72, this.toWorldZ(pr.y));
+      if (key === 'chakram') {
+        const spinRate = pr.hoverSpin && pr.age >= 0.42 && pr.age < 1.62 ? 32 : 16;
+        dummy.rotation.set(-Math.PI * 0.45, 0, -pr.age * spinRate);
+      } else {
         const ang = Math.atan2(pr.vy, pr.vx);
-        m.position.set(this.toWorldX(pr.x), 0.72, this.toWorldZ(pr.y));
-
-        let key = 'slug';
-        if (pr.shape === 'chakram') key = 'chakram';
-        else if (pr.shape === 'talisman') key = 'talisman';
-        else if (pr.shape === 'orb') key = 'orb';
-        else if (pr.shape === 'crescent') key = 'crescent';
-        else if (pr.shape === 'needle') key = 'needle';
-        else if (pr.isSplit || pr.shape === 'droplet') key = pr.color === '#6D3B8E' ? 'droplet_purple' : 'droplet_ink';
-
-        const mat = this.projCutoutMats[key] || this.projCutoutMats.slug;
-        if (m.material !== mat) m.material = mat;
-        const [sw, sh] = projSize[key] || [1.2, 0.65];
-        const evoSc = pr.evoScale || 1;
-
-        if (key === 'chakram') {
-          const spinRate = pr.hoverSpin && pr.age >= 0.42 && pr.age < 1.62 ? 32 : 16;
-          m.rotation.set(-Math.PI * 0.45, 0, -pr.age * spinRate);
-          m.scale.set(sw * evoSc, sh * evoSc, 1);
-        } else {
-          // Flat-angled along exact flight vector (cos ang, 0, sin ang) casting crisp ground shadow!
-          m.rotation.set(-Math.PI * 0.44, 0, -ang);
-          m.scale.set(sw * evoSc, sh * evoSc, 1);
-        }
-      } else {
-        m.visible = false;
+        dummy.rotation.set(-Math.PI * 0.44, 0, -ang);
       }
+      dummy.scale.set(sw * evoSc, sh * evoSc, 1);
+      dummy.updateMatrix();
+      inst.setMatrixAt(cnt, dummy.matrix);
+      this._projInstCounts[key] = cnt + 1;
+    }
+    for (const k of this.projInstKeys) {
+      const inst = this.projInstMap[k];
+      const cnt = this._projInstCounts[k];
+      inst.count = cnt;
+      if (cnt > 0) inst.instanceMatrix.needsUpdate = true;
     }
 
-    // Enemy 16-bit Cinnabar Ghost-Flame Orbs (flickering spirit fireballs!)
+    // Enemy 16-bit Cinnabar Ghost-Flame Orbs (Instanced: 1 draw call instead of 110!)
     const ebList = engine.enemyBullets || [];
-    for (let i = 0; i < this.enemyBulletPool.length; i++) {
-      const m = this.enemyBulletPool[i];
-      if (i < ebList.length) {
-        const b = ebList[i];
-        m.visible = true;
-        const ang = Math.atan2(b.vy || 0, b.vx || 1);
-        const sc = Math.max(0.78, (b.radius || 7.5) / 7.2);
-        const pulse = 0.92 + 0.12 * Math.sin(t * 18 + i * 1.9);
-        m.position.set(this.toWorldX(b.x), 0.68, this.toWorldZ(b.y));
-        m.rotation.set(-Math.PI * 0.36, 0, -ang);
-        m.scale.set(0.98 * sc * pulse, 0.62 * sc * pulse, 1);
-      } else {
-        m.visible = false;
-      }
+    const ebCount = Math.min(110, ebList.length);
+    for (let i = 0; i < ebCount; i++) {
+      const b = ebList[i];
+      const ang = Math.atan2(b.vy || 0, b.vx || 1);
+      const sc = Math.max(0.78, (b.radius || 7.5) / 7.2);
+      const pulse = 0.92 + 0.12 * Math.sin(t * 18 + i * 1.9);
+      dummy.position.set(this.toWorldX(b.x), 0.68, this.toWorldZ(b.y));
+      dummy.rotation.set(-Math.PI * 0.36, 0, -ang);
+      dummy.scale.set(0.98 * sc * pulse, 0.62 * sc * pulse, 1);
+      dummy.updateMatrix();
+      this.enemyBulletInst.setMatrixAt(i, dummy.matrix);
     }
+    this.enemyBulletInst.count = ebCount;
+    if (ebCount > 0) this.enemyBulletInst.instanceMatrix.needsUpdate = true;
 
     // True 3D Ground Curse Sealing Circles ('咒') resting flat on cobblestones UNDERNEATH all characters!
     const hzList = engine.hazards || [];
@@ -3614,31 +3709,39 @@ export class HD2DRenderer {
       }
     }
 
-    // 3D bouncing shards + ink splatter particles
+    // 3D bouncing shards + ink splatter particles (Instanced: 1 draw call instead of 180!)
+    const maxShards = isLowQ ? 72 : 180;
     let idx = 0;
     for (const sh of engine.shards || []) {
-      if (idx >= this.shardPool.length) break;
-      const m = this.shardPool[idx++];
-      m.visible = true;
-      m.material = sh.color === '#D63324' ? this.shardMatRed : this.shardMatInk;
+      if (idx >= maxShards) break;
       const sc = Math.max(0.4, (sh.size || 7) / 7);
-      m.position.set(this.toWorldX(sh.x), 0.14 + (sh.z || 0) * WORLD_SCALE * 1.4, this.toWorldZ(sh.y));
-      m.rotation.set(sh.rot, sh.rot * 0.7, 0);
-      m.scale.set(sc, sc, sc);
+      dummy.position.set(this.toWorldX(sh.x), 0.14 + (sh.z || 0) * WORLD_SCALE * 1.4, this.toWorldZ(sh.y));
+      dummy.rotation.set(sh.rot, sh.rot * 0.7, 0);
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      this.shardInst.setMatrixAt(idx, dummy.matrix);
+      this.shardInst.setColorAt(idx, sh.color === '#D63324' ? this._instColorRed : this._instColorInk);
+      idx++;
     }
     for (const pt of engine.particles || []) {
-      if (idx >= this.shardPool.length) break;
-      const m = this.shardPool[idx++];
-      m.visible = true;
-      m.material = pt.color === '#D63324' ? this.shardMatRed : pt.color === '#EAB844' || pt.color === '#F7C12D' ? this.shardMatGold : this.shardMatInk;
+      if (idx >= maxShards) break;
       const u = Math.max(0.15, pt.life / pt.maxLife);
       const sc = ((pt.r || 3.5) / 5.5) * u;
-      m.position.set(this.toWorldX(pt.x), 0.55 + u * 0.35, this.toWorldZ(pt.y));
-      m.scale.set(pt.streak ? sc * 2.0 : sc, sc * 0.7, sc * 0.7);
-      m.rotation.set(0, -Math.atan2(pt.vy, pt.vx), 0);
+      dummy.position.set(this.toWorldX(pt.x), 0.55 + u * 0.35, this.toWorldZ(pt.y));
+      dummy.rotation.set(0, -Math.atan2(pt.vy, pt.vx), 0);
+      dummy.scale.set(pt.streak ? sc * 2.0 : sc, sc * 0.7, sc * 0.7);
+      dummy.updateMatrix();
+      this.shardInst.setMatrixAt(idx, dummy.matrix);
+      this.shardInst.setColorAt(
+        idx,
+        pt.color === '#D63324' ? this._instColorRed : (pt.color === '#EAB844' || pt.color === '#F7C12D') ? this._instColorGold : this._instColorInk
+      );
+      idx++;
     }
-    for (; idx < this.shardPool.length; idx++) {
-      this.shardPool[idx].visible = false;
+    this.shardInst.count = idx;
+    if (idx > 0) {
+      this.shardInst.instanceMatrix.needsUpdate = true;
+      if (this.shardInst.instanceColor) this.shardInst.instanceColor.needsUpdate = true;
     }
   }
 
@@ -4018,6 +4121,7 @@ export class HD2DRenderer {
     }
 
     // 4. Grand Wild Calligraphic Sword-Qi (狂草剑气 · 破空斩) — Hades-style Build-Style Coloring + Boss Kurosawa White/Crimson!
+    const isLowQ = this.qualityTier === 'low';
     const isNightish = this.activeMood === 'night' || this.activeMood === 'dusk';
     const isBossKurosawa = this.bossCinemaMix > 0.35;
     const buildStyle = engine.getBuildStyle ? engine.getBuildStyle() : 'ink';
@@ -4029,7 +4133,11 @@ export class HD2DRenderer {
       ink:   { glow: isNightish ? '#D8ECFF' : '#FFF4DC', accent: '#F3E8D0' },
     }[buildStyle] || { glow: '#FFF4DC', accent: '#F3E8D0' };
 
-    for (const s of engine.slashes || []) {
+    const slashList = engine.slashes || [];
+    const slashStart = isLowQ && slashList.length > 14 ? slashList.length - 14 : 0;
+    for (let si = slashStart; si < slashList.length; si++) {
+      const s = slashList[si];
+      if (isLowQ && s.type === 'impact_cut' && slashList.length > 8) continue;
       ctx.save();
       ctx.globalAlpha = Math.max(0, s.alpha);
       if (s.type === 'arc') {
@@ -4061,67 +4169,83 @@ export class HD2DRenderer {
             ? (s.tier >= 3 || s.isFlame || buildStyle === 'bleed' ? '#E8261C' : '#F4F8FF')
             : (s.isFlame ? '#E24528' : (buildStyle !== 'ink' ? styleColors.accent : (s.tier >= 3 ? '#D6A146' : styleColors.accent)));
 
-          // 1. Massive sweeping sumi-ink storm wash halo (64px grand aura!)
-          ctx.globalAlpha = fade * (isNightish ? 0.34 : 0.24);
-          ctx.fillStyle = isNightish ? '#090D18' : '#141210';
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.96, a0, a1, 62 * tierBoost * (0.55 + s.alpha * 0.45), seed + 1.2, 0.18, 0.16, 22);
+          if (isLowQ) {
+            // Fast 4-layer calligraphic arc on 'low' (zero shadowBlur, ~70% fewer 3D projections, crisp ink contrast!)
+            ctx.globalAlpha = fade * 0.94;
+            ctx.fillStyle = '#110F0E';
+            this.fillProjectedBrushArc(ctx, cx, cz, rW, a0, a1, 40 * tierBoost * (0.52 + s.alpha * 0.48), seed, 0.16, 0.24, 14);
+            ctx.globalAlpha = fade * 0.85;
+            ctx.fillStyle = '#FBF5E8';
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.94, a0 + (a1 - a0) * 0.08, a0 + (a1 - a0) * 0.86, 6.0 * tierBoost * s.alpha, seed + 4.1, 0.15, 0.26, 11);
+            ctx.globalAlpha = fade * 0.95;
+            ctx.fillStyle = bladeAccent;
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.07, a0 + (a1 - a0) * 0.20, a1, (s.isFlame ? 14.5 : 11.5) * tierBoost * s.alpha, seed + 2.8, 0.17, 0.12, 12);
+            ctx.globalAlpha = fade * 0.96;
+            ctx.fillStyle = '#FFFFFF';
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.10, a0 + (a1 - a0) * 0.44, a1, 5.0 * tierBoost * s.alpha, seed + 5.5, 0.16, 0.06, 9);
+          } else {
+            // 1. Massive sweeping sumi-ink storm wash halo (64px grand aura!)
+            ctx.globalAlpha = fade * (isNightish ? 0.34 : 0.24);
+            ctx.fillStyle = isNightish ? '#090D18' : '#141210';
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.96, a0, a1, 62 * tierBoost * (0.55 + s.alpha * 0.45), seed + 1.2, 0.18, 0.16, 22);
 
-          // 2. Leading kinetic pressure-wave outer crescent (races ahead of the ink blade!)
-          ctx.globalAlpha = fade * (isNightish ? 0.58 : 0.40);
-          ctx.fillStyle = bladeGlow;
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.18, a0 + (a1 - a0) * 0.24, a1, 9.5 * tierBoost * s.alpha, seed + 6.4, 0.16, 0.12, 20);
+            // 2. Leading kinetic pressure-wave outer crescent (races ahead of the ink blade!)
+            ctx.globalAlpha = fade * (isNightish ? 0.58 : 0.40);
+            ctx.fillStyle = bladeGlow;
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.18, a0 + (a1 - a0) * 0.24, a1, 9.5 * tierBoost * s.alpha, seed + 6.4, 0.16, 0.12, 20);
 
-          // 3. Bold wild-grass (狂草) heavy wolf-hair sumi-ink body (ferocious jagged wobble!)
-          ctx.globalAlpha = fade * 0.96;
-          ctx.fillStyle = '#110F0E';
-          this.fillProjectedBrushArc(ctx, cx, cz, rW, a0, a1, 40 * tierBoost * (0.52 + s.alpha * 0.48), seed, 0.16, 0.26, 28);
+            // 3. Bold wild-grass (狂草) heavy wolf-hair sumi-ink body (ferocious jagged wobble!)
+            ctx.globalAlpha = fade * 0.96;
+            ctx.fillStyle = '#110F0E';
+            this.fillProjectedBrushArc(ctx, cx, cz, rW, a0, a1, 40 * tierBoost * (0.52 + s.alpha * 0.48), seed, 0.16, 0.26, 28);
 
-          // 4. Secondary wild split-bristle whips tearing off outer & inner flanks (炸毛狂草飞白!)
-          ctx.globalAlpha = fade * 0.85;
-          ctx.fillStyle = '#181513';
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.13, a0 + (a1 - a0) * 0.10, a1, 9.0 * tierBoost * s.alpha, seed + 9.2, 0.20, 0.30, 20);
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.80, a0 + (a1 - a0) * 0.04, a0 + (a1 - a0) * 0.82, 7.2 * tierBoost * s.alpha, seed + 13.7, 0.14, 0.28, 18);
+            // 4. Secondary wild split-bristle whips tearing off outer & inner flanks (炸毛狂草飞白!)
+            ctx.globalAlpha = fade * 0.85;
+            ctx.fillStyle = '#181513';
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.13, a0 + (a1 - a0) * 0.10, a1, 9.0 * tierBoost * s.alpha, seed + 9.2, 0.20, 0.30, 20);
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.80, a0 + (a1 - a0) * 0.04, a0 + (a1 - a0) * 0.82, 7.2 * tierBoost * s.alpha, seed + 13.7, 0.14, 0.28, 18);
 
-          // 5. Stark dry-brush '飞白' (Feibai) ivory streaks ripping through the heavy black ink!
-          ctx.globalAlpha = fade * 0.88;
-          ctx.fillStyle = '#FBF5E8';
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.94, a0 + (a1 - a0) * 0.06, a0 + (a1 - a0) * 0.88, 6.2 * tierBoost * s.alpha, seed + 4.1, 0.15, 0.28, 20);
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.03, a0 + (a1 - a0) * 0.14, a0 + (a1 - a0) * 0.78, 3.6 * tierBoost * s.alpha, seed + 7.9, 0.15, 0.30, 16);
-
-          // 6. Blazing luminous sword-qi razor edge (pops fiercely in BOTH Day & Moonlit Night!)
-          ctx.save();
-          if (isNightish || s.isFlame || s.tier >= 3) {
-            ctx.shadowColor = bladeGlow;
-            ctx.shadowBlur = isNightish ? 18 : 11;
-          }
-          ctx.globalAlpha = fade * 0.96;
-          ctx.fillStyle = bladeAccent;
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.07, a0 + (a1 - a0) * 0.20, a1, (s.isFlame ? 15.5 : 12.0) * tierBoost * s.alpha, seed + 2.8, 0.17, 0.12, 22);
-
-          // 7. Pure white razor-hot leading edge gleam slicing through the air!
-          ctx.globalAlpha = fade * 0.98;
-          ctx.fillStyle = '#FFFFFF';
-          this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.10, a0 + (a1 - a0) * 0.42, a1, 5.4 * tierBoost * s.alpha, seed + 5.5, 0.16, 0.06, 16);
-          ctx.restore();
-
-          // 8. Wild tangential flying ink & vermilion/gold splatter streaks bursting off the arc!
-          for (const dr of s.drops || []) {
-            if (dr.u < tailT || dr.u > headT + 0.06) continue;
-            const dAng = fromA + (toA - fromA) * dr.u;
-            const dR = rW * (1.03 + (dr.rOff * WORLD_SCALE) * (0.45 + progress * 0.95));
-            const p0 = this.projectToScreen(cx + Math.cos(dAng) * dR, 0.76, cz + Math.sin(dAng) * dR);
-            const tAng = dAng + dir * 0.18;
-            const p1 = this.projectToScreen(cx + Math.cos(tAng) * (dR + 0.45), 0.76, cz + Math.sin(tAng) * (dR + 0.45));
-            const rot = Math.atan2(p1.y - p0.y, p1.x - p0.x);
-            ctx.save();
-            ctx.translate(p0.x, p0.y);
-            ctx.rotate(rot);
+            // 5. Stark dry-brush '飞白' (Feibai) ivory streaks ripping through the heavy black ink!
             ctx.globalAlpha = fade * 0.88;
-            ctx.fillStyle = dr.gold ? '#F2C864' : dr.vermilion ? '#E23728' : '#141210';
-            ctx.beginPath();
-            ctx.ellipse(0, 0, dr.rx * (1.0 + progress * 0.65), dr.ry * s.alpha, 0, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.fillStyle = '#FBF5E8';
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 0.94, a0 + (a1 - a0) * 0.06, a0 + (a1 - a0) * 0.88, 6.2 * tierBoost * s.alpha, seed + 4.1, 0.15, 0.28, 20);
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.03, a0 + (a1 - a0) * 0.14, a0 + (a1 - a0) * 0.78, 3.6 * tierBoost * s.alpha, seed + 7.9, 0.15, 0.30, 16);
+
+            // 6. Blazing luminous sword-qi razor edge (pops fiercely in BOTH Day & Moonlit Night!)
+            ctx.save();
+            if (isNightish || s.isFlame || s.tier >= 3) {
+              ctx.shadowColor = bladeGlow;
+              ctx.shadowBlur = isNightish ? 18 : 11;
+            }
+            ctx.globalAlpha = fade * 0.96;
+            ctx.fillStyle = bladeAccent;
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.07, a0 + (a1 - a0) * 0.20, a1, (s.isFlame ? 15.5 : 12.0) * tierBoost * s.alpha, seed + 2.8, 0.17, 0.12, 22);
+
+            // 7. Pure white razor-hot leading edge gleam slicing through the air!
+            ctx.globalAlpha = fade * 0.98;
+            ctx.fillStyle = '#FFFFFF';
+            this.fillProjectedBrushArc(ctx, cx, cz, rW * 1.10, a0 + (a1 - a0) * 0.42, a1, 5.4 * tierBoost * s.alpha, seed + 5.5, 0.16, 0.06, 16);
             ctx.restore();
+
+            // 8. Wild tangential flying ink & vermilion/gold splatter streaks bursting off the arc!
+            for (const dr of s.drops || []) {
+              if (dr.u < tailT || dr.u > headT + 0.06) continue;
+              const dAng = fromA + (toA - fromA) * dr.u;
+              const dR = rW * (1.03 + (dr.rOff * WORLD_SCALE) * (0.45 + progress * 0.95));
+              const p0 = this.projectToScreen(cx + Math.cos(dAng) * dR, 0.76, cz + Math.sin(dAng) * dR);
+              const tAng = dAng + dir * 0.18;
+              const p1 = this.projectToScreen(cx + Math.cos(tAng) * (dR + 0.45), 0.76, cz + Math.sin(tAng) * (dR + 0.45));
+              const rot = Math.atan2(p1.y - p0.y, p1.x - p0.x);
+              ctx.save();
+              ctx.translate(p0.x, p0.y);
+              ctx.rotate(rot);
+              ctx.globalAlpha = fade * 0.88;
+              ctx.fillStyle = dr.gold ? '#F2C864' : dr.vermilion ? '#E23728' : '#141210';
+              ctx.beginPath();
+              ctx.ellipse(0, 0, dr.rx * (1.0 + progress * 0.65), dr.ry * s.alpha, 0, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            }
           }
         }
       } else if (s.type === 'iaido_flash') {
@@ -4137,8 +4261,10 @@ export class HD2DRenderer {
         ctx.lineWidth = 14 * s.alpha;
         ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
         // Vermilion-gold kinetic aura edge
-        ctx.shadowColor = '#FFFFFF';
-        ctx.shadowBlur = 18;
+        if (!isLowQ) {
+          ctx.shadowColor = '#FFFFFF';
+          ctx.shadowBlur = 18;
+        }
         ctx.globalAlpha = fade * 0.92;
         ctx.strokeStyle = isBossKurosawa ? '#E8261C' : '#F2CB72';
         ctx.lineWidth = 6.5 * s.alpha;
@@ -4169,7 +4295,7 @@ export class HD2DRenderer {
 
         // Blazing sword-qi core + luminous tip
         ctx.save();
-        if (isNightish || isThunder) {
+        if (!isLowQ && (isNightish || isThunder)) {
           ctx.shadowColor = isThunder ? '#F4C968' : '#FFF4DC';
           ctx.shadowBlur = 14;
         }
@@ -4292,7 +4418,10 @@ export class HD2DRenderer {
     ctx.lineCap = 'round';
     ctx.miterLimit = 2;
     const dmgFont = this._cachedDmgFont;
-    for (const pop of engine.popups || []) {
+    const popList = engine.popups || [];
+    const popStart = isLowQ && popList.length > 22 ? popList.length - 22 : 0;
+    for (let pi = popStart; pi < popList.length; pi++) {
+      const pop = popList[pi];
       const pt = this.projectToScreen(this.toWorldX(pop.x), 1.55, this.toWorldZ(pop.y));
       if (!pt.visible) continue;
       const text = String(pop.text ?? '');
@@ -4306,37 +4435,40 @@ export class HD2DRenderer {
         || rawColor === '#d5aa60' || rawColor === '#f5d68e' || rawColor === '#c9963b'
         || rawColor === '#d9a441' || rawColor === '#d63324' || rawColor === '#e53935' || rawColor === '#f7c12d';
       const baseSz = isCrit ? 28 : 21;
-      const sz = Math.round(baseSz * Math.min(1.22, Math.max(0.75, (pop.scale || 1) * popEase)));
+      const rawSz = Math.round(baseSz * Math.min(1.22, Math.max(0.75, (pop.scale || 1) * popEase)));
+      const sz = isLowQ ? ((rawSz + 1) & ~1) : rawSz;
       const px = Math.round(pt.x);
       const py = Math.round(pt.y);
 
-      ctx.save();
       ctx.globalAlpha = alpha;
       ctx.font = `${isCrit ? 700 : 600} ${sz}px ${dmgFont}`;
       if (isCrit) {
-        ctx.shadowColor = 'rgba(213, 170, 96, 0.34)';
-        ctx.shadowBlur = 4.5;
+        if (!isLowQ) {
+          ctx.shadowColor = 'rgba(213, 170, 96, 0.34)';
+          ctx.shadowBlur = 4.5;
+        }
         ctx.strokeStyle = '#151B22';
         ctx.lineWidth = 3.8;
         ctx.strokeText(text, px, py);
-        ctx.shadowColor = 'rgba(0, 0, 0, 0)';
-        ctx.shadowBlur = 0;
-        const gold = ctx.createLinearGradient(px, py - sz * 0.5, px, py + sz * 0.5);
-        gold.addColorStop(0, '#F5D68E');
-        gold.addColorStop(0.35, '#F5D68E');
-        gold.addColorStop(1, '#D5AA60');
-        ctx.fillStyle = gold;
+        if (!isLowQ) {
+          ctx.shadowColor = 'rgba(0, 0, 0, 0)';
+          ctx.shadowBlur = 0;
+          const gold = ctx.createLinearGradient(px, py - sz * 0.5, px, py + sz * 0.5);
+          gold.addColorStop(0, '#F5D68E');
+          gold.addColorStop(0.35, '#F5D68E');
+          gold.addColorStop(1, '#D5AA60');
+          ctx.fillStyle = gold;
+        } else {
+          ctx.fillStyle = '#F5D68E';
+        }
         ctx.fillText(text, px, py);
       } else {
-        ctx.shadowColor = 'rgba(0, 0, 0, 0)';
-        ctx.shadowBlur = 0;
         ctx.strokeStyle = '#151B22';
         ctx.lineWidth = 2.6;
         ctx.strokeText(text, px, py);
         ctx.fillStyle = '#F0E9D8';
         ctx.fillText(text, px, py);
       }
-      ctx.restore();
     }
     ctx.restore();
 

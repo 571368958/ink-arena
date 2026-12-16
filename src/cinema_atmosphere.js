@@ -477,6 +477,16 @@ export class CinemaAtmosphere {
     this.scene.add(this.ripplePlane);
   }
 
+  setLowQuality(isLow) {
+    this._lowQuality = !!isLow;
+    if (this.birdGroup) this.birdGroup.visible = !this._lowQuality;
+    if (this.windGroup) this.windGroup.visible = !this._lowQuality;
+    if (this._lowQuality) {
+      if (this.rainLines) this.rainLines.visible = false;
+      if (this.ripplePlane) this.ripplePlane.visible = false;
+    }
+  }
+
   update(t, dt, mood, bossMix, camX, fogColor) {
     this.activeMood = mood;
     this.bossMix = bossMix;
@@ -484,23 +494,32 @@ export class CinemaAtmosphere {
     const boss = SKY_PALETTES.boss;
 
     // 1. Update Sky Vista (blending smoothly toward dramatic Kurosawa Boss sky when bossMix > 0)
-    this.skyUniforms.uZenith.value.copy(base.zenith).lerp(boss.zenith, bossMix);
-    this.skyUniforms.uHorizon.value.copy(base.horizon).lerp(boss.horizon, bossMix);
-    this.skyUniforms.uSunColor.value.copy(base.sunColor).lerp(boss.sunColor, bossMix);
-    this.skyUniforms.uCloudDark.value.copy(base.cloudDark).lerp(boss.cloudDark, bossMix);
-    this.skyUniforms.uSunPos.value.lerpVectors(base.sunPos, boss.sunPos, bossMix);
-    this.skyUniforms.uSunSize.value = THREE.MathUtils.lerp(base.sunSize, boss.sunSize, bossMix);
+    const styleChanged = this._lastStyleMood !== mood || Math.abs((this._lastStyleBoss ?? -1) - bossMix) > 0.002;
+    if (styleChanged) {
+      this._lastStyleMood = mood;
+      this._lastStyleBoss = bossMix;
+      this.skyUniforms.uZenith.value.copy(base.zenith).lerp(boss.zenith, bossMix);
+      this.skyUniforms.uHorizon.value.copy(base.horizon).lerp(boss.horizon, bossMix);
+      this.skyUniforms.uSunColor.value.copy(base.sunColor).lerp(boss.sunColor, bossMix);
+      this.skyUniforms.uCloudDark.value.copy(base.cloudDark).lerp(boss.cloudDark, bossMix);
+      this.skyUniforms.uSunPos.value.lerpVectors(base.sunPos, boss.sunPos, bossMix);
+      this.skyUniforms.uSunSize.value = THREE.MathUtils.lerp(base.sunSize, boss.sunSize, bossMix);
+      this.skyUniforms.uBossMix.value = bossMix;
+    }
     this.skyUniforms.uTime.value = t;
-    this.skyUniforms.uBossMix.value = bossMix;
     this.skyBackdrop.position.x = camX * 0.65;
 
     // 2. Update Layered Aerial-Perspective Mountains (subtle horizontal parallax!)
     for (const ml of this.mountainLayers) {
-      this._tmpColorA.set(base.ridgeCols[ml.idx]);
-      this._tmpColorB.set(boss.ridgeCols[ml.idx]);
-      ml.mat.color.copy(this._tmpColorA).lerp(this._tmpColorB, bossMix);
+      if (styleChanged) {
+        this._tmpColorA.set(base.ridgeCols[ml.idx]);
+        this._tmpColorB.set(boss.ridgeCols[ml.idx]);
+        ml.mat.color.copy(this._tmpColorA).lerp(this._tmpColorB, bossMix);
+      }
       ml.mesh.position.x = camX * (0.55 - ml.parallax);
     }
+
+    if (this._lowQuality) return;
 
     // 3. Update Distant Flying Bird Flock
     this.birdMat.opacity = mood === 'night' && bossMix < 0.3 ? 0.36 : 0.72;
