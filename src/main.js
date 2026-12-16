@@ -194,7 +194,8 @@ function syncFullscreenButtons() {
 
 async function toggleFullscreenLandscape() {
   sound.stamp();
-  const target = document.getElementById('game-shell') || document.documentElement;
+  // Request fullscreen on documentElement (not an inner div) so mobile browsers treat it as a web app rather than a <video> player with brightness/volume swipe bars!
+  const target = document.documentElement;
   if (isFullscreenActive()) {
     try {
       if (document.exitFullscreen) await document.exitFullscreen();
@@ -331,11 +332,22 @@ if (
 }
 window.addEventListener('touchstart', enableTouchUI, { passive: true, once: true });
 
-// Global gameplay touchmove guard: suppresses browser vertical swipe / pull-to-refresh gestures across both halves of screen
+// Global gameplay touch guard: suppresses browser vertical swipe (brightness/volume/pull-to-refresh) across both left & right halves of screen
 const gameShellEl = document.getElementById('game-shell');
 if (gameShellEl) {
+  const shouldGuardTouch = (ev) => {
+    if (engine.state !== 'playing') return false;
+    const tgt = ev.target;
+    if (!tgt || typeof tgt.closest !== 'function') return true;
+    return !tgt.closest('.scroll-panel, button, input, select, textarea, a, #sandbox-drawer');
+  };
+  gameShellEl.addEventListener('touchstart', (ev) => {
+    if (shouldGuardTouch(ev)) {
+      ev.preventDefault();
+    }
+  }, { passive: false });
   gameShellEl.addEventListener('touchmove', (ev) => {
-    if (engine.state === 'playing' && !ev.target?.closest?.('.scroll-panel')) {
+    if (shouldGuardTouch(ev)) {
       ev.preventDefault();
     }
   }, { passive: false });

@@ -391,7 +391,7 @@ export class HD2DRenderer {
   initWebGL() {
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas3d,
-      antialias: !this.isMobileLike,
+      antialias: true,
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(this.dpr);
@@ -436,8 +436,8 @@ export class HD2DRenderer {
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
 
-    const bloomW = this.isMobileLike ? Math.max(128, Math.floor(this.viewW * 0.5)) : this.viewW;
-    const bloomH = this.isMobileLike ? Math.max(128, Math.floor(this.viewH * 0.5)) : this.viewH;
+    const bloomW = this.isMobileLike ? Math.max(192, Math.floor(this.viewW * 0.75)) : this.viewW;
+    const bloomH = this.isMobileLike ? Math.max(192, Math.floor(this.viewH * 0.75)) : this.viewH;
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(bloomW, bloomH),
       0.34,
@@ -452,7 +452,7 @@ export class HD2DRenderer {
 
     this.vBlur = new ShaderPass(TiltShiftShader);
     this.vBlur.uniforms.uResolution.value.set(this.viewW, this.viewH);
-    this.vBlur.uniforms.uTaps.value = this.isMobileLike ? 14.0 : 24.0;
+    this.vBlur.uniforms.uTaps.value = this.isMobileLike ? 18.0 : 24.0;
     this.vBlur.uniforms.uVignette.value = 0.26;
     this.vBlur.uniforms.uCinemaContrast.value = 0.68;
     this.vBlur.uniforms.uFilmGrain.value = 0.014;
@@ -474,11 +474,15 @@ export class HD2DRenderer {
       this.hemiLight.groundColor.set('#4C6778');
       this.hemiLight.intensity = 1.30;
       if (this.renderer) this.renderer.toneMappingExposure = 1.07;
-      if (this.bloomPass) { this.bloomPass.strength = 0.31; this.bloomPass.radius = 0.40; this.bloomPass.threshold = 0.72; }
+      if (this.bloomPass) {
+        this.bloomPass.strength = this.isMobileLike ? 0.24 : 0.31;
+        this.bloomPass.radius = 0.40;
+        this.bloomPass.threshold = this.isMobileLike ? 0.78 : 0.72;
+      }
       if (this.vBlur) {
         this.vBlur.uniforms.uVignette.value = 0.21;
         this.vBlur.uniforms.uCinemaContrast.value = 0.65;
-        this.vBlur.uniforms.uBokehBoost.value = 3.2;
+        this.vBlur.uniforms.uBokehBoost.value = this.isMobileLike ? 2.0 : 3.2;
       }
       if (this.matWindow) this.matWindow.emissiveIntensity = 1.12;
       if (this.matGatePaper) this.matGatePaper.emissiveIntensity = 0.88;
@@ -510,11 +514,15 @@ export class HD2DRenderer {
       this.hemiLight.groundColor.set('#6A7480');
       this.hemiLight.intensity = 1.60;
       if (this.renderer) this.renderer.toneMappingExposure = 1.07;
-      if (this.bloomPass) { this.bloomPass.strength = 0.40; this.bloomPass.radius = 0.44; this.bloomPass.threshold = 0.64; }
+      if (this.bloomPass) {
+        this.bloomPass.strength = this.isMobileLike ? 0.30 : 0.40;
+        this.bloomPass.radius = 0.44;
+        this.bloomPass.threshold = this.isMobileLike ? 0.72 : 0.64;
+      }
       if (this.vBlur) {
         this.vBlur.uniforms.uVignette.value = 0.26;
         this.vBlur.uniforms.uCinemaContrast.value = 0.64;
-        this.vBlur.uniforms.uBokehBoost.value = 3.9;
+        this.vBlur.uniforms.uBokehBoost.value = this.isMobileLike ? 2.2 : 3.9;
       }
       if (this.matWindow) this.matWindow.emissiveIntensity = 1.55;
       if (this.matGatePaper) this.matGatePaper.emissiveIntensity = 1.12;
@@ -550,11 +558,15 @@ export class HD2DRenderer {
       this.hemiLight.groundColor.set('#4A657E');
       this.hemiLight.intensity = 1.28;
       if (this.renderer) this.renderer.toneMappingExposure = 1.01;
-      if (this.bloomPass) { this.bloomPass.strength = 0.50; this.bloomPass.radius = 0.50; this.bloomPass.threshold = 0.56; }
+      if (this.bloomPass) {
+        this.bloomPass.strength = this.isMobileLike ? 0.36 : 0.50;
+        this.bloomPass.radius = 0.50;
+        this.bloomPass.threshold = this.isMobileLike ? 0.68 : 0.56;
+      }
       if (this.vBlur) {
         this.vBlur.uniforms.uVignette.value = 0.28;
         this.vBlur.uniforms.uCinemaContrast.value = 0.64;
-        this.vBlur.uniforms.uBokehBoost.value = 4.6;
+        this.vBlur.uniforms.uBokehBoost.value = this.isMobileLike ? 2.4 : 4.6;
       }
       if (this.matWindow) this.matWindow.emissiveIntensity = 1.85;
       if (this.matGatePaper) this.matGatePaper.emissiveIntensity = 1.45;
@@ -1145,43 +1157,33 @@ export class HD2DRenderer {
       }
     }
 
-    // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) — dedicated always-on PointLights on desktop (ZERO popping!)
+    // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) — permanent static PointLights on BOTH desktop & mobile (ZERO swapping/flickering!)
     const lanternSpots = [
-      { x: -3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08, lit: true },
-      { x:  3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08, lit: true },
-      { x: -13.2, y: 0.0, z: phoenixZ + 3.8, s: 1.02, lit: true },
-      { x:  13.2, y: 0.0, z: phoenixZ + 3.8, s: 1.02, lit: true },
-      { x: -HALF_W - 0.15, y: 0.0, z: -2.6, s: 1.02, lit: true },
-      { x:  HALF_W + 0.15, y: 0.0, z: -2.6, s: 1.02, lit: true },
-      { x: -HALF_W - 0.15, y: 0.0, z:  5.2, s: 1.02, lit: true },
-      { x:  HALF_W + 0.15, y: 0.0, z:  5.2, s: 1.02, lit: true },
-      { x: -3.6, y: 1.25, z: southWallZ, s: 0.88, lit: true },
-      { x:  3.6, y: 1.25, z: southWallZ, s: 0.88, lit: true },
-      { x: -13.8, y: 0.92, z: southWallZ, s: 0.90, lit: false },
-      { x:  13.8, y: 0.92, z: southWallZ, s: 0.90, lit: false },
-      { x: -wallX - 4.2, y: 0.92, z: 7.4, s: 1.04, lit: false },
-      { x:  wallX + 4.2, y: 0.92, z: 7.4, s: 1.04, lit: false },
+      { x: -3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08, lit: true, mobileLit: true },
+      { x:  3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08, lit: true, mobileLit: true },
+      { x: -13.2, y: 0.0, z: phoenixZ + 3.8, s: 1.02, lit: true, mobileLit: true },
+      { x:  13.2, y: 0.0, z: phoenixZ + 3.8, s: 1.02, lit: true, mobileLit: true },
+      { x: -HALF_W - 0.15, y: 0.0, z: -2.6, s: 1.02, lit: true, mobileLit: false },
+      { x:  HALF_W + 0.15, y: 0.0, z: -2.6, s: 1.02, lit: true, mobileLit: false },
+      { x: -HALF_W - 0.15, y: 0.0, z:  5.2, s: 1.02, lit: true, mobileLit: false },
+      { x:  HALF_W + 0.15, y: 0.0, z:  5.2, s: 1.02, lit: true, mobileLit: false },
+      { x: -3.6, y: 1.25, z: southWallZ, s: 0.88, lit: true, mobileLit: true },
+      { x:  3.6, y: 1.25, z: southWallZ, s: 0.88, lit: true, mobileLit: true },
+      { x: -13.8, y: 0.92, z: southWallZ, s: 0.90, lit: false, mobileLit: false },
+      { x:  13.8, y: 0.92, z: southWallZ, s: 0.90, lit: false, mobileLit: false },
+      { x: -wallX - 4.2, y: 0.92, z: 7.4, s: 1.04, lit: false, mobileLit: false },
+      { x:  wallX + 4.2, y: 0.92, z: 7.4, s: 1.04, lit: false, mobileLit: false },
     ];
     loadGlbInstances('../assets/models/stone_lantern.glb', lanternSpots);
     this.dynamicLanternPool = [];
     for (const ls of lanternSpots) {
       const lp = addVisualHaloSpot(ls.x, (ls.y || 0) + 2.2 * ls.s, ls.z, false);
       this.lanternAnchors.push(lp);
-      // Desktop: every courtyard stone lantern gets its own permanent PointLight -> ZERO distance snapping/popping!
-      if (!this.isMobileLike && ls.lit) {
-        const pl = new THREE.PointLight('#FF9538', 2.4, 15.0, 1.6);
+      const shouldCreateLight = this.isMobileLike ? ls.mobileLit : ls.lit;
+      if (shouldCreateLight) {
+        const pl = new THREE.PointLight('#FF9538', 2.4, this.isMobileLike ? 18.0 : 15.0, 1.6);
         pl.position.copy(lp);
         this.scene.add(pl);
-        this.lanternLights.push({ pl, pos: pl.position, bulbMat: matHearth, isCandle: false, isPorch: false, isPooled: true });
-      }
-    }
-    if (this.isMobileLike) {
-      for (let i = 0; i < 3; i++) {
-        const pl = new THREE.PointLight('#FF9538', 2.2, 14.0, 1.6);
-        const a = this.lanternAnchors[i % this.lanternAnchors.length];
-        pl.position.copy(a);
-        this.scene.add(pl);
-        this.dynamicLanternPool.push(pl);
         this.lanternLights.push({ pl, pos: pl.position, bulbMat: matHearth, isCandle: false, isPorch: false, isPooled: true });
       }
     }
@@ -2801,8 +2803,8 @@ export class HD2DRenderer {
     this.renderer.setSize(this.viewW, this.viewH);
     this.composer.setSize(this.viewW, this.viewH);
     if (this.bloomPass) {
-      const bw = isMobileLike ? Math.max(128, Math.floor(this.viewW * 0.5)) : this.viewW;
-      const bh = isMobileLike ? Math.max(128, Math.floor(this.viewH * 0.5)) : this.viewH;
+      const bw = isMobileLike ? Math.max(192, Math.floor(this.viewW * 0.75)) : this.viewW;
+      const bh = isMobileLike ? Math.max(192, Math.floor(this.viewH * 0.75)) : this.viewH;
       this.bloomPass.setSize(bw, bh);
     }
     if (this.vBlurPre) {
@@ -2810,7 +2812,7 @@ export class HD2DRenderer {
     }
     if (this.vBlur) {
       this.vBlur.uniforms.uResolution.value.set(Math.max(1, this.viewW), Math.max(1, this.viewH));
-      this.vBlur.uniforms.uTaps.value = isMobileLike ? 14.0 : 24.0;
+      this.vBlur.uniforms.uTaps.value = isMobileLike ? 18.0 : 24.0;
     }
     this._applyTiltShift();
 
@@ -3001,7 +3003,7 @@ export class HD2DRenderer {
       sh.mat.uniforms.uTime.value = t;
     }
     if (this.heroLanternHalo && this.heroLight) {
-      const flick = 0.92 + 0.08 * Math.sin(t * 7.5) + 0.04 * Math.cos(t * 13.2);
+      const flick = 0.97 + 0.03 * Math.sin(t * 2.4);
       this.heroLanternHalo.scale.setScalar(0.88 * flick);
     }
 
