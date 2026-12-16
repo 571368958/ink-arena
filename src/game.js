@@ -21,16 +21,17 @@ import {
 import { FlowDirector, evaluateCardDynamicRarity, getExtraProjDamageShare } from './director.js';
 import { sound } from './audio.js';
 
-export const ARENA_W = 1440;
+export const ARENA_W = 2160;
 export const ARENA_H = 920;
 
-// Exact 3D stone podium blockers of Byōdō-in Phoenix Hall (game px, 1:1 synced with renderer_hd2d.js at z=-11.4, s=0.985).
+// Exact 3D stone podium blockers of 1.5x widened Byōdō-in Phoenix Hall (game px, 1:1 synced with renderer_hd2d.js at z=-11.4, s=0.985).
 // Together with outer courtyard walls, these form the embracing U/T-shaped playable courtyard (可行走区域 / 复合碰撞边界).
 export const COURTYARD_BLOCKERS = [
-  { id: 'chudo',     x0: 385,  y0: 0, x1: 1055, y1: 176 }, // Central Hall (Chūdō) stone podium
-  { id: 'stairs',    x0: 615,  y0: 0, x1: 825,  y1: 251 }, // Front stone staircase apron
-  { id: 'west_wing', x0: 0,    y0: 0, x1: 104,  y1: 280 }, // West forward-turning wing arm
-  { id: 'east_wing', x0: 1336, y0: 0, x1: 1440, y1: 280 }, // East forward-turning wing arm
+  { id: 'gallery',   x0: 0,        y0: 0, x1: 2160,     y1: 21.689  }, // North wing gallery stepped podium apron
+  { id: 'chudo',     x0: 744.706,  y0: 0, x1: 1415.294, y1: 175.743 }, // Central Hall (Chūdō) stone podium
+  { id: 'stairs',    x0: 969.4436, y0: 0, x1: 1190.5564, y1: 257.301 }, // Front stone staircase apron + side rails
+  { id: 'west_wing', x0: 0,        y0: 0, x1: 101.304,  y1: 279.956 }, // West forward-turning wing arm
+  { id: 'east_wing', x0: 2058.696, y0: 0, x1: 2160,     y1: 279.956 }, // East forward-turning wing arm
 ];
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));

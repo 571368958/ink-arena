@@ -302,16 +302,17 @@ test('Invariant [Item Tier Scaling]: scaleItemForTier produces finite scaled eff
 
 test('Invariant [Phoenix Hall Compound Walkable Bounds]: 300 random points clamped to courtyard never enter any podium blocker and alcoves remain walkable', () => {
   const rng = createRng(9009);
-  assert.equal(COURTYARD_BLOCKERS.length, 4);
+  assert.equal(COURTYARD_BLOCKERS.length, 5);
 
   // Recessed west & east courtyard alcoves flanking Chūdō must be walkable!
-  assert.equal(isInsideCourtyard(240, 90, 20), true, 'west alcove between Chūdō and west wing should be walkable');
-  assert.equal(isInsideCourtyard(1200, 90, 20), true, 'east alcove between Chūdō and east wing should be walkable');
+  assert.equal(isInsideCourtyard(360, 90, 20), true, 'west alcove between Chūdō and west wing should be walkable');
+  assert.equal(isInsideCourtyard(1800, 90, 20), true, 'east alcove between Chūdō and east wing should be walkable');
   // Podium interiors must be blocked!
-  assert.equal(isInsideCourtyard(720, 120, 20), false, 'Chūdō podium interior must be blocked');
-  assert.equal(isInsideCourtyard(720, 210, 20), false, 'front staircase interior must be blocked');
+  assert.equal(isInsideCourtyard(1080, 120, 20), false, 'Chūdō podium interior must be blocked');
+  assert.equal(isInsideCourtyard(1080, 210, 20), false, 'front staircase interior must be blocked');
   assert.equal(isInsideCourtyard(60, 180, 20), false, 'west forward wing arm must be blocked');
-  assert.equal(isInsideCourtyard(1380, 180, 20), false, 'east forward wing arm must be blocked');
+  assert.equal(isInsideCourtyard(2100, 180, 20), false, 'east forward wing arm must be blocked');
+  assert.equal(isInsideCourtyard(360, 10, 0), false, 'north gallery apron strip must be blocked');
 
   // 300 random points across entire arena + outside margins always resolve outside all 4 podium blockers
   for (let i = 0; i < 300; i++) {

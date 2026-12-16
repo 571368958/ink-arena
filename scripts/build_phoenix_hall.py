@@ -59,13 +59,20 @@ def gallery(b, a, c, bays, seen):
             (WOOD, DARK, 4.82, -.47, .10, .09),
             (WOOD, CINN, 4.17, -.47, .10, .08),
         ]:
+            if b.low_poly:
+                b.strip(mat, color, point(lo, d), point(hi, d), z, h)
+                continue
             beam(b, mat, color, point(lo, d), point(hi, d), z, w, h)
         for j in range(6):
             x, y = point((i+(j+.5)/6)/bays, -.435)
+            if b.low_poly:
+                u, v = -.0175*ny, .0175*nx
+                b.strip(WOOD, DARK, (x-u, y-v), (x+u, y+v), 4.48, .65)
+                continue
             b.box(WOOD, DARK, x, y, 4.48, .035, .035, .65)
         p, q = point(i/bays, .19), point((i+1)/bays, .19)
         b.balustrade_seg(*p, *q, 3.57, posts=3)
-        for j in range(3):
+        for j in range(0 if b.low_poly else 3):
             x, y = point((i+j/3)/bays, .19)
             b.cyl(GOLD, GILT, x, y, 4.19, 4.26, .060, .035, 8)
 
@@ -77,18 +84,29 @@ def onigawara(b, x, y, z):
 
 
 def wing_roof(b, s):
-    x, y, w = s*15.2, -.2, 1.64
+    x, y, w = s*23.2, -.2, 1.64
     for k in (-1, 1):
-        corner = (x+s*k*w, y+k*w, 5.00)
+        corner = (x+s*k*w, y+k*w, 5.0)
         panels = [
             ((s*6.65, y+k*w, 5), corner, (x, y, 6.30), (s*6.65, y, 6.30)),
             ((x+s*k*w, -7.2, 5), corner, (x, y, 6.30), (x, -7.2, 6.30)),
         ]
-        for p, q, r, t in panels:
+        for i, (p, q, r, t) in enumerate(panels):
             if (Vector(q)-Vector(p)).cross(Vector(t)-Vector(p)).z < 0:
                 p, q, r, t = q, p, t, r
-            b.curved_roof_panel(TILE, SLATE, p, q, r, t,
-                                sag=.19, corner_lift=.08, nu=24, nv=7)
+            nu = round(math.dist(p, q)/.74) if i == 0 and b.low_poly else 24
+            roof = b.curved_roof_panel(
+                TILE, SLATE, p, q, r, t,
+                sag=.19, corner_lift=.08, nu=nu, nv=7, nu_cap=25 if i == 0 else 7
+            )
+            if i == 0:
+                u = 0 if p[0] == s*6.65 else 1
+                m = 3 if b.low_poly else 7
+                for j in range(m):
+                    a = roof(u, j/m)
+                    c = roof(u, (j+1)/m)
+                    face = [(*a[:2], 4.96), (*c[:2], 4.96), c, a]
+                    b.face(PLASTER, face if s*k > 0 else face[::-1], IVORY)
             b.pipe(WOOD, DARK, [p, q], .085, 8)
         edge = []
         for j in range(9):
@@ -125,11 +143,14 @@ def tower(b, x, y):
 
         b.box(WOOD, RED, *p(-1.70, 1.70), 6.56, .22, .22, 2.03)
         b.balustrade_seg(*p(-2.2, 2.2), *p(2.2, 2.2), 5.90, posts=7)
-        for j in range(7):
+        for j in range(0 if b.low_poly else 7):
             b.cyl(GOLD, GILT, *p(-2.2+j*4.4/7, 2.2), 6.52, 6.60, .065, .035, 8)
         beam(b, PAPER, AMBER, p(-1.13, 1.715), p(1.13, 1.715), 6.64, .045, .73)
         for j in range(-5, 6):
             w = .085 if abs(j) == 5 else .038
+            if b.low_poly:
+                b.strip(WOOD, DARK, p(j*.23-w/2, 1.76), p(j*.23+w/2, 1.76), 6.64, .82)
+                continue
             b.box(WOOD, DARK, *p(j*.23, 1.76), 6.64, w, w, .82)
         for z in (6.25, 6.63, 7.02):
             beam(b, WOOD, CINN, p(-1.20, 1.76), p(1.20, 1.76), z, .075, .065)
@@ -140,8 +161,9 @@ def tower(b, x, y):
                             (*p(-.09, .09), 9.55), sag=.36,
                             corner_lift=.43, nu=22, nv=10)
         eave, hip = [], []
-        for j in range(17):
-            u = j/16
+        steps = 6 if b.low_poly else 16
+        for j in range(steps+1):
+            u = j/steps
             eave.append((*p(6.4*u-3.2, 3.2), 7.55+.43*(2*u-1)**4 - .10))
             d = 3.2-3.11*u
             hip.append((*p(-d, d), 7.55+2*u-1.44*u*(1-u)+.43*(1-u)+.045))
@@ -161,17 +183,17 @@ def build_wings_and_towers(b: GeometryBuilder, include_decor=True, include_inlin
     rng = random.Random(1053)
     for s in (-1, 1):
         seen = set()
-        for cx, cy, w, d in [(11.65, -.2, 9.7, 2.6), (15.2, -4.25, 2.6, 5.5)]:
+        for cx, cy, w, d in [(15.65, -.2, 17.7, 2.6), (23.2, -4.25, 2.6, 5.5)]:
             b.box(WOOD, DARK, s*cx, cy, 3.48, w+.12, d+.12, .18)
             b.box(WOOD, CINN, s*cx, cy, 4.95, w, d, .12)
-        path = [(6.8, -1.5), (13.9, -1.5), (13.9, -7), (16.5, -7),
-                (16.5, -1.5), (16.5, 1.1), (15.2, 1.1), (6.8, 1.1)]
-        for a, c, n in zip(path, path[1:], (4, 3, 2, 3, 2, 1, 5)):
+        path = [(6.8, -1.5), (21.9, -1.5), (21.9, -7.0), (24.5, -7.0),
+                (24.5, -1.5), (24.5, 1.1), (23.2, 1.1), (21.9, 1.1), (6.8, 1.1)]
+        for a, c, n in zip(path, path[1:], (8, 3, 2, 3, 2, 1, 1, 8)):
             a, c = (s*a[0], a[1]), (s*c[0], c[1])
             gallery(b, *( (a, c) if s > 0 else (c, a) ), n, seen)
-        beam(b, WOOD, RED, (s*13.9, -1.5), (s*15.2, -1.5), 3.33, .20, .23)
+        beam(b, WOOD, RED, (s*21.9, -1.5), (s*23.2, -1.5), 3.33, .20, .23)
         wing_roof(b, s)
-        tower(b, s*15.2, -.2)
+        tower(b, s*23.2, -.2)
 
         if include_inline_lamps:
             x, y = s*4.5, -5.1
@@ -183,7 +205,7 @@ def build_wings_and_towers(b: GeometryBuilder, include_decor=True, include_inlin
             b.cyl(SILK, RED, x, y, 2.81, 3.12, .045, .025, 8)
 
         if include_decor:
-            x, y = s*19.5, -7.5
+            x, y = s*27.5, -7.5
             b.pipe(WOOD, DARK, [(x, y, 0), (x+s*.14, y, 1.65), (x, y, 3.47)], .105)
             for j in range(13):
                 a, r = j*2.4, rng.uniform(.35, 1.24)
@@ -197,7 +219,7 @@ def build_wings_and_towers(b: GeometryBuilder, include_decor=True, include_inlin
                             cz+.65*r*math.sin(i*PI/3)) for i in range(6)]
                     b.face(WOOD, pts, "#B8221A", rng.uniform(.65, 1.20))
 
-    x, y = 15.2, -.2
+    x, y = 23.2, -.2
     b.box(WOOD, DARK, x, y, 3.32, 2.72, .20, .22)
     b.cyl(GOLD, "#6B5A3C", x, y, 3.04, 3.27, .055)
     profile(b, GOLD, "#6B5A3C", x, y, [(2, .49), (2.08, .49), (2.16, .43),

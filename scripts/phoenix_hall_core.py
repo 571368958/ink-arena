@@ -98,10 +98,16 @@ class GeometryBuilder:
                           ref*sin(tau*j/sides))) for j in range(sides)])
         self._loft(mat, color, rings)
 
+    def strip(self, mat, color, a, b, z, h):
+        lo, hi = z-h/2, z+h/2
+        self.face(mat, [
+            (*a, lo), (*b, lo), (*b, hi), (*a, hi)
+        ], color)
+
     def curved_roof_panel(self, mat, color, p00, p10, p11, p01, sag=0.22,
-                          corner_lift=0.24, nu=6, nv=5, tile_ribs=True):
+                          corner_lift=0.24, nu=6, nv=5, tile_ribs=True, nu_cap=7):
         if self.low_poly:
-            nu = max(4, min(nu, 7))
+            nu = max(4, min(nu, nu_cap))
             nv = max(2, min(nv, 3))
         f = _surface(p00, p10, p11, p01, sag, corner_lift)
         rows = [[f(i/nu, j/nv) for i in range(nu+1)] for j in range(nv+1)]
@@ -116,6 +122,15 @@ class GeometryBuilder:
             n = max(2, round(dist(p00, p10)/step))
             for i in range(n+1):
                 path = [_dz(f(i/n, j/nv), .035) for j in range(nv+1)]
+                if self.low_poly:
+                    d = (Vector(p10)-Vector(p00)).normalized()*.047
+                    for a, b in zip(path, path[1:]):
+                        a, b = Vector(a), Vector(b)
+                        self.face(
+                            mat, [a-d, a+d, b+d, b-d],
+                            RIDGE if i % 4 else '#606A70'
+                        )
+                    continue
                 self.pipe(mat, RIDGE if i % 4 else '#606A70', path, .047, 8)
                 if not self.low_poly:
                     self.pipe(mat, RIDGE, [path[0], _mix(path[0], path[1], .24)], .062, 8)
@@ -128,6 +143,10 @@ class GeometryBuilder:
             self._block(WOOD, color, cx+k*(c*x-s*y), cy+k*(s*x+c*y),
                         z+k*h, k*w, k*d, k*t, rot_z, .018*k)
 
+        if self.low_poly:
+            piece(0, -.26, .30, .74, .86, .60, CINN)
+            piece(0, -.53, .72, 1.26, .36, .24)
+            return
         piece(0, 0, .09, .46, .46, .18, DARK)
         for i in range(3):
             y, h, span = -.27*i, .23+.24*i, .68+.29*i
@@ -139,6 +158,18 @@ class GeometryBuilder:
 
     def balustrade_seg(self, x0, y0, x1, y1, z, posts=3):
         angle, length = atan2(y1-y0, x1-x0), hypot(x1-x0, y1-y0)
+        if self.low_poly:
+            u, v = cos(angle), sin(angle)
+            for h, t in ((.13, .11), (.39, .075), (.66, .105)):
+                self.strip(WOOD, CINN, (x0, y0), (x1, y1), z+h, t)
+            for i in range(posts+1):
+                x, y = _mix((x0, y0), (x1, y1), i/posts)
+                x, y = x+.025*v, y-.025*u
+                a = (x-.0625*u, y-.0625*v)
+                b = (x+.0625*u, y+.0625*v)
+                self.strip(WOOD, RED, a, b, z+.36, .72)
+                self.strip(GOLD, GILT, a, b, z+.78, .12)
+            return
         for h, w, t in ((.13, .105, .11), (.39, .075, .075), (.66, .12, .105)):
             self._block(WOOD, CINN, (x0+x1)/2, (y0+y1)/2, z+h,
                         length+.08, w, t, angle, .014)
@@ -158,9 +189,19 @@ def _courtyard(b, include_ground=True):
         for i in range(44):
             b.box(STONE, GRANITE, i-21.5, -9.94, -.025, .994, .26, .31, .025)
 
-    # One continuous stepped footprint keeps the wing junctions seamless.
-    right = [(7.4,-5.3), (7.4,-1.9), (13.6,-1.9), (13.6,-7.6),
-             (17,-7.6), (17,1.5), (7.4,1.5), (7.4,5.3), (2.1,5.3), (2.1,15)]
+    # One continuous stepped footprint keeps the wing junctions seamless (widened 1.5x courtyard).
+    right = [
+        (7.4, -5.3),
+        (7.4, -1.9),
+        (21.6, -1.9),
+        (21.6, -7.6),
+        (25.0, -7.6),
+        (25.0, 1.5),
+        (7.4, 1.5),
+        (7.4, 5.3),
+        (2.1, 5.3),
+        (2.1, 15.0),
+    ]
     outline = right + [(-x, y) for x, y in reversed(right)]
 
     def terrace(z, inset):
@@ -276,6 +317,8 @@ def _hall(b):
 
 def _roof(b, corners, sag, lift, rows=1):
     f = b.curved_roof_panel(TILE, SLATE, *corners, sag, lift, 24, 9)
+    if b.low_poly:
+        return f
     n = max(4, round(dist(*corners[:2])/.36))
     for j in range(rows):
         for i in range(n):

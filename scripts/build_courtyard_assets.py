@@ -98,30 +98,55 @@ def export_mesh_parts(mesh_parts, out_path, smooth_mats=()):
 
 # ==================== SHARED EXACT TERRAIN HEIGHT FUNCTION ====================
 def sample_valley_height(x, z):
-    dx = max(0.0, abs(x) - 17.1)
-    dz_n = max(0.0, (-12.4) - z)
-    if z > 12.2:
-        south_drop = max(0.0, 1.0 - (z - 12.2) / 6.0)
-        side_bank = min(1.0, dx / 7.5) * 0.60 * south_drop
-        return -0.09 + side_bank + 0.06 * sin(x * 0.18) * cos(z * 0.22)
+    def smooth(t):
+        t = max(0.0, min(1.0, t))
+        return t * t * (3.0 - 2.0 * t)
 
-    if dx == 0.0 and dz_n == 0.0:
-        return -0.14
+    a = abs(x)
+    dx = max(0.0, a - 24.9)
+    dz = max(0.0, -12.4 - z)
+    d = sqrt(dx * dx + dz * dz)
 
-    edge_d = sqrt(dx * dx + dz_n * dz_n)
-    ramp = 1.0 - exp(-((edge_d / 3.0) ** 1.6))
-    base_terrace = 0.92 + 0.44 * (1.0 - exp(-((dz_n / 3.8) ** 1.4)))
+    ramp = 1.0 - exp(-((d / 3.0) ** 1.6))
+    base = 0.92 + 0.44 * (1.0 - exp(-((dz / 3.8) ** 1.4)))
 
-    north_hill = max(0.0, (-19.5 - z) / 36.0)
-    flank_hill = max(0.0, (abs(x) - 21.0) / 44.0)
-    undulation = (
-        1.15 * sin(x * 0.095 + 0.6) * cos(z * 0.085 - 0.4)
-        + 0.55 * sin(x * 0.21 - z * 0.17 + 1.1)
+    n = max(0.0, (-19.5 - z) / 36.0)
+    f = max(0.0, (a - 28.5) / 44.0)
+
+    wave = (
+        1.15 * sin(0.095 * x + 0.6) * cos(0.085 * z - 0.4)
+        + 0.55 * sin(0.21 * x - 0.17 * z + 1.1)
     )
-    far_rise = (north_hill ** 1.45) * 8.2 + (flank_hill ** 1.55) * 5.8
-    temple_pad = exp(-((x / 20.5) ** 4)) * exp(-(((z + 15.8) / 4.8) ** 2))
-    raw_y = -0.12 + ramp * (base_terrace + far_rise + undulation * min(1.0, edge_d / 8.5))
-    return raw_y * (1.0 - temple_pad * 0.92) + 1.24 * (temple_pad * 0.92)
+
+    rise = (
+        (8.2 + 1.6 * sin(0.15 * x) + 0.9 * cos(0.26 * x)) * (n ** 1.45)
+        + 5.8 * (f ** 1.55)
+    )
+
+    fade = (
+        (1.0 - smooth((-z - 60.0) / 23.0))
+        * (1.0 - smooth((a - 78.0) / 25.0))
+    )
+
+    raw = -0.14 + ramp * (
+        base + fade * (rise + wave * min(1.0, d / 8.5))
+    )
+
+    pad = (
+        0.92 * ramp
+        * exp(-((x / 28.5) ** 4))
+        * exp(-(((z + 15.8) / 4.8) ** 2))
+    )
+
+    y = raw + (1.24 - raw) * pad
+
+    south = (
+        -0.09
+        + 0.6 * min(1.0, dx / 7.5) * max(0.0, 1.0 - (z - 12.2) / 6.0)
+        + 0.06 * sin(0.18 * x) * cos(0.22 * z)
+    )
+
+    return y + (south - y) * smooth((z - 12.2) / 2.0)
 
 
 # ==================== 1. AUTHENTIC COMPACT MOUNTAIN TEMPLE: LOW TILED WALLS + EAST BELL TOWER + BRAZIERS ====================
@@ -416,48 +441,43 @@ def build_valley_hills():
     reset_scene()
     parts = defaultdict(list)
 
-    nx, nz = 60, 46
-    x_min, x_max = -66.0, 66.0
-    z_min, z_max = -56.0, 30.0
+    nx, nz = 88, 60
+    x_min, x_max = -104.0, 104.0
+    z_min, z_max = -84.0, 40.0
 
-    def sample_color(x, y, z):
-        moss = 0.5 + 0.5 * sin(x * 0.23 + z * 0.19)
-        elev = max(0.0, min(1.0, (y - 0.9) / 6.5))
-        c_earth = (0.26, 0.20, 0.16)
-        c_moss = (0.18, 0.21, 0.14)
-        c_ridge = (0.12, 0.15, 0.18)
-        r = (c_earth[0] * (1 - moss * 0.48) + c_moss[0] * (moss * 0.48)) * (1 - elev * 0.65) + c_ridge[0] * (elev * 0.65)
-        g = (c_earth[1] * (1 - moss * 0.48) + c_moss[1] * (moss * 0.48)) * (1 - elev * 0.65) + c_ridge[1] * (elev * 0.65)
-        b = (c_earth[2] * (1 - moss * 0.48) + c_moss[2] * (moss * 0.48)) * (1 - elev * 0.65) + c_ridge[2] * (elev * 0.65)
-        return (r, g, b)
+    def vertex(i, j):
+        x = (i - 44) * 104.0 / 44.0
+        z = z_min + j * (z_max - z_min) / nz
+        if abs(i - 44) == 11:
+            x = 24.9 if i > 44 else -24.9
+        if j == 35:
+            z = -12.4
+        return x, sample_valley_height(x, z), z
 
-    grid, cols = [], []
-    for iz in range(nz + 1):
-        z = z_min + (z_max - z_min) * (iz / nz)
-        row_p, row_c = [], []
-        for ix in range(nx + 1):
-            x = x_min + (x_max - x_min) * (ix / nx)
-            y = sample_valley_height(x, z)
-            row_p.append((x, y, z))
-            row_c.append(sample_color(x, y, z))
-        grid.append(row_p)
-        cols.append(row_c)
+    def color(p):
+        x, y, z = p
+        m = 0.24 * (1.0 + sin(0.23 * x + 0.19 * z))
+        e = 0.65 * max(0.0, min(1.0, (y - 0.9) / 6.5))
+        return tuple(
+            (a * (1.0 - m) + b * m) * (1.0 - e) + c * e
+            for a, b, c in zip((0.26, 0.20, 0.16), (0.18, 0.21, 0.14), (0.12, 0.15, 0.18))
+        )
 
-    for iz in range(nz):
-        for ix in range(nx):
-            p00, p10 = grid[iz][ix], grid[iz][ix + 1]
-            p11, p01 = grid[iz + 1][ix + 1], grid[iz + 1][ix]
-            c00, c10 = cols[iz][ix], cols[iz][ix + 1]
-            c11, c01 = cols[iz + 1][ix + 1], cols[iz + 1][ix]
-            if max(p00[1], p10[1], p11[1], p01[1]) < -0.135 and abs(p00[0]) < 15.2 and -10.8 < p00[2] < 10.8:
+    grid = [[vertex(i, j) for i in range(nx + 1)] for j in range(nz + 1)]
+
+    for r, t in zip(grid, grid[1:]):
+        for i in range(nx):
+            p00, p10 = r[i], r[i + 1]
+            q = [p00, t[i], t[i + 1], p10]
+            if (
+                abs(p00[0]) < 22.8
+                and abs(p10[0]) < 22.8
+                and -10.8 < p00[2] < 10.8
+                and max(p[1] for p in q) < -0.135
+            ):
                 continue
-            uvs = [
-                (p00[0] / 9.5, -p00[2] / 9.5),
-                (p01[0] / 9.5, -p01[2] / 9.5),
-                (p11[0] / 9.5, -p11[2] / 9.5),
-                (p10[0] / 9.5, -p10[2] / 9.5),
-            ]
-            parts['valley_terrain'].append(([p00, p01, p11, p10], (c00, c01, c11, c10), 1.0, uvs))
+            uv = [(x / 9.5, -z / 9.5) for x, y, z in q]
+            parts['valley_terrain'].append((q, tuple(map(color, q)), 1.0, uv))
 
     export_mesh_parts(parts, OUT_DIR / 'valley_hills.glb', smooth_mats=('valley_terrain',))
 

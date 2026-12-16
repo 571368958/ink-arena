@@ -41,6 +41,17 @@ function syncMoodButton() {
   }
   const valFov = document.getElementById('val-fov');
   if (valFov) valFov.textContent = `${fov}°`;
+  const tiltPct = rendererHd2d ? Math.round((rendererHd2d.tiltShiftScale ?? 1) * 100) : 100;
+  const sliderTilt = document.getElementById('slider-tilt');
+  if (sliderTilt) {
+    sliderTilt.value = String(tiltPct);
+    const min = Number(sliderTilt.min) || 0;
+    const max = Number(sliderTilt.max) || 150;
+    const pct = max > min ? Math.max(0, Math.min(1, (tiltPct - min) / (max - min))) * 100 : 0;
+    sliderTilt.style.setProperty('--mr-range-pct', `${pct}%`);
+  }
+  const valTilt = document.getElementById('val-tilt');
+  if (valTilt) valTilt.textContent = tiltPct === 0 ? '关闭' : `${tiltPct}%`;
 }
 syncMoodButton();
 
@@ -148,6 +159,14 @@ document.getElementById('slider-fov')?.addEventListener('input', (ev) => {
   syncMoodButton();
 });
 document.getElementById('slider-fov')?.addEventListener('change', () => {
+  sound.stamp();
+});
+document.getElementById('slider-tilt')?.addEventListener('input', (ev) => {
+  if (!rendererHd2d) return;
+  rendererHd2d.setTiltShift(Number(ev.target.value) / 100, true);
+  syncMoodButton();
+});
+document.getElementById('slider-tilt')?.addEventListener('change', () => {
   sound.stamp();
 });
 

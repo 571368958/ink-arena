@@ -19,6 +19,8 @@ const MIME = {
   '.mp3': 'audio/mpeg',
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 

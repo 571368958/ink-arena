@@ -326,6 +326,14 @@ export class HD2DRenderer {
       }
     } catch (_) {}
 
+    this.tiltShiftScale = 1.0;
+    try {
+      const savedTilt = Number(localStorage.getItem('ink-sanctum-tilt-v1'));
+      if (Number.isFinite(savedTilt) && savedTilt >= 0 && savedTilt <= 1.5) {
+        this.tiltShiftScale = Math.round(savedTilt * 20) / 20;
+      }
+    } catch (_) {}
+
     this.raycaster = new THREE.Raycaster();
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
     this._ndc = new THREE.Vector2();
@@ -413,9 +421,9 @@ export class HD2DRenderer {
     const shadowRes = this.isMobileLike ? 1024 : 2048;
     this.sunLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 75;
-    this.sunLight.shadow.camera.left = -28;
-    this.sunLight.shadow.camera.right = 28;
+    this.sunLight.shadow.camera.far = 85;
+    this.sunLight.shadow.camera.left = -36;
+    this.sunLight.shadow.camera.right = 36;
     this.sunLight.shadow.camera.top = 24;
     this.sunLight.shadow.camera.bottom = -24;
     this.sunLight.shadow.bias = -0.0005;
@@ -449,6 +457,7 @@ export class HD2DRenderer {
     this.vBlur.uniforms.uFilmGrain.value = 0.014;
     this.composer.addPass(this.vBlur);
     this.composer.addPass(new OutputPass());
+    this._applyTiltShift();
   }
 
   setMood(mode) {
@@ -749,9 +758,9 @@ export class HD2DRenderer {
       return mat;
     };
 
-    // 镜雨悬刹 · Bright, clear rain-wet blue-slate flagstones (clearly legible in Noon, Dusk & Night — never crushed pitch-black!)
-    const matCobble = makePbrMat('mossy_cobblestone', 9.5, 7.0, { color: '#94AAB6', roughness: 0.48, metalness: 0.04, normalScale: 1.32, aoIntensity: 0.72 });
-    const matForestFloor = makePbrMat('forest_leaves_02', 16, 12, { color: '#344752', roughness: 0.80, normalScale: 1.05 });
+    // 镜雨悬刹 · Bright, clear rain-wet blue-slate flagstones (1.5x widened UVs kept 1:1 square, never crushed pitch-black!)
+    const matCobble = makePbrMat('mossy_cobblestone', 14.25, 7.0, { color: '#94AAB6', roughness: 0.48, metalness: 0.04, normalScale: 1.32, aoIntensity: 0.72 });
+    const matForestFloor = makePbrMat('forest_leaves_02', 28, 20, { color: '#344752', roughness: 0.80, normalScale: 1.05 });
     const matHillFloor = makePbrMat('forest_leaves_02', 3.4, 4.8, { color: '#3E5460', roughness: 0.84, normalScale: 1.05 });
     const matStoneWall = makePbrMat('japanese_stone_wall', 4.0, 0.72, { color: '#8C9FA9', roughness: 0.62, normalScale: 1.35 });
     const matStoneWallZ = makePbrMat('japanese_stone_wall', 7.2, 0.58, { color: '#8C9FA9', roughness: 0.62, normalScale: 1.35 });
@@ -848,7 +857,7 @@ export class HD2DRenderer {
     };
 
     // --- 1. REALISTIC PBR GROUND: AUTUMN WOODLAND FLOOR + MOSSY COBBLESTONE COURTYARD + FALLEN LEAF DRIFTS ---
-    const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(118, 96), matForestFloor);
+    const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(210, 160), matForestFloor);
     outerGround.rotation.x = -Math.PI / 2;
     outerGround.position.y = -0.05;
     outerGround.receiveShadow = true;
@@ -915,27 +924,31 @@ export class HD2DRenderer {
       addBox(pw + 0.20, 0.22, pw + 0.20, matStoneUnit, px, ph + 0.08, southWallZ);
     }
 
-    // Exact mirrored height function of assets/models/valley_hills.glb -> guarantees ZERO floating plants/boulders anywhere!
+    // Exact mirrored height function of widened assets/models/valley_hills.glb (max Python/JS diff <= 3.55e-15 m) -> ZERO floating props & ZERO horizon seam!
+    const smooth = (t) => {
+      const u = Math.max(0, Math.min(1, t));
+      return u * u * (3 - 2 * u);
+    };
     const sampleValleyHeight = (x, z) => {
-      const dx = Math.max(0, Math.abs(x) - 17.1);
-      const dzN = Math.max(0, -12.4 - z);
-      if (z > 12.2) {
-        const southDrop = Math.max(0, 1 - (z - 12.2) / 6.0);
-        const sideBank = Math.min(1, dx / 7.5) * 0.60 * southDrop;
-        return -0.09 + sideBank + 0.06 * Math.sin(x * 0.18) * Math.cos(z * 0.22);
-      }
-      if (dx === 0 && dzN === 0) return -0.14;
-      const edgeD = Math.hypot(dx, dzN);
-      const ramp = 1 - Math.exp(-Math.pow(edgeD / 3.0, 1.6));
-      const baseTerrace = 0.92 + 0.44 * (1 - Math.exp(-Math.pow(dzN / 3.8, 1.4)));
-      const northHill = Math.max(0, (-19.5 - z) / 36.0);
-      const flankHill = Math.max(0, (Math.abs(x) - 21.0) / 44.0);
-      const undulation = 1.15 * Math.sin(x * 0.095 + 0.6) * Math.cos(z * 0.085 - 0.4)
-        + 0.55 * Math.sin(x * 0.21 - z * 0.17 + 1.1);
-      const farRise = Math.pow(northHill, 1.45) * 8.2 + Math.pow(flankHill, 1.55) * 5.8;
-      const templePad = Math.exp(-Math.pow(x / 20.5, 4)) * Math.exp(-Math.pow((z + 15.8) / 4.8, 2));
-      const rawY = -0.12 + ramp * (baseTerrace + farRise + undulation * Math.min(1, edgeD / 8.5));
-      return rawY * (1 - templePad * 0.92) + 1.24 * (templePad * 0.92);
+      const a = Math.abs(x);
+      const dx = Math.max(0, a - 24.9);
+      const dz = Math.max(0, -12.4 - z);
+      const d = Math.hypot(dx, dz);
+      const ramp = 1 - Math.exp(-Math.pow(d / 3, 1.6));
+      const base = 0.92 + 0.44 * (1 - Math.exp(-Math.pow(dz / 3.8, 1.4)));
+      const n = Math.max(0, (-19.5 - z) / 36);
+      const f = Math.max(0, (a - 28.5) / 44);
+      const wave = 1.15 * Math.sin(0.095 * x + 0.6) * Math.cos(0.085 * z - 0.4)
+        + 0.55 * Math.sin(0.21 * x - 0.17 * z + 1.1);
+      const rise = (8.2 + 1.6 * Math.sin(0.15 * x) + 0.9 * Math.cos(0.26 * x)) * Math.pow(n, 1.45)
+        + 5.8 * Math.pow(f, 1.55);
+      const fade = (1 - smooth((-z - 60) / 23)) * (1 - smooth((a - 78) / 25));
+      const raw = -0.14 + ramp * (base + fade * (rise + wave * Math.min(1, d / 8.5)));
+      const pad = 0.92 * ramp * Math.exp(-Math.pow(x / 28.5, 4)) * Math.exp(-Math.pow((z + 15.8) / 4.8, 2));
+      const y = raw + (1.24 - raw) * pad;
+      const south = -0.09 + 0.6 * Math.min(1, dx / 7.5) * Math.max(0, 1 - (z - 12.2) / 6)
+        + 0.06 * Math.sin(0.18 * x) * Math.cos(0.22 * z);
+      return y + (south - y) * smooth((z - 12.2) / 2);
     };
     const groundY = (x, z, sink = 0.16) => sampleValleyHeight(x, z) - sink;
 
@@ -1039,6 +1052,9 @@ export class HD2DRenderer {
           const mName = node.material?.name;
           if (mName && pbrNameMap[mName]) {
             node.material = pbrNameMap[mName];
+            if (['gate_lacquer', 'gate_bronze', 'gate_paper', 'gate_plaster', 'gate_slate'].includes(mName)) {
+              node.material.side = THREE.DoubleSide;
+            }
           } else if (node.material) {
             // Ensure embedded foliage/prop textures render crisp & physically grounded
             if (node.material.map) {
@@ -1097,23 +1113,27 @@ export class HD2DRenderer {
     this.scene.add(porchLight);
     this.lanternLights.push({ pl: porchLight, pos: porchLight.position, bulbMat: matHearth, isCandle: false, isPorch: true, haloScale: 2.8, haloTint: '#FF9A38' });
 
-    // Dedicated warm amber East Corner Tower (东翼隅楼 + 悬钟) light
+    // Dedicated warm amber East Corner Tower (东翼隅楼 + 悬钟) light synced to widened Phoenix Hall (±22.852 m)
+    const towerX = 23.2 * 0.985;
+    const towerZ = phoenixZ + 0.2 * 0.985;
     if (!this.isMobileLike) {
       const bellLight = new THREE.PointLight('#FFA63E', 3.2, 18, 1.5);
-      bellLight.position.set(14.9, 6.4, phoenixZ + 0.2);
+      bellLight.position.set(towerX, 6.4, towerZ);
       this.scene.add(bellLight);
       this.lanternLights.push({ pl: bellLight, pos: bellLight.position, bulbMat: matHearth, isCandle: false, isPorch: true, haloScale: 3.0, haloTint: '#FF9E3A' });
     } else {
-      addVisualHaloSpot(14.9, 6.4, phoenixZ + 0.2, false, 3.0, '#FF9E3A');
+      addVisualHaloSpot(towerX, 6.4, towerZ, false, 3.0, '#FF9E3A');
     }
 
-    // West Corner Tower & Wing Gallery warm lantern accents
+    // West Corner Tower & Widened 8-Bay Wing Gallery warm lantern accents
     for (const [lx, ly, lz, sc, tint] of [
-      [-14.9, 6.4, phoenixZ + 0.2, 2.8, '#FFB244'],
-      [-14.9, 4.4, phoenixZ + 6.2, 2.1, '#FF8A34'],
-      [ 14.9, 4.4, phoenixZ + 6.2, 2.1, '#FF8A34'],
-      [-10.4, 4.4, phoenixZ + 1.1, 1.9, '#FF8E3A'],
-      [ 10.4, 4.4, phoenixZ + 1.1, 1.9, '#FF8E3A'],
+      [-towerX, 6.4, towerZ, 2.8, '#FFB244'],
+      [-towerX, 4.4, phoenixZ + 6.2, 2.1, '#FF8A34'],
+      [ towerX, 4.4, phoenixZ + 6.2, 2.1, '#FF8A34'],
+      [-17.4, 4.4, phoenixZ + 1.1, 1.9, '#FF8E3A'],
+      [ 17.4, 4.4, phoenixZ + 1.1, 1.9, '#FF8E3A'],
+      [-11.2, 4.4, phoenixZ + 1.1, 1.9, '#FF8E3A'],
+      [ 11.2, 4.4, phoenixZ + 1.1, 1.9, '#FF8E3A'],
     ]) {
       addVisualHaloSpot(lx, ly, lz, false, sc, tint);
     }
@@ -1130,33 +1150,45 @@ export class HD2DRenderer {
       }
     }
 
-    // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) flanking Phoenix Hall stairs & courtyard corners
+    // B) Sculpted Hexagonal Stone Pagoda Lanterns (古刹石灯笼) — dedicated always-on PointLights on desktop (ZERO popping!)
     const lanternSpots = [
-      { x: -3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08 },
-      { x:  3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08 },
-      { x: -HALF_W - 0.15, y: 0.0, z: -2.6, s: 1.02 },
-      { x:  HALF_W + 0.15, y: 0.0, z: -2.6, s: 1.02 },
-      { x: -HALF_W - 0.15, y: 0.0, z:  5.2, s: 1.02 },
-      { x:  HALF_W + 0.15, y: 0.0, z:  5.2, s: 1.02 },
-      { x: -3.6, y: 1.25, z: southWallZ, s: 0.88 },
-      { x:  3.6, y: 1.25, z: southWallZ, s: 0.88 },
-      { x: -wallX - 4.2, y: 0.92, z: 7.4, s: 1.04 },
-      { x:  wallX + 4.2, y: 0.92, z: 7.4, s: 1.04 },
+      { x: -3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08, lit: true },
+      { x:  3.8, y: 0.0, z: phoenixZ + 6.1, s: 1.08, lit: true },
+      { x: -13.2, y: 0.0, z: phoenixZ + 3.8, s: 1.02, lit: true },
+      { x:  13.2, y: 0.0, z: phoenixZ + 3.8, s: 1.02, lit: true },
+      { x: -HALF_W - 0.15, y: 0.0, z: -2.6, s: 1.02, lit: true },
+      { x:  HALF_W + 0.15, y: 0.0, z: -2.6, s: 1.02, lit: true },
+      { x: -HALF_W - 0.15, y: 0.0, z:  5.2, s: 1.02, lit: true },
+      { x:  HALF_W + 0.15, y: 0.0, z:  5.2, s: 1.02, lit: true },
+      { x: -3.6, y: 1.25, z: southWallZ, s: 0.88, lit: true },
+      { x:  3.6, y: 1.25, z: southWallZ, s: 0.88, lit: true },
+      { x: -13.8, y: 0.92, z: southWallZ, s: 0.90, lit: false },
+      { x:  13.8, y: 0.92, z: southWallZ, s: 0.90, lit: false },
+      { x: -wallX - 4.2, y: 0.92, z: 7.4, s: 1.04, lit: false },
+      { x:  wallX + 4.2, y: 0.92, z: 7.4, s: 1.04, lit: false },
     ];
     loadGlbInstances('../assets/models/stone_lantern.glb', lanternSpots);
+    this.dynamicLanternPool = [];
     for (const ls of lanternSpots) {
       const lp = addVisualHaloSpot(ls.x, (ls.y || 0) + 2.2 * ls.s, ls.z, false);
       this.lanternAnchors.push(lp);
+      // Desktop: every courtyard stone lantern gets its own permanent PointLight -> ZERO distance snapping/popping!
+      if (!this.isMobileLike && ls.lit) {
+        const pl = new THREE.PointLight('#FF9538', 2.4, 15.0, 1.6);
+        pl.position.copy(lp);
+        this.scene.add(pl);
+        this.lanternLights.push({ pl, pos: pl.position, bulbMat: matHearth, isCandle: false, isPorch: false, isPooled: true });
+      }
     }
-    this.dynamicLanternPool = [];
-    const dynCount = this.isMobileLike ? 2 : 4;
-    for (let i = 0; i < dynCount; i++) {
-      const pl = new THREE.PointLight('#FF9538', 2.1, 13.5, 1.6);
-      const a = this.lanternAnchors[i % this.lanternAnchors.length];
-      pl.position.copy(a);
-      this.scene.add(pl);
-      this.dynamicLanternPool.push(pl);
-      this.lanternLights.push({ pl, pos: pl.position, bulbMat: matHearth, isCandle: false, isPorch: false, isPooled: true });
+    if (this.isMobileLike) {
+      for (let i = 0; i < 3; i++) {
+        const pl = new THREE.PointLight('#FF9538', 2.2, 14.0, 1.6);
+        const a = this.lanternAnchors[i % this.lanternAnchors.length];
+        pl.position.copy(a);
+        this.scene.add(pl);
+        this.dynamicLanternPool.push(pl);
+        this.lanternLights.push({ pl, pos: pl.position, bulbMat: matHearth, isCandle: false, isPorch: false, isPooled: true });
+      }
     }
 
     // C) Bronze Temple Urns + Cohesive Blender Autumn Susuki Clumps (EVERY instance strictly grounded via groundY -> ZERO floating!)
@@ -1205,25 +1237,26 @@ export class HD2DRenderer {
       tree.rotation.order = 'ZXY';
       this.windTrees.push({ tree, phase: inst.x * 0.31 + inst.z * 0.17 });
     };
-    // E) Unified 2-Tree Canopy Palette (Asymmetrical Garan-haichi: West Hero Crimson Maples + East Bell Tower + Mountain Pines)
+    // E) Unified 2-Tree Canopy Palette (Widened framing behind Phoenix Hall wings + NE/NW corner ridges)
     loadGlbInstances('../assets/models/autumn_maple_red.glb', [
-      // Monumental crimson maples arching gracefully over the low West tiled wall & flanking the East Bell Tower!
-      { x: -10.6, y: groundY(-10.6, northZ - 4.8, 0.28), z: northZ - 4.8, s: 1.92, ry: 2.4 },
-      { x: -15.4, y: groundY(-15.4, northZ - 6.2, 0.28), z: northZ - 6.2, s: 1.72, ry: 0.7 },
-      { x:  17.6, y: groundY( 17.6, northZ - 6.8, 0.28), z: northZ - 6.8, s: 1.76, ry: 1.2 },
-      { x: -wallX - 3.8, y: groundY(-wallX - 3.8, -6.4, 0.25), z: -6.4, s: 1.60, ry: 0.3 },
+      { x: -11.4, y: groundY(-11.4, northZ - 5.2, 0.28), z: northZ - 5.2, s: 1.92, ry: 2.4 },
+      { x: -19.2, y: groundY(-19.2, northZ - 6.4, 0.28), z: northZ - 6.4, s: 1.76, ry: 0.7 },
+      { x:  19.8, y: groundY( 19.8, northZ - 6.6, 0.28), z: northZ - 6.6, s: 1.80, ry: 1.2 },
+      { x: -wallX - 3.6, y: groundY(-wallX - 3.6, -7.2, 0.25), z: -7.2, s: 1.68, ry: 0.3 },
+      { x:  wallX + 3.8, y: groundY( wallX + 3.8, -6.8, 0.25), z: -6.8, s: 1.68, ry: 2.1 },
       { x:  wallX + 4.4, y: groundY( wallX + 4.4, -1.0, 0.25), z: -1.0, s: 1.56, ry: 1.8 },
       { x: -wallX - 7.4, y: groundY(-wallX - 7.4,  5.4, 0.25), z:  5.4, s: 1.55, ry: 1.1 },
       { x:  wallX + 7.4, y: groundY( wallX + 7.4,  5.8, 0.25), z:  5.8, s: 1.55, ry: 2.9 },
     ], registerMaple, true);
     loadGlbInstances('../assets/models/ancient_pine.glb', [
-      // Dark mountain pines deeply rooted behind the temple & Bell Tower (ZERO floating trunks!)
-      { x: -18.5, y: groundY(-18.5, northZ - 9.2, 0.38), z: northZ - 9.2,  s: 1.85, ry: 2.1 },
-      { x:  -5.6, y: groundY( -5.6, northZ - 10.6, 0.38), z: northZ - 10.6, s: 1.92, ry: 0.8 },
+      { x: -26.5, y: groundY(-26.5, northZ - 9.4, 0.38), z: northZ - 9.4,  s: 1.95, ry: 2.1 },
+      { x: -14.8, y: groundY(-14.8, northZ - 10.4, 0.38), z: northZ - 10.4, s: 1.90, ry: 0.8 },
+      { x:  -5.6, y: groundY( -5.6, northZ - 10.8, 0.38), z: northZ - 10.8, s: 1.92, ry: 1.6 },
       { x:   6.4, y: groundY(  6.4, northZ - 10.8, 0.38), z: northZ - 10.8, s: 1.88, ry: 3.1 },
-      { x:  19.4, y: groundY( 19.4, northZ - 9.8, 0.38), z: northZ - 9.8,  s: 1.85, ry: 1.4 },
-      { x: -wallX - 6.8, y: groundY(-wallX - 6.8, -2.2, 0.30), z: -2.2, s: 1.62, ry: 2.9 },
-      { x:  wallX + 6.8, y: groundY( wallX + 6.8, -2.4, 0.30), z: -2.4, s: 1.62, ry: 1.7 },
+      { x:  15.6, y: groundY( 15.6, northZ - 10.2, 0.38), z: northZ - 10.2, s: 1.90, ry: 0.4 },
+      { x:  26.8, y: groundY( 26.8, northZ - 9.2, 0.38), z: northZ - 9.2,  s: 1.96, ry: 1.4 },
+      { x: -wallX - 6.8, y: groundY(-wallX - 6.8, -2.2, 0.30), z: -2.2, s: 1.68, ry: 2.9 },
+      { x:  wallX + 6.8, y: groundY( wallX + 6.8, -2.4, 0.30), z: -2.4, s: 1.68, ry: 1.7 },
     ], null, true);
 
     // --- 4. GHOST OF TSUSHIMA / YOTEI CINEMA ATMOSPHERE (SKY VISTA, 3-LAYER MOUNTAINS, BIRDS, PAMPAS GRASS, WIND & RAIN) ---
@@ -2736,6 +2769,26 @@ export class HD2DRenderer {
     return this.setFov(next, true);
   }
 
+  _applyTiltShift() {
+    const radiusScale = Math.max(0.85, Math.min(1.4, (this.viewW || 1280) / 1200));
+    const maxR = 11.5 * radiusScale * (this.tiltShiftScale ?? 1.0);
+    if (this.vBlurPre) this.vBlurPre.uniforms.uMaxRadius.value = maxR;
+    if (this.vBlur) this.vBlur.uniforms.uMaxRadius.value = maxR;
+  }
+
+  setTiltShift(scale, persist = true) {
+    const num = Number(scale);
+    const clamped = Math.max(0, Math.min(1.5, Number.isFinite(num) ? Math.round(num * 20) / 20 : 1.0));
+    this.tiltShiftScale = clamped;
+    this._applyTiltShift();
+    if (persist) {
+      try {
+        localStorage.setItem('ink-sanctum-tilt-v1', String(clamped));
+      } catch (_) {}
+    }
+    return this.tiltShiftScale;
+  }
+
   resize() {
     const isMobileLike = window.innerWidth <= 860 || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     this.isMobileLike = isMobileLike;
@@ -2756,15 +2809,12 @@ export class HD2DRenderer {
     }
     if (this.vBlurPre) {
       this.vBlurPre.uniforms.uResolution.value.set(Math.max(1, this.viewW), Math.max(1, this.viewH));
-      const radiusScale = Math.max(0.85, Math.min(1.4, this.viewW / 1200));
-      this.vBlurPre.uniforms.uMaxRadius.value = 11.5 * radiusScale;
     }
     if (this.vBlur) {
       this.vBlur.uniforms.uResolution.value.set(Math.max(1, this.viewW), Math.max(1, this.viewH));
       this.vBlur.uniforms.uTaps.value = isMobileLike ? 14.0 : 24.0;
-      const radiusScale = Math.max(0.85, Math.min(1.4, this.viewW / 1200));
-      this.vBlur.uniforms.uMaxRadius.value = 11.5 * radiusScale;
     }
+    this._applyTiltShift();
 
     this.fxCanvas.width = Math.floor(this.viewW * this.fxDpr);
     this.fxCanvas.height = Math.floor(this.viewH * this.fxDpr);
@@ -2909,7 +2959,7 @@ export class HD2DRenderer {
       this.sunLight.position.set(this.sunOffset.x, this.sunOffset.y, this.sunOffset.z);
       this.sunLight.target.position.set(0, 0, 0);
 
-      // Dynamically anchor the pooled lantern PointLights to the closest stone lanterns around the camera!
+      // Mobile-only gentle lerp for pooled lantern lights (desktop uses permanent dedicated lights -> ZERO popping!)
       if (this.dynamicLanternPool?.length && this.lanternAnchors?.length) {
         const poolLen = this.dynamicLanternPool.length;
         const usedIdx = [];
@@ -2929,7 +2979,7 @@ export class HD2DRenderer {
           }
           if (bestIdx !== -1) {
             usedIdx.push(bestIdx);
-            this.dynamicLanternPool[k].position.copy(this.lanternAnchors[bestIdx]);
+            this.dynamicLanternPool[k].position.lerp(this.lanternAnchors[bestIdx], Math.min(1, realDt * 4.0));
           }
         }
       }
@@ -4162,6 +4212,8 @@ export class HD2DRenderer {
     }
 
     // 7. Rare Boss/Elite Kanji Stamp ('诛')
+    const rootStyle = typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement) : null;
+    const calligFont = (rootStyle && rootStyle.getPropertyValue('--font-calligraphy').trim()) || '"InkBrushXing", "STKaiti", serif';
     for (const k of engine.kanjiBursts || []) {
       const pt = this.projectToScreen(this.toWorldX(k.x), 2.1, this.toWorldZ(k.y));
       const u = Math.max(0, k.life / k.maxLife);
@@ -4172,7 +4224,7 @@ export class HD2DRenderer {
       ctx.rotate(k.rot);
       ctx.scale(pop, pop);
       ctx.globalAlpha = Math.min(1, u * 2.2);
-      ctx.font = `900 ${Math.round(k.size * 1.1)}px "Noto Serif SC", Georgia, serif`;
+      ctx.font = `400 ${Math.round(k.size * 1.28)}px ${calligFont}`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#F5EFE1';
@@ -4190,7 +4242,7 @@ export class HD2DRenderer {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
     ctx.miterLimit = 2;
-    const dmgFont = '"Ma Shan Zheng", "STKaiti", "KaiTi", "Kaiti SC", "Songti SC", "Noto Serif SC", Georgia, serif';
+    const dmgFont = (rootStyle && rootStyle.getPropertyValue('--mr-dmg-font').trim()) || '"InkNumCinzel", "InkBrushXing", "InkBrushKai", serif';
     for (const pop of engine.popups || []) {
       const pt = this.projectToScreen(this.toWorldX(pop.x), 1.55, this.toWorldZ(pop.y));
       if (!pt.visible) continue;

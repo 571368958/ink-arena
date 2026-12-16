@@ -2531,14 +2531,14 @@ export class MirrorRainBackdrop {
     const edge = this.wallX + 1.25;
 
     const quads = [
-      // Rear abyss.
-      horizontalQuad(-68, 68, -59, -17, -2.5, 0),
+      // Rear abyss (widened for 1.5x courtyard).
+      horizontalQuad(-108, 108, -82, -17, -2.5, 0),
 
       // West cliff.
-      horizontalQuad(-63, -edge, -17, 24, -1.18, 1),
+      horizontalQuad(-104, -edge, -17, 30, -1.18, 1),
 
       // East cliff.
-      horizontalQuad(edge, 63, -17, 24, -1.18, 2),
+      horizontalQuad(edge, 104, -17, 30, -1.18, 2),
     ];
 
     this.cloudSea = this._addMesh({
