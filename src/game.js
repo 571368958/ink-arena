@@ -200,6 +200,7 @@ export class GameEngine {
     this.bestKillStreak = 0;
     this.killStreakTimer = 0;
     this.precisionDodgeCount = 0;
+    this.parryCount = 0;
     this.heartbeatTimer = 0;
   }
 
@@ -227,7 +228,7 @@ export class GameEngine {
       hitFlash: 0,
       dashTime: 0,
       dashCd: 0,
-      dashMaxCd: charDef.activeSkill?.cd || 1.45,
+      dashMaxCd: charDef.activeSkill?.cd || 2.35,
       dashDirX: 1,
       dashDirY: 0,
       dashBuffTimer: 0,
@@ -741,7 +742,7 @@ export class GameEngine {
     }
   }
 
-  tryPrecisionDodge(x, y, nextX, nextY, radius, enteringOnly = false, practiceCharge = false, sourceEnemy = null) {
+  tryPrecisionDodge(x, y, nextX, nextY, radius, enteringOnly = false, practiceCharge = false, sourceEnemy = null, parryType = null) {
     const dash = this.precisionDash;
     if (!dash) return false;
     const p = this.player;
@@ -752,18 +753,38 @@ export class GameEngine {
     if (enteringOnly && dist(x, y, dash.x, dash.y) <= radius && !touchedSweep) return false;
     if (!touchedStart && !touchedSweep) return false;
 
-    // Spend this dash's precision reward once -> Ink-Wash Slow-Mo + CD Refund + Shield + Extended 拔刀势 + Iaido Counter-Slash!
+    // Spend this dash's precision reward once -> Ink-Wash Slow-Mo + CD Refund + Extended 拔刀势 (no free shield!)
+    const isParry = parryType === 'bullet' || parryType === 'blade';
     this.precisionDash = null;
     this.precisionSlowTime = PRECISION_SLOW_DURATION;
     this.precisionDodgeCount = (this.precisionDodgeCount || 0) + 1;
+    if (isParry) this.parryCount = (this.parryCount || 0) + 1;
     if (p) {
-      p.dashCd = Math.max(0, p.dashCd - Math.max(0.85, p.dashMaxCd * 0.6));
+      p.dashCd = Math.max(0, p.dashCd - Math.max(0.95, p.dashMaxCd * 0.55));
       p.dashBuffTimer = Math.max(p.dashBuffTimer || 0, 2.2);
-      p.shield = Math.min(Math.round(p.maxHp * 0.8), (p.shield || 0) + 12);
     }
-    this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: 84, fromCenter: true, alpha: 1, color: '#F2CB72' });
-    this.popups.push({ x: p.x, y: p.y - 32, text: '精准闪避', color: '#F2CB72', scale: 1.45, life: 0.48, vy: -85 });
-    sound.precisionDodge();
+
+    if (isParry) {
+      const heavyBlade = parryType === 'blade';
+      this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: heavyBlade ? 108 : 92, fromCenter: true, alpha: 1, color: '#FFF4CE' });
+      this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: heavyBlade ? 76 : 64, fromCenter: true, alpha: 1, color: '#F2CB72' });
+      this.spawnParticles(p.x, p.y, heavyBlade ? 16 : 12, '#F7C12D', 310);
+      this.popups.push({ x: p.x, y: p.y - 36, text: '弹反!', color: '#FFF4CE', scale: 1.56, life: 0.56, vy: -92 });
+      this.addCameraImpact(heavyBlade ? 5.2 : 3.8, 1.022, heavyBlade ? 0.032 : 0, true);
+      sound.parryDeflect(heavyBlade);
+      if (heavyBlade && sourceEnemy && this.enemies.includes(sourceEnemy)) {
+        const pushAng = Math.atan2(sourceEnemy.y - p.y, sourceEnemy.x - p.x);
+        const kb = sourceEnemy.kind === 'boss' ? 140 : 280;
+        sourceEnemy.hitStun = Math.max(sourceEnemy.hitStun || 0, sourceEnemy.kind === 'boss' ? 0.18 : 0.45);
+        sourceEnemy.pendingKbx = (sourceEnemy.pendingKbx || 0) + Math.cos(pushAng) * kb;
+        sourceEnemy.pendingKby = (sourceEnemy.pendingKby || 0) + Math.sin(pushAng) * kb;
+      }
+    } else {
+      this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: 84, fromCenter: true, alpha: 1, color: '#F2CB72' });
+      this.popups.push({ x: p.x, y: p.y - 32, text: '精准闪避', color: '#F2CB72', scale: 1.45, life: 0.48, vy: -85 });
+      sound.precisionDodge();
+    }
+
     if (practiceCharge && this.dodgePracticeTime > 0) {
       this.dodgePracticeTime = 0;
       this.cb.onBanner?.('精准闪避成功 · 子弹时间，趁现在反击');
@@ -2066,7 +2087,7 @@ export class GameEngine {
             e.whirlHitCd = Math.max(0, (e.whirlHitCd || 0) - dt);
             const whirlR = 114 + p.radius;
             if (this.precisionDash && !e.whirlPrecisionDodged) {
-              if (this.tryPrecisionDodge(e.x, e.y, e.x, e.y, whirlR + 18, false, false, e)) {
+              if (this.tryPrecisionDodge(e.x, e.y, e.x, e.y, whirlR + 18, false, false, e, 'blade')) {
                 e.whirlPrecisionDodged = true;
               }
             }
@@ -2417,7 +2438,8 @@ export class GameEngine {
           e.x, e.y, nextX, nextY, grazeRadius,
           false,
           practiceBull,
-          e
+          e,
+          practiceBull ? null : 'blade'
         );
         if (precise) e.chargeResolved = true;
       }
@@ -2441,6 +2463,7 @@ export class GameEngine {
     this.enemyBullets.push({
       x: enemy.x,
       y: enemy.y,
+      owner: enemy,
       source: `${enemy.name} · 弹幕`,
       vx: Math.cos(angle) * speed,
       vy: Math.sin(angle) * speed,
@@ -2468,7 +2491,34 @@ export class GameEngine {
 
       const radius = b.radius + p.radius - 3;
       if (this.precisionDash && !b.precisionDodged) {
-        b.precisionDodged = this.tryPrecisionDodge(x, y, b.x, b.y, radius + 16, false, false, null);
+        const parried = this.tryPrecisionDodge(x, y, b.x, b.y, radius + 16, false, false, b.owner || null, 'bullet');
+        b.precisionDodged = parried;
+        if (parried) {
+          // Deflect the enemy bullet right back at the shooter (or nearest foe / reverse vector) as a piercing crit counter-shot!
+          const target = (b.owner && this.enemies.includes(b.owner))
+            ? b.owner
+            : this.findWeaponTarget(b.x, b.y, 680);
+          const refAng = target
+            ? Math.atan2(target.y - b.y, target.x - b.x)
+            : Math.atan2(-b.vy, -b.vx);
+          const refSpd = Math.max(720, Math.hypot(b.vx, b.vy) * 2.2);
+          this.spawnPlayerProjectile(b.x, b.y, refAng, {
+            damage: 28 + this.wave * 10,
+            tier: 1,
+            critBonus: 1.0,
+            speed: refSpd,
+            radius: Math.max(8, (b.radius || 7) + 1.5),
+            pierce: 2,
+            knockback: 220,
+            color: '#F2CB72',
+            shape: 'orb',
+            weaponId: 'parry',
+            life: 1.4,
+            homing: 3.2,
+          });
+          this.enemyBullets.splice(i, 1);
+          continue;
+        }
       }
       if (dist(b.x, b.y, p.x, p.y) < radius) {
         this.enemyBullets.splice(i, 1);
@@ -2747,7 +2797,7 @@ export class GameEngine {
             if (sweepTouchesPoint(sl.x1, sl.y1, sl.x2, sl.y2, this.precisionDash.x, this.precisionDash.y, hitRad + 16)) {
               sl.precisionDodged = this.tryPrecisionDodge(
                 this.precisionDash.x, this.precisionDash.y, this.precisionDash.x, this.precisionDash.y,
-                32, false, false, sl.sourceEnemy
+                32, false, false, sl.sourceEnemy, 'blade'
               );
             }
           }

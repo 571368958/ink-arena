@@ -414,6 +414,60 @@ class SoundEngine {
     osc.stop(now + 0.26);
   }
 
+  // Crisp Sekiro-grade steel-on-steel deflect/parry ('叮——锵!') for bullet & blade parries
+  parryDeflect(heavy = false) {
+    const ctx = this.ensure();
+    if (!ctx || this.sfxMuted) return;
+    const now = ctx.currentTime;
+
+    // 1. Razor-sharp metallic transient clack (0..45ms)
+    if (this.noiseBuffer) {
+      const n = ctx.createBufferSource();
+      n.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(heavy ? 4600 : 5600, now);
+      bp.frequency.exponentialRampToValueAtTime(heavy ? 1850 : 2400, now + 0.048);
+      bp.Q.value = 2.6;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(heavy ? 0.34 : 0.28, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      n.connect(bp).connect(ng).connect(this.masterSfx);
+      n.start(now);
+      n.stop(now + 0.06);
+    }
+
+    // 2. Crystalline inharmonic katana steel ring (3 bright metallic partials)
+    const partials = heavy
+      ? [[1780, 1740, 0.22, 0.36], [2890, 2810, 0.17, 0.28], [4520, 4360, 0.11, 0.19]]
+      : [[2180, 2140, 0.20, 0.30], [3460, 3380, 0.15, 0.24], [5240, 5080, 0.10, 0.16]];
+    for (const [f0, f1, amp, dur] of partials) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(amp, now + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      osc.connect(gain).connect(this.masterSfx);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    // 3. Tight metallic body thump so deflect pops on phone speakers too
+    const thump = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(heavy ? 290 : 340, now);
+    thump.frequency.exponentialRampToValueAtTime(heavy ? 96 : 120, now + 0.065);
+    tg.gain.setValueAtTime(heavy ? 0.22 : 0.16, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    thump.connect(tg).connect(this.masterSfx);
+    thump.start(now);
+    thump.stop(now + 0.08);
+  }
+
   dash() {
     const ctx = this.ensure();
     if (!ctx || this.sfxMuted) return;

@@ -1065,3 +1065,44 @@ test('shop pivots off unbuyable weapons when 6 Tier-4 weapons are equipped and s
   assert.equal(game.weapons.length, 6);
   assert.ok(game.weapons.every((w) => w.tier === 4));
 });
+
+test('precision dodge grants no shield, uses longer default CD, and parries bullets & blade strikes', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer');
+  assert.ok(game.player.dashMaxCd >= 2.2, 'wanderer default dash CD should be longer (>= 2.2s)');
+
+  // 1. Bullet parry: reflects enemy bullet into a player crit counter-shot and grants ZERO shield
+  game.enemies = [];
+  game.projectiles = [];
+  game.spawnEnemy('spitter', game.player.x + 220, game.player.y);
+  const shooter = game.enemies[0];
+  game.player.shield = 0;
+  game.precisionDash = { x: game.player.x, y: game.player.y, remaining: 0.3 };
+  game.enemyBullets = [{
+    x: game.player.x + 12,
+    y: game.player.y,
+    owner: shooter,
+    source: 'spitter',
+    vx: -240,
+    vy: 0,
+    dmg: 12,
+    radius: 8,
+    life: 3,
+  }];
+  game.updateEnemyBullets(0.05);
+  assert.equal(game.player.shield, 0, 'precision dodge/parry must NOT grant shield');
+  assert.equal(game.parryCount, 1, 'bullet parry should increment parryCount');
+  assert.equal(game.enemyBullets.length, 0, 'parried enemy bullet should be removed');
+  assert.ok(game.projectiles.some((pr) => pr.weaponId === 'parry' && pr.isCrit), 'parried bullet should reflect back as crit projectile');
+  assert.ok(game.popups.some((pop) => pop.text === '弹反!'), 'bullet parry should show 弹反! popup');
+
+  // 2. Blade parry: staggers blade attacker and grants ZERO shield
+  game.spawnEnemy('elite', game.player.x + 95, game.player.y);
+  const oni = game.enemies.at(-1);
+  game.precisionDash = { x: game.player.x, y: game.player.y, remaining: 0.3 };
+  const bladeOk = game.tryPrecisionDodge(oni.x, oni.y, oni.x, oni.y, 140, false, false, oni, 'blade');
+  assert.equal(bladeOk, true);
+  assert.equal(game.player.shield, 0, 'blade parry must NOT grant shield');
+  assert.equal(game.parryCount, 2, 'blade parry should increment parryCount');
+  assert.ok(oni.hitStun > 0, 'blade parry should stagger the parried attacker');
+});
