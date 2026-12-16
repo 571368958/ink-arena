@@ -540,16 +540,16 @@ export class HD2DRenderer {
         bk.baseOpacity = 0.14;
       }
     } else {
-      // 晦夜骤雨 · 夜：银蓝月光映湿青石（绝不死黑！）+ 万灯通明暖金光晕
-      this.scene.background.set('#18283B');
-      this.scene.fog.color.set('#263B52');
-      this.sunLight.color.set('#CBE4FF');
-      this.sunLight.intensity = 2.25;
+      // 晦夜骤雨 · 夜：银蓝月光映湿青石（比黄昏略暗有夜色层次，绝不死黑！）+ 万灯通明暖金光晕
+      this.scene.background.set('#142336');
+      this.scene.fog.color.set('#1F3349');
+      this.sunLight.color.set('#C4DFFF');
+      this.sunLight.intensity = 1.85;
       this.sunOffset = new THREE.Vector3(24, 23, -4);
-      this.hemiLight.color.set('#90BBE0');
-      this.hemiLight.groundColor.set('#58758E');
-      this.hemiLight.intensity = 1.58;
-      if (this.renderer) this.renderer.toneMappingExposure = 1.10;
+      this.hemiLight.color.set('#7DA8D2');
+      this.hemiLight.groundColor.set('#4A657E');
+      this.hemiLight.intensity = 1.28;
+      if (this.renderer) this.renderer.toneMappingExposure = 1.01;
       if (this.bloomPass) { this.bloomPass.strength = 0.50; this.bloomPass.radius = 0.50; this.bloomPass.threshold = 0.56; }
       if (this.vBlur) {
         this.vBlur.uniforms.uVignette.value = 0.28;

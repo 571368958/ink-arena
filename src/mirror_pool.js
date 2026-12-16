@@ -50,10 +50,10 @@ const MOODS = Object.freeze({
     shadow: '#3D4B54',
   },
   night: {
-    warmth: 0.78,
-    brightness: 0.86,
-    mist: '#426078',
-    shadow: '#243648',
+    warmth: 0.82,
+    brightness: 0.78,
+    mist: '#3A556C',
+    shadow: '#1E2E3F',
   },
 });
 
