@@ -428,6 +428,7 @@ export class HD2DRenderer {
     this.sunLight.shadow.camera.bottom = -24;
     this.sunLight.shadow.bias = -0.0005;
     this.sunLight.shadow.normalBias = 0.03;
+    this.sunLight.shadow.radius = 2.6;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -467,11 +468,11 @@ export class HD2DRenderer {
       this.scene.background.set('#7B9AA8');
       this.scene.fog.color.set('#668494');
       this.sunLight.color.set('#F2F8FC');
-      this.sunLight.intensity = 3.25;
-      this.sunOffset = new THREE.Vector3(26, 22, -7);
-      this.hemiLight.color.set('#CAE0EC');
-      this.hemiLight.groundColor.set('#5C7682');
-      this.hemiLight.intensity = 1.54;
+      this.sunLight.intensity = 2.85;
+      this.sunOffset = new THREE.Vector3(26, 24, -6);
+      this.hemiLight.color.set('#CFE4F0');
+      this.hemiLight.groundColor.set('#6D8794');
+      this.hemiLight.intensity = 1.78;
       if (this.renderer) this.renderer.toneMappingExposure = 1.08;
       if (this.bloomPass) { this.bloomPass.strength = 0.26; this.bloomPass.radius = 0.36; this.bloomPass.threshold = 0.76; }
       if (this.vBlur) {
@@ -503,11 +504,11 @@ export class HD2DRenderer {
       this.scene.background.set('#7C6B72');
       this.scene.fog.color.set('#6C626E');
       this.sunLight.color.set('#FFCE8C');
-      this.sunLight.intensity = 3.10;
-      this.sunOffset = new THREE.Vector3(28, 17.5, -6);
-      this.hemiLight.color.set('#D2B4AE');
-      this.hemiLight.groundColor.set('#5A646E');
-      this.hemiLight.intensity = 1.36;
+      this.sunLight.intensity = 2.70;
+      this.sunOffset = new THREE.Vector3(28, 19.5, -5);
+      this.hemiLight.color.set('#DABCB6');
+      this.hemiLight.groundColor.set('#6A7480');
+      this.hemiLight.intensity = 1.60;
       if (this.renderer) this.renderer.toneMappingExposure = 1.07;
       if (this.bloomPass) { this.bloomPass.strength = 0.40; this.bloomPass.radius = 0.44; this.bloomPass.threshold = 0.64; }
       if (this.vBlur) {
@@ -543,11 +544,11 @@ export class HD2DRenderer {
       this.scene.background.set('#18283B');
       this.scene.fog.color.set('#263B52');
       this.sunLight.color.set('#CBE4FF');
-      this.sunLight.intensity = 2.55;
-      this.sunOffset = new THREE.Vector3(24, 21, -5);
-      this.hemiLight.color.set('#82AED6');
-      this.hemiLight.groundColor.set('#4A6680');
-      this.hemiLight.intensity = 1.34;
+      this.sunLight.intensity = 2.25;
+      this.sunOffset = new THREE.Vector3(24, 23, -4);
+      this.hemiLight.color.set('#90BBE0');
+      this.hemiLight.groundColor.set('#58758E');
+      this.hemiLight.intensity = 1.58;
       if (this.renderer) this.renderer.toneMappingExposure = 1.10;
       if (this.bloomPass) { this.bloomPass.strength = 0.50; this.bloomPass.radius = 0.50; this.bloomPass.threshold = 0.56; }
       if (this.vBlur) {
@@ -787,41 +788,32 @@ export class HD2DRenderer {
       roughness: 0.25,
     });
 
-    // Organic autumn leaf-strewn perimeter blend mask (transitions cobblestone arena naturally into woodland floor!)
+    // Slim rectangular wall-foot moss/leaf trim ONLY hugging the outer retaining walls (~0.7m wide -> crisp cobblestones across the entire 1.5x courtyard!)
     const edgeCv = document.createElement('canvas');
     edgeCv.width = 256;
     edgeCv.height = 256;
     const ectx = edgeCv.getContext('2d');
-    ectx.fillStyle = '#FFFFFF';
+    ectx.fillStyle = '#000000';
     ectx.fillRect(0, 0, 256, 256);
-    const rg = ectx.createRadialGradient(128, 128, 56, 128, 128, 134);
-    rg.addColorStop(0.0, 'rgba(0, 0, 0, 1.0)');
-    rg.addColorStop(0.58, 'rgba(0, 0, 0, 0.94)');
-    rg.addColorStop(0.82, 'rgba(0, 0, 0, 0.28)');
-    rg.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
-    ectx.fillStyle = rg;
-    ectx.fillRect(0, 0, 256, 256);
-    // Dappled organic leaf-drift patches near corners & stone wall foot
-    for (let i = 0; i < 48; i++) {
-      const ang = (i / 48) * Math.PI * 2 + Math.sin(i * 3.1) * 0.2;
-      const rad = 76 + (i % 5) * 11;
-      const px = 128 + Math.cos(ang) * rad;
-      const py = 128 + Math.sin(ang) * rad;
-      const pr = 14 + (i % 4) * 7;
-      const pg = ectx.createRadialGradient(px, py, 2, px, py, pr);
-      pg.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
-      pg.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
-      ectx.fillStyle = pg;
-      ectx.beginPath();
-      ectx.arc(px, py, pr, 0, Math.PI * 2);
-      ectx.fill();
-    }
+    const drawEdgeGrad = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+      const g = ectx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0.0, 'rgba(135, 135, 135, 1.0)');
+      g.addColorStop(0.55, 'rgba(65, 65, 65, 0.55)');
+      g.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+      ectx.fillStyle = g;
+      ectx.fillRect(rx, ry, rw, rh);
+    };
+    // Thin wall-foot fade strips along West, East, North & South walls only
+    drawEdgeGrad(0, 0, 14, 0, 0, 0, 14, 256);
+    drawEdgeGrad(256, 0, 242, 0, 242, 0, 14, 256);
+    drawEdgeGrad(0, 0, 0, 16, 0, 0, 256, 16);
+    drawEdgeGrad(0, 256, 0, 240, 0, 240, 256, 16);
     const edgeAlphaTex = new THREE.CanvasTexture(edgeCv);
-    const matLeafDrift = makePbrMat('forest_leaves_02', 6.5, 5.0, {
-      color: '#495D68',
-      roughness: 0.52,
+    const matLeafDrift = makePbrMat('forest_leaves_02', 10.0, 5.0, {
+      color: '#667B86',
+      roughness: 0.58,
       metalness: 0.02,
-      normalScale: 1.05,
+      normalScale: 0.95,
       alphaMap: edgeAlphaTex,
       depthWrite: false,
     });
