@@ -3752,6 +3752,51 @@ body.is-touch .skill-control kbd { display: none; }
   display: none;
 }
 
+#hud .mr-skill-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(213, 170, 96, 0.8);
+  background: rgba(21, 27, 34, 0.82);
+  color: #F4E6C8;
+  font-family: "InkBrushKai", "STKaiti", serif;
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+#hud #dash-indicator.skill-ward .mr-skill-glyph {
+  border-color: #4AC7B2;
+  color: #8CF5E3;
+}
+#hud #dash-indicator.skill-fury .mr-skill-glyph {
+  border-color: #E23728;
+  color: #FF8A7A;
+}
+#hud #dash-indicator.is-buff-active .mr-skill-glyph {
+  box-shadow: 0 0 10px rgba(242, 203, 114, 0.9);
+  transform: scale(1.08);
+}
+#hud #dash-indicator.skill-fury.is-buff-active .mr-skill-glyph {
+  background: rgba(198, 40, 40, 0.85);
+  box-shadow: 0 0 12px rgba(226, 55, 40, 0.95);
+  color: #FFF5E6;
+}
+.touch-dash-btn.skill-ward .touch-dash-ring {
+  stroke: #4AC7B2;
+}
+.touch-dash-btn.skill-ward .touch-dash-label {
+  color: #B4FFF2;
+}
+.touch-dash-btn.skill-fury .touch-dash-ring {
+  stroke: #E23728;
+}
+.touch-dash-btn.skill-fury.is-buff-active {
+  box-shadow: 0 0 22px rgba(226, 55, 40, 0.85);
+}
+
 #hud #hud-mutations {
   position: static;
   display: flex;

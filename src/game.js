@@ -227,9 +227,12 @@ export class GameEngine {
       hitFlash: 0,
       dashTime: 0,
       dashCd: 0,
-      dashMaxCd: 2.4,
+      dashMaxCd: charDef.activeSkill?.cd || 1.45,
       dashDirX: 1,
       dashDirY: 0,
+      dashBuffTimer: 0,
+      bloodFuryTimer: 0,
+      wardPulseTimer: 0,
       walkPhase: 0,
       squash: 1,
       baseStats: { ...charDef.stats },
@@ -258,6 +261,18 @@ export class GameEngine {
 
     this.recalcStats(true);
     this.startWave(1);
+  }
+
+  getAllowedWeaponList() {
+    const allowed = this.charDef?.allowedWeapons;
+    if (!Array.isArray(allowed) || allowed.length === 0) return WEAPON_LIST;
+    return WEAPON_LIST.filter((w) => allowed.includes(w.id));
+  }
+
+  isWeaponAllowed(weaponId) {
+    const allowed = this.charDef?.allowedWeapons;
+    if (!Array.isArray(allowed) || allowed.length === 0) return true;
+    return allowed.includes(weaponId);
   }
 
   addWeapon(weaponId, tier = 1) {
@@ -419,6 +434,9 @@ export class GameEngine {
     this.player.invuln = 0.8;
     this.player.dashCd = 0;
     this.player.dashTime = 0;
+    this.player.dashBuffTimer = 0;
+    this.player.bloodFuryTimer = 0;
+    this.player.wardPulseTimer = 0;
 
     // Wanderer passive wave heal (other characters must build Regen/Lifesteal like Brotato!)
     if (waveNum > 1 && this.charDef.id === 'wanderer') {
@@ -452,7 +470,8 @@ export class GameEngine {
     this.bellChallengeArmed = false;
 
     // Immediate opening encirclement wave (intense right from second 1!)
-    const openingLesson = this.intro && waveNum === 1;
+    // Precision-dodge practice bull is exclusive to Wanderer (only Wanderer has '闪')
+    const openingLesson = this.intro && waveNum === 1 && this.charDef?.id === 'wanderer';
     if (openingLesson) {
       this.dodgePracticeTime = DODGE_PRACTICE_DURATION;
       this.queueEnemySpawn('dasher', this.player.x + 175, this.player.y, true);
@@ -496,13 +515,102 @@ export class GameEngine {
     if (openingLesson) this.cb.onBanner?.('精准闪避练习 · 等牛妖冲近，再向侧面闪');
     else if (shrineFight) this.cb.onBanner?.('无相睁眼 · 击破古佛，方能归来');
     else if (bellActive) this.cb.onBanner?.('东楼钟鸣 · 金甲鬼将现身（击破得赏金，下波货架七五折）');
+    else if (waveNum === 1 && this.charDef?.id === 'mystic') this.cb.onBanner?.('符师专属 · 按空格或点「护」展开镇灵结界，弹开贴脸怪并清敌弹');
+    else if (waveNum === 1 && this.charDef?.id === 'zealot') this.cb.onBanner?.('血修专属 · 按空格或点「狂」开启燃血霸体，减伤提速贴脸吸血');
   }
 
   triggerDash() {
     if (this.state !== 'playing') return;
     const p = this.player;
-    if (p.dashCd > 0 || p.dashTime > 0) return;
+    if (!p || p.dashCd > 0 || p.dashTime > 0) return;
 
+    const skillId = this.charDef?.activeSkill?.id || 'dash';
+
+    // ==================== 符师专属 · 镇灵结界（护） ====================
+    if (skillId === 'ward') {
+      p.dashCd = p.dashMaxCd;
+      p.invuln = Math.max(p.invuln, 0.45);
+      p.wardPulseTimer = 0.55;
+      p.squash = 1.28;
+
+      const wardR = 235;
+      // 1. Grant temporary gilded ward shield (capped so shields cannot stack infinitely)
+      const shieldGain = Math.round(16 + p.maxHp * 0.22);
+      const shieldCap = Math.round(p.maxHp * 0.85);
+      p.shield = Math.min(shieldCap, (p.shield || 0) + shieldGain);
+
+      // 2. Clear all enemy bullets inside the ward
+      let clearedBullets = 0;
+      for (let i = this.enemyBullets.length - 1; i >= 0; i--) {
+        const eb = this.enemyBullets[i];
+        if (dist(p.x, p.y, eb.x, eb.y) <= wardR + (eb.radius || 8)) {
+          this.spawnParticles(eb.x, eb.y, 4, '#F2CB72', 130);
+          this.enemyBullets.splice(i, 1);
+          clearedBullets++;
+        }
+      }
+
+      // 3. Knock back & bind all nearby enemies + deal light shock damage
+      const shockBase = Math.round((14 + this.wave * 5) * (1 + (this.computedStats?.damagePct || 0) / 100));
+      for (const e of [...this.enemies]) {
+        const d = dist(p.x, p.y, e.x, e.y);
+        if (d <= wardR + e.radius) {
+          const pushAng = Math.atan2(e.y - p.y, e.x - p.x);
+          const kbMag = e.kind === 'boss' ? 210 : 420;
+          e.bindTimer = Math.max(e.bindTimer || 0, 1.25);
+          this.damageEnemy(e, shockBase, false, Math.cos(pushAng) * kbMag, Math.sin(pushAng) * kbMag, true, 'ward');
+        }
+      }
+
+      this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: wardR, fromCenter: true, alpha: 1, color: '#4AC7B2' });
+      this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: Math.round(wardR * 0.72), fromCenter: true, alpha: 1, color: '#F2CB72' });
+      this.spawnParticles(p.x, p.y, 20, '#F2CB72', 260);
+      this.popups.push({
+        x: p.x,
+        y: p.y - 34,
+        text: clearedBullets > 0 ? `镇灵结界 · 消弹×${clearedBullets}` : `镇灵结界 +${shieldGain}盾`,
+        color: '#F2CB72',
+        scale: 1.32,
+        life: 0.65,
+        vy: -78,
+      });
+      this.addCameraImpact(4.0, 1.018, 0.02, false);
+      sound.templeBell();
+      this.cb.onHudDirty?.(true);
+      return;
+    }
+
+    // ==================== 血修专属 · 燃血霸体（狂） ====================
+    if (skillId === 'blood_fury') {
+      p.dashCd = p.dashMaxCd;
+      const furyDur = this.charDef?.activeSkill?.duration || 3.5;
+      p.bloodFuryTimer = furyDur;
+      p.squash = 1.32;
+
+      // Sacrifice 15% current HP (always keep >= 1 HP) to fuel super-armor, speed, attack speed & massive lifesteal!
+      const hpCost = p.hp > 1 ? Math.min(p.hp - 1, Math.max(1, Math.floor(p.hp * 0.15))) : 0;
+      if (hpCost > 0) {
+        p.hp = Math.max(1, p.hp - hpCost);
+      }
+
+      this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: 165, fromCenter: true, alpha: 1, color: '#E23728' });
+      this.spawnParticles(p.x, p.y, 24, '#D63324', 280);
+      this.popups.push({
+        x: p.x,
+        y: p.y - 34,
+        text: hpCost > 0 ? `燃血霸体 -${hpCost}命` : '燃血霸体!',
+        color: '#E23728',
+        scale: 1.38,
+        life: 0.72,
+        vy: -82,
+      });
+      this.addCameraImpact(5.5, 1.024, 0.024, true);
+      sound.taiko(true);
+      this.cb.onHudDirty?.(true);
+      return;
+    }
+
+    // ==================== 墨客专属 · 瞬步残影（闪 · 强化版） ====================
     let dx = 0;
     let dy = 0;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) dy -= 1;
@@ -525,14 +633,15 @@ export class GameEngine {
 
     p.dashDirX = dx;
     p.dashDirY = dy;
-    p.dashTime = 0.16;
+    p.dashTime = 0.17;
     p.dashCd = p.dashMaxCd;
-    p.invuln = Math.max(p.invuln, 0.24);
-    p.squash = 1.35;
+    p.invuln = Math.max(p.invuln, 0.28);
+    p.dashBuffTimer = Math.max(p.dashBuffTimer || 0, 1.5);
+    p.squash = 1.38;
     this.precisionDash = { x: p.x, y: p.y, remaining: PRECISION_DODGE_WINDOW };
 
-    // Thunder Breathing "Thunderclap & Flash" (雷之呼吸·霹雳一闪) golden lightning trail!
-    const dashLen = this.computedStats.moveSpeed * 3.25 * 0.16;
+    // Thunder Breathing "Thunderclap & Flash" (雷之呼吸·霹雳一闪) golden lightning trail + path墨斩!
+    const dashLen = this.computedStats.moveSpeed * 3.5 * 0.17;
     const dashEnd = clampToCourtyard(p.x + dx * dashLen, p.y + dy * dashLen, 44);
     this.slashes.push({
       type: 'thunder_dash',
@@ -544,8 +653,18 @@ export class GameEngine {
       seed: Math.random() * 100,
     });
 
+    // Wanderer buffed dash: slice foes along the dash path (skip lesson bull while dodge practice is active)
+    const { dmg: dashDmg, isCrit: dashCrit } = this.calcDamage(16 + this.wave * 6, 1, 0.12);
+    for (const e of [...this.enemies]) {
+      if (this.dodgePracticeTime > 0 && e.lesson) continue;
+      if (sweepTouchesPoint(p.x, p.y, dashEnd.x, dashEnd.y, e.x, e.y, e.radius + 26)) {
+        if (!this.enemies.includes(e)) continue;
+        this.damageEnemy(e, dashDmg, dashCrit, dx * 180, dy * 180, false, 'dash');
+      }
+    }
+
     sound.dash();
-    this.spawnParticles(p.x, p.y, 12, '#141210', 210, Math.atan2(dy, dx), true);
+    this.spawnParticles(p.x, p.y, 14, '#141210', 220, Math.atan2(dy, dx), true);
   }
 
   getBuildStyle() {
@@ -633,11 +752,15 @@ export class GameEngine {
     if (enteringOnly && dist(x, y, dash.x, dash.y) <= radius && !touchedSweep) return false;
     if (!touchedStart && !touchedSweep) return false;
 
-    // Spend this dash's precision reward once -> Ink-Wash Slow-Mo + 1.0s Dash CD Refund + Iaido Counter-Slash!
+    // Spend this dash's precision reward once -> Ink-Wash Slow-Mo + CD Refund + Shield + Extended 拔刀势 + Iaido Counter-Slash!
     this.precisionDash = null;
     this.precisionSlowTime = PRECISION_SLOW_DURATION;
     this.precisionDodgeCount = (this.precisionDodgeCount || 0) + 1;
-    if (p) p.dashCd = Math.max(0, p.dashCd - 1.0);
+    if (p) {
+      p.dashCd = Math.max(0, p.dashCd - Math.max(0.85, p.dashMaxCd * 0.6));
+      p.dashBuffTimer = Math.max(p.dashBuffTimer || 0, 2.2);
+      p.shield = Math.min(Math.round(p.maxHp * 0.8), (p.shield || 0) + 12);
+    }
     this.slashes.push({ type: 'ring', x: p.x, y: p.y, maxRadius: 84, fromCenter: true, alpha: 1, color: '#F2CB72' });
     this.popups.push({ x: p.x, y: p.y - 32, text: '精准闪避', color: '#F2CB72', scale: 1.45, life: 0.48, vy: -85 });
     sound.precisionDodge();
@@ -799,11 +922,18 @@ export class GameEngine {
     p.invuln = Math.max(0, p.invuln - dt);
     p.hitFlash = Math.max(0, p.hitFlash - dt);
     p.dashCd = this.noCooldown ? 0 : Math.max(0, p.dashCd - dt);
+    p.dashBuffTimer = Math.max(0, (p.dashBuffTimer || 0) - dt);
+    p.bloodFuryTimer = Math.max(0, (p.bloodFuryTimer || 0) - dt);
+    p.wardPulseTimer = Math.max(0, (p.wardPulseTimer || 0) - dt);
     p.squash += (1 - p.squash) * Math.min(1, dt * 12);
+
+    if (p.bloodFuryTimer > 0 && Math.random() < 0.32) {
+      this.spawnParticles(p.x + rand(-14, 14), p.y + rand(-10, 10), 1, '#D63324', 95);
+    }
 
     if (p.dashTime > 0) {
       p.dashTime -= dt;
-      const dashSpeed = this.computedStats.moveSpeed * 3.25;
+      const dashSpeed = this.computedStats.moveSpeed * 3.5;
       p.vx = p.dashDirX * dashSpeed;
       p.vy = p.dashDirY * dashSpeed;
       this.afterimages.push({ x: p.x, y: p.y, alpha: 0.55, r: p.radius });
@@ -835,8 +965,9 @@ export class GameEngine {
         p.walkPhase += dt * 13 * Math.min(1, Math.hypot(ix, iy));
       }
 
-      const targetVx = ix * this.computedStats.moveSpeed;
-      const targetVy = iy * this.computedStats.moveSpeed;
+      const speedMult = p.bloodFuryTimer > 0 ? 1.32 : 1.0;
+      const targetVx = ix * this.computedStats.moveSpeed * speedMult;
+      const targetVy = iy * this.computedStats.moveSpeed * speedMult;
       const accel = Math.min(1, dt * 16);
       p.vx += (targetVx - p.vx) * accel;
       p.vy += (targetVy - p.vy) * accel;
@@ -866,7 +997,8 @@ export class GameEngine {
     const count = this.weapons.length;
     if (count === 0) return;
 
-    const asMult = Math.max(0.25, 1 + this.computedStats.attackSpeedPct / 100);
+    const activeAsBonus = (p.dashBuffTimer > 0 ? 30 : 0) + (p.bloodFuryTimer > 0 ? 35 : 0);
+    const asMult = Math.max(0.25, 1 + (this.computedStats.attackSpeedPct + activeAsBonus) / 100);
     const rangeMult = Math.max(0.5, 1 + this.computedStats.rangePct / 100);
     const orbitRadius = 66;
 
@@ -934,7 +1066,8 @@ export class GameEngine {
       dmgMult += missingRatio * s.lowHpDmgBonus;
     }
 
-    const isCrit = Math.random() < (s.critChance + critBonus);
+    const dashCritBonus = this.player?.dashBuffTimer > 0 ? 0.22 : 0;
+    const isCrit = Math.random() < (s.critChance + critBonus + dashCritBonus);
     let dmg = baseDmg * tierMult * dmgMult;
     if (isCrit) dmg *= s.critMult;
     return { dmg: Math.max(1, Math.round(dmg)), isCrit };
@@ -2743,10 +2876,12 @@ export class GameEngine {
       });
     }
 
-    // Lifesteal check (Brotato-style +1 HP with 0.15s internal cooldown so AoE hits can't make builds immortal!)
-    if (this.computedStats.lifesteal > 0 && this.lifestealCd <= 0 && Math.random() < this.computedStats.lifesteal) {
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + 1);
-      this.lifestealCd = 0.15;
+    // Lifesteal check (Blood Zealot's 燃血霸体 surges lifesteal chance & heals +2 HP per proc!)
+    const inFury = this.player?.bloodFuryTimer > 0;
+    const effLifesteal = (this.computedStats.lifesteal || 0) + (inFury ? 0.25 : 0);
+    if (effLifesteal > 0 && this.lifestealCd <= 0 && Math.random() < effLifesteal) {
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + (inFury ? 2 : 1));
+      this.lifestealCd = inFury ? 0.08 : 0.15;
     }
 
     // Elastic damage popups with aged gold and an exclamation mark for critical hits.
@@ -3086,10 +3221,13 @@ export class GameEngine {
       return;
     }
 
-    // Brotato-style armor mitigation formula + Anti-One-Shot cap (healthy players can't be literally 1-shot!)
+    // Brotato-style armor mitigation formula + Blood Fury super-armor (-45% dmg) + Anti-One-Shot cap
     const armor = this.computedStats.armor;
     const mult = armor >= 0 ? 15 / (15 + armor) : 1 + Math.abs(armor) * 0.07;
     let dmg = Math.max(1, Math.round(rawDmg * mult));
+    if (p.bloodFuryTimer > 0) {
+      dmg = Math.max(1, Math.round(dmg * 0.55));
+    }
     if (p.hp >= p.maxHp * 0.45) {
       dmg = Math.min(dmg, Math.max(18, Math.round(p.maxHp * 0.42)));
     }
@@ -3545,20 +3683,26 @@ export class GameEngine {
     // Brotato-faithful wave inflation: affordable early, juicy 140~290g T3/T4 chase items in late waves!
     const priceCurve = (base) => Math.max(1, Math.round((base + this.wave * 1.5) * (1 + (this.wave - 1) * 0.10) * disc));
 
-    // Guarantee weapons in slot 0 (and frequently slot 1) while leaving rich item slots when 6 weapons are full
+    // Guarantee weapons in slot 0 (and frequently slot 1) while leaving rich item slots when 6 weapons are full.
+    // Once all 6 equipped weapons are already maxed at Tier 4, pivot ALL slots to high-tier items & unowned mutations so nothing is unbuyable!
+    const allowedWeapons = this.getAllowedWeaponList();
+    const allWeaponsMaxed = this.weapons.length >= 6 && this.weapons.every((w) => w.tier >= 4);
     const needWeapons = this.weapons.length < 6;
-    const isWeaponSlot = slotIndex === 0 || (slotIndex === 1 && roll < (needWeapons ? 0.68 : 0.45)) || (needWeapons && roll < 0.35);
+    const isWeaponSlot = !allWeaponsMaxed && allowedWeapons.length > 0 && (
+      slotIndex === 0 || (slotIndex === 1 && roll < (needWeapons ? 0.68 : 0.45)) || (needWeapons && roll < 0.35)
+    );
 
     if (isWeaponSlot) {
-      // Brotato Smart Weapon Bias (~55% chance to roll an owned upgradeable weapon or matching tag!)
-      let wDef = pick(WEAPON_LIST);
+      // Brotato Smart Weapon Bias (~58% chance to roll an owned upgradeable weapon from class-allowed pool!)
+      let wDef = pick(allowedWeapons);
       let tier = rollBrotatoTier(this.wave);
-      const upgradeable = this.weapons.filter((w) => w.tier < 4);
-      if (upgradeable.length > 0 && Math.random() < 0.55) {
+      const upgradeable = this.weapons.filter((w) => w.tier < 4 && this.isWeaponAllowed(w.id));
+      if (upgradeable.length > 0 && Math.random() < 0.58) {
         const chosen = pick(upgradeable);
         wDef = WEAPONS[chosen.id] || wDef;
-        // Favor matching tier so full-slot players can auto-merge straight in the shop!
-        if (Math.random() < 0.65) tier = chosen.tier;
+        // Favor matching tier (for instant merge) or strictly higher tier in late waves!
+        if (Math.random() < 0.55) tier = chosen.tier;
+        else if (tier < chosen.tier) tier = Math.min(4, chosen.tier + 1);
       }
       return {
         kind: 'weapon',
@@ -3647,13 +3791,31 @@ export class GameEngine {
     return this.weapons.find((w) => w.id === slot.weaponId && w.tier === slot.tier) || null;
   }
 
+  getShopReplaceTarget(slot) {
+    if (!slot || slot.kind !== 'weapon' || this.weapons.length < 6) return null;
+    if (this.getShopMergeTarget(slot)) return null;
+    let lowest = null;
+    for (const w of this.weapons) {
+      if (w.tier < slot.tier && (!lowest || w.tier < lowest.tier)) {
+        lowest = w;
+      }
+    }
+    if (!lowest) return null;
+    const oldDef = WEAPONS[lowest.id];
+    const refund = Math.round(getWeaponTierCost(oldDef, lowest.tier) * 0.5);
+    const netCost = Math.max(1, slot.cost - refund);
+    return { weapon: lowest, refund, netCost };
+  }
+
   buyShopSlot(index) {
     const slot = this.shopSlots[index];
-    if (!slot || slot.sold || this.gold < slot.cost) return { ok: false, reason: '魂印不足' };
+    if (!slot || slot.sold) return { ok: false, reason: '魂印不足' };
 
     if (slot.kind === 'weapon') {
+      if (!this.isWeaponAllowed(slot.weaponId)) return { ok: false, reason: '此职业不可执此兵器' };
       const match = this.getShopMergeTarget(slot);
       if (!match && this.weapons.length < 6) {
+        if (this.gold < slot.cost) return { ok: false, reason: '魂印不足' };
         this.gold -= slot.cost;
         this.addWeapon(slot.weaponId, slot.tier);
         const added = this.weapons.at(-1);
@@ -3666,6 +3828,7 @@ export class GameEngine {
         return { ok: true, forgedTier4, weaponId: slot.weaponId, weaponUid: added?.uid };
       }
       if (match) {
+        if (this.gold < slot.cost) return { ok: false, reason: '魂印不足' };
         this.gold -= slot.cost;
         match.tier++;
         slot.sold = true;
@@ -3677,8 +3840,27 @@ export class GameEngine {
         else sound.fanfare();
         return { ok: true, merged: true, forgedTier4, weaponId: match.id, weaponUid: match.uid };
       }
+      const rep = this.getShopReplaceTarget(slot);
+      if (rep) {
+        if (this.gold < rep.netCost) return { ok: false, reason: '魂印不足' };
+        const oldIdx = this.weapons.indexOf(rep.weapon);
+        if (oldIdx !== -1) this.weapons.splice(oldIdx, 1);
+        this.gold -= rep.netCost;
+        this.addWeapon(slot.weaponId, slot.tier);
+        const added = this.weapons.at(-1);
+        slot.sold = true;
+        slot.locked = false;
+        this.recalcStats();
+        this.director.onPowerSpike(slot.tier >= 3 ? 2.1 : 1.5);
+        const forgedTier4 = slot.tier >= 4;
+        if (forgedTier4) sound.templeBell();
+        else sound.fanfare();
+        return { ok: true, replaced: true, forgedTier4, weaponId: slot.weaponId, weaponUid: added?.uid };
+      }
       return { ok: false, reason: '兵器栏已满（可先合阶或售出）' };
     }
+
+    if (this.gold < slot.cost) return { ok: false, reason: '魂印不足' };
 
     if (slot.kind === 'mutation') {
       if (this.mutations.has(slot.mutationId)) return { ok: false, reason: '已掌握此禁术' };

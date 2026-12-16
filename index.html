@@ -175,7 +175,8 @@
           </div>
         </div>
         <div class="mr-secondary-row">
-          <div id="dash-indicator" class="is-ready" title="空格冲刺 (Space)">
+          <div id="dash-indicator" class="is-ready" title="空格 专属技 (Space)">
+            <span id="dash-skill-glyph" class="mr-skill-glyph">闪</span>
             <svg class="mr-feather" viewBox="0 0 44 44" fill="none" aria-hidden="true">
               <path d="M36 5 C20 6 8 13 9 29 L16 24 13 31 C26 28 33 19 36 5 Z" fill="currentColor" fill-opacity=".16"/>
               <path d="M6 37 Q18 21 35 6 M10 29 Q5 11 36 5 Q31 26 15 31 M15 24 L14 17 M20 19 L21 12 M19 23 L27 21 M23 18 L30 16" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
@@ -288,7 +289,7 @@
       <div class="hud-bottom-right">
         <span>WASD 移动</span>
         <span>·</span>
-        <span>SPACE 墨影冲刺</span>
+        <span id="hud-skill-hint">SPACE 瞬步残影</span>
         <span>·</span>
         <span>左键 集火方向</span>
       </div>
@@ -347,7 +348,7 @@
             <button id="btn-title-fullscreen" class="ink-btn">全屏横屏</button>
           </div>
           <div id="title-active-guide" class="active-guide-note hidden"></div>
-          <p class="controls-note"><code>WASD</code> 走位 · <code>空格</code> 闪避 · 按住左键集火</p>
+          <p id="title-controls-note" class="controls-note"><code>WASD</code> 走位 · <code>空格</code> 瞬步残影（闪） · 按住左键集火</p>
         </div>
       </div>
     </div>

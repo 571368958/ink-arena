@@ -3240,8 +3240,35 @@ export class HD2DRenderer {
       this.heroFlashMesh.visible = false;
     }
 
-    this.heroShieldRing.visible = p.shield > 0;
-    if (p.shield > 0) this.heroShieldRing.rotation.z = t * 1.4;
+    const furyOn = (p.bloodFuryTimer || 0) > 0;
+    const wardOn = (p.wardPulseTimer || 0) > 0;
+    const stanceOn = (p.dashBuffTimer || 0) > 0;
+    const showHeroRing = p.shield > 0 || furyOn || wardOn || stanceOn;
+    this.heroShieldRing.visible = showHeroRing;
+    if (showHeroRing) {
+      if (furyOn) {
+        this.heroShieldRing.material.color.set('#E23728');
+        this.heroShieldRing.material.opacity = 0.85 + 0.14 * Math.sin(t * 18);
+        const pulse = 1.15 + 0.08 * Math.sin(t * 16);
+        this.heroShieldRing.scale.set(pulse, pulse, 1);
+        this.heroShieldRing.rotation.z = -t * 3.2;
+      } else if (wardOn) {
+        this.heroShieldRing.material.color.set('#4AC7B2');
+        this.heroShieldRing.material.opacity = 0.9;
+        this.heroShieldRing.scale.set(1.25, 1.25, 1);
+        this.heroShieldRing.rotation.z = t * 2.6;
+      } else if (stanceOn) {
+        this.heroShieldRing.material.color.set('#F5D68E');
+        this.heroShieldRing.material.opacity = 0.78;
+        this.heroShieldRing.scale.set(1.06, 1.06, 1);
+        this.heroShieldRing.rotation.z = t * 2.8;
+      } else {
+        this.heroShieldRing.material.color.set('#EAB844');
+        this.heroShieldRing.material.opacity = 0.82;
+        this.heroShieldRing.scale.set(1, 1, 1);
+        this.heroShieldRing.rotation.z = t * 1.4;
+      }
+    }
 
     // Sync Enso Dry-Brush Ring 1:1 with exact coin-pickup magnet range (ALL characters!)
     // Centerline sits at ensoRingRadius (186px of 520px canvas); paired with coin edge (+14px in game.js),

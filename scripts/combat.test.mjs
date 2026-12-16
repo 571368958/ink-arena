@@ -70,7 +70,7 @@ test('dodging the practice charge ends training and slows enemies while the play
   const x = charger.x;
   const waveTime = game.waveTimeLeft;
   game.update(0.04);
-  assert.ok(Math.abs(p.y - (y - game.computedStats.moveSpeed * 3.25 * 0.04)) < 1e-8);
+  assert.ok(Math.abs(p.y - (y - game.computedStats.moveSpeed * 3.5 * 0.04)) < 1e-8);
   assert.ok(Math.abs(charger.x - (x - 510 * 0.04 * 0.32)) < 1e-8);
   assert.ok(Math.abs(game.waveTimeLeft - (waveTime - 0.04 * 0.32)) < 1e-8);
 
@@ -966,4 +966,102 @@ test('rapid next-wave skips scheduled shop cleanly during breath and BGM slider 
   await score.phase('levelup', scoreWave(2));
   await score.phase('shop', scoreWave(2));
   assert.deepEqual(master.gain.events, afterSlider);
+});
+
+test('class weapon pools isolate shop offers and block forbidden weapons', () => {
+  const cases = [
+    { id: 'wanderer', allowed: new Set(['katana', 'spear', 'flintlock']), forbidden: 'talisman' },
+    { id: 'mystic', allowed: new Set(['talisman', 'staff', 'chakram', 'flintlock']), forbidden: 'katana' },
+    { id: 'zealot', allowed: new Set(['katana', 'spear']), forbidden: 'flintlock' },
+  ];
+  for (const c of cases) {
+    const game = new GameEngine();
+    game.startNewRun(c.id);
+    game.wave = 5;
+    game.gold = 9999;
+    for (let r = 0; r < 25; r++) {
+      game.rollShop();
+      for (const slot of game.shopSlots) {
+        if (slot?.kind === 'weapon') {
+          assert.ok(c.allowed.has(slot.weaponId), `${c.id} rolled forbidden weapon ${slot.weaponId}`);
+        }
+      }
+    }
+    game.shopSlots[0] = { kind: 'weapon', weaponId: c.forbidden, tier: 1, cost: 10, locked: false, sold: false };
+    const res = game.buyShopSlot(0);
+    assert.equal(res.ok, false, `${c.id} must not buy forbidden weapon ${c.forbidden}`);
+  }
+});
+
+test('exclusive class active skills work distinctly for wanderer (闪), mystic (护), and zealot (狂)', () => {
+  // 1. Wanderer: buffed dash grants 拔刀势 buff & slices enemy in path
+  const wGame = new GameEngine();
+  wGame.startNewRun('wanderer');
+  wGame.enemies = [];
+  wGame.player.facing = 0;
+  wGame.spawnEnemy('imp', wGame.player.x + 80, wGame.player.y);
+  const impHpBefore = wGame.enemies[0].hp;
+  wGame.triggerDash();
+  assert.ok(wGame.player.dashTime > 0, 'wanderer should physically dash');
+  assert.ok(wGame.player.dashBuffTimer >= 1.4, 'wanderer dash should grant 拔刀势 buff');
+  assert.ok(!wGame.enemies[0] || wGame.enemies[0].hp < impHpBefore, 'wanderer dash should slash enemy along path');
+
+  // 2. Mystic: 镇灵结界 does NOT dash, clears bullets, binds nearby foes & adds temporary shield
+  const mGame = new GameEngine();
+  mGame.startNewRun('mystic');
+  mGame.enemies = [];
+  mGame.enemyBullets = [{ x: mGame.player.x + 70, y: mGame.player.y, vx: -50, vy: 0, radius: 8, dmg: 10, life: 3 }];
+  mGame.spawnEnemy('imp', mGame.player.x + 90, mGame.player.y);
+  const shieldBefore = mGame.player.shield;
+  mGame.triggerDash();
+  assert.equal(mGame.player.dashTime, 0, 'mystic must not dash');
+  assert.equal(mGame.precisionDash, null, 'mystic must not trigger precision dash');
+  assert.equal(mGame.enemyBullets.length, 0, 'mystic ward should clear nearby enemy bullets');
+  assert.ok(mGame.player.shield > shieldBefore, 'mystic ward should grant temporary shield');
+  assert.ok(!mGame.enemies[0] || mGame.enemies[0].bindTimer > 0, 'mystic ward should bind nearby foes');
+
+  // 3. Zealot: 燃血霸体 does NOT dash, sacrifices 15% HP (keeping >=1), activates 3.5s super-armor & -45% dmg
+  const zGame = new GameEngine();
+  zGame.startNewRun('zealot');
+  zGame.weapons = [];
+  zGame.player.invuln = 0;
+  zGame.player.baseStats.dodge = 0;
+  zGame.player.baseStats.armor = 0;
+  zGame.recalcStats(true);
+  const hpBefore = zGame.player.hp;
+  zGame.triggerDash();
+  assert.equal(zGame.player.dashTime, 0, 'zealot must not dash');
+  assert.ok(zGame.player.hp < hpBefore && zGame.player.hp >= 1, 'zealot blood fury sacrifices HP safely');
+  assert.ok(zGame.player.bloodFuryTimer >= 3.4, 'zealot blood fury should last 3.5s');
+  const hpAfterCast = zGame.player.hp;
+  zGame.damagePlayer(20, 'test');
+  assert.equal(hpAfterCast - zGame.player.hp, 11, 'blood fury should cut 20 raw damage by 45% to 11');
+});
+
+test('shop pivots off unbuyable weapons when 6 Tier-4 weapons are equipped and supports one-click higher-tier swap', () => {
+  const game = new GameEngine();
+  game.startNewRun('wanderer');
+  game.wave = 8;
+  game.gold = 9999;
+
+  // Fill 6 slots with Tier 4 weapons -> shop must roll ZERO unbuyable weapon slots
+  game.weapons = [];
+  for (let i = 0; i < 6; i++) game.addWeapon('katana', 4);
+  for (let r = 0; r < 15; r++) {
+    game.rollShop();
+    for (const slot of game.shopSlots) {
+      assert.notEqual(slot.kind, 'weapon', 'all-Tier-4 6-slot build must not receive unbuyable weapon offers');
+    }
+  }
+
+  // With 6 slots including one Tier 1 weapon, buying a Tier 4 weapon swaps out the Tier 1 cleanly!
+  game.weapons[0].tier = 1;
+  game.shopSlots[0] = { kind: 'weapon', weaponId: 'flintlock', tier: 4, cost: 200, locked: false, sold: false };
+  const rep = game.getShopReplaceTarget(game.shopSlots[0]);
+  assert.ok(rep && rep.weapon.tier === 1 && rep.netCost < 200);
+  const bought = game.buyShopSlot(0);
+  assert.equal(bought.ok, true);
+  assert.equal(bought.replaced, true);
+  assert.equal(game.weapons.length, 6);
+  assert.ok(game.weapons.every((w) => w.tier === 4));
 });

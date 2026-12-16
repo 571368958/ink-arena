@@ -237,8 +237,11 @@ export class UIController {
       lvlText: document.getElementById('lvl-text'),
       xpFill: document.getElementById('xp-fill'),
       dashInd: document.getElementById('dash-indicator'),
+      dashSkillGlyph: document.getElementById('dash-skill-glyph'),
       dashCdFill: document.getElementById('dash-cd-fill'),
       dashCdText: document.getElementById('dash-cd-text'),
+      hudSkillHint: document.getElementById('hud-skill-hint'),
+      titleControlsNote: document.getElementById('title-controls-note'),
       touchDashBtn: document.getElementById('btn-touch-dash'),
       touchDashRing: document.getElementById('touch-dash-ring'),
       touchDashLabel: document.getElementById('touch-dash-label'),
@@ -715,6 +718,11 @@ export class UIController {
       });
       this.el.charGrid.appendChild(card);
     }
+    const selChar = CHARACTERS.find((c) => c.id === this.engine.selectedCharId) || CHARACTERS[0];
+    if (this.el.titleControlsNote && selChar?.activeSkill) {
+      const sk = selChar.activeSkill;
+      this.el.titleControlsNote.innerHTML = `<code>WASD</code> 走位 · <code>空格</code> ${sk.name}（${sk.glyph}） · 按住左键集火`;
+    }
   }
 
   showPhase(phase) {
@@ -815,10 +823,22 @@ export class UIController {
     this.el.lvlText.textContent = `境·${toChineseNum(e.level)}`;
     this.el.xpFill.style.width = `${Math.min(100, (e.xp / e.xpNext) * 100).toFixed(1)}%`;
 
+    const skill = e.charDef?.activeSkill || { id: 'dash', name: '瞬步残影', glyph: '闪' };
+    const activeBuffLeft = skill.id === 'blood_fury'
+      ? (p.bloodFuryTimer || 0)
+      : skill.id === 'dash'
+        ? (p.dashBuffTimer || 0)
+        : (p.wardPulseTimer || 0);
     const dashReadyRatio = p.dashMaxCd > 0 ? Math.max(0, Math.min(1, 1 - p.dashCd / p.dashMaxCd)) : 1;
     const isCooling = p.dashCd > 0.02;
     this.el.dashInd.classList.toggle('cooling', isCooling);
     this.el.dashInd.classList.toggle('is-ready', !isCooling);
+    this.el.dashInd.classList.toggle('is-buff-active', activeBuffLeft > 0.05);
+    this.el.dashInd.classList.toggle('skill-ward', skill.id === 'ward');
+    this.el.dashInd.classList.toggle('skill-fury', skill.id === 'blood_fury');
+    this.el.dashInd.title = `空格 ${skill.name}（${skill.glyph}）`;
+    if (this.el.dashSkillGlyph) this.el.dashSkillGlyph.textContent = skill.glyph;
+    if (this.el.hudSkillHint) this.el.hudSkillHint.textContent = `SPACE ${skill.name}（${skill.glyph}）`;
     if (this.el.mrDashArc) {
       this.el.mrDashArc.setAttribute('stroke-dashoffset', (100 * (1 - dashReadyRatio)).toFixed(1));
     }
@@ -830,9 +850,15 @@ export class UIController {
     }
     if (this.el.touchDashBtn && this.el.touchDashRing && this.el.touchDashLabel) {
       this.el.touchDashBtn.classList.toggle('cooling', isCooling);
+      this.el.touchDashBtn.classList.toggle('is-buff-active', activeBuffLeft > 0.05);
+      this.el.touchDashBtn.classList.toggle('skill-ward', skill.id === 'ward');
+      this.el.touchDashBtn.classList.toggle('skill-fury', skill.id === 'blood_fury');
+      this.el.touchDashBtn.setAttribute('aria-label', `${skill.name}（${skill.glyph}）`);
       const circumDash = 245.0;
       this.el.touchDashRing.setAttribute('stroke-dashoffset', (circumDash * (1 - dashReadyRatio)).toFixed(1));
-      this.el.touchDashLabel.textContent = isCooling ? `${p.dashCd.toFixed(1)}` : '闪';
+      this.el.touchDashLabel.textContent = activeBuffLeft > 0.1 && skill.id === 'blood_fury'
+        ? `${activeBuffLeft.toFixed(1)}`
+        : (isCooling ? `${p.dashCd.toFixed(1)}` : skill.glyph);
     }
 
     // 3. Floating Ancient-Gold Enso Brush Ring Wave Timer (pathLength = 100)
@@ -1153,6 +1179,7 @@ export class UIController {
       if (slot.kind === 'weapon') {
         const def = WEAPONS[slot.weaponId];
         const mergeTarget = e.getShopMergeTarget(slot);
+        const replaceTarget = !mergeTarget ? e.getShopReplaceTarget(slot) : null;
         const canAdd = e.weapons.length < 6;
         const synergyChanges = canAdd && !mergeTarget ? def.tags.flatMap((tag) => {
           const synergy = e.synergyState[tag];
@@ -1167,16 +1194,23 @@ export class UIController {
           : '';
         headerHtml = `<span>兵器 · ${TIER_NAMES[slot.tier]}</span> ${def.tags.map((t) => `<span class="tag-pill">${t}</span>`).join('')}`;
         nameHtml = `${def.name} ${TIER_ROMAN[slot.tier]}`;
+        const replaceHint = replaceTarget
+          ? `<div class="trait-gold">换装升级：替换 ${WEAPONS[replaceTarget.weapon.id]?.name || ''} ${TIER_ROMAN[replaceTarget.weapon.tier]}（折抵 ${replaceTarget.refund} 印）</div>`
+          : '';
         bodyHtml = `
           <div>${def.desc}</div>
           <div class="trait-gold">基础伤害：${Math.round(def.baseDamage * [0, 1, 1.55, 2.35, 3.55][slot.tier])} · 冷却 ${def.cooldown}s</div>
           ${evoPreview}
           ${slot.sold ? '' : mergeTarget
             ? `<div class="trait-gold">购入即合成 ${def.name} ${TIER_ROMAN[slot.tier + 1]}</div>`
-            : synergyChanges.map((line) => `<div class="trait-gold">${line}</div>`).join('')}
+            : replaceHint || synergyChanges.map((line) => `<div class="trait-gold">${line}</div>`).join('')}
         `;
         if (mergeTarget) buyLabel = `${slot.cost} 印合阶`;
-        else if (!canAdd) {
+        else if (replaceTarget) {
+          const oldDef = WEAPONS[replaceTarget.weapon.id];
+          buyLabel = `${replaceTarget.netCost} 印换装（替${oldDef?.glyph || ''}${TIER_ROMAN[replaceTarget.weapon.tier]}）`;
+          canAfford = e.gold >= replaceTarget.netCost;
+        } else if (!canAdd) {
           buyLabel = '兵器栏已满';
           canAfford = false;
         }

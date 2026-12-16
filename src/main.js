@@ -152,6 +152,39 @@ const engine = new GameEngine({
 ui = new UIController(engine);
 ui.showPhase('title');
 
+// Auto-start title BGM immediately if the browser allows autoplay; otherwise unlock cleanly on the VERY FIRST touch/click/key anywhere on screen (no need to click a specific button!).
+{
+  const kickTitleBgm = () => {
+    const ctx = sound.ensure();
+    if (!ctx) return;
+    const ensurePhase = () => {
+      if (sound.score && !sound.score.active && !sound.bgmMuted) {
+        sound.score.phase(engine.state || 'title', engine);
+      }
+    };
+    if (ctx.state === 'running') {
+      ensurePhase();
+      cleanupUnlock();
+    } else {
+      ctx.resume().then(() => {
+        if (ctx.state === 'running') {
+          ensurePhase();
+          cleanupUnlock();
+        }
+      }).catch(() => {});
+    }
+  };
+  const cleanupUnlock = () => {
+    window.removeEventListener('pointerdown', kickTitleBgm, true);
+    window.removeEventListener('touchstart', kickTitleBgm, true);
+    window.removeEventListener('keydown', kickTitleBgm, true);
+  };
+  window.addEventListener('pointerdown', kickTitleBgm, { capture: true, passive: true });
+  window.addEventListener('touchstart', kickTitleBgm, { capture: true, passive: true });
+  window.addEventListener('keydown', kickTitleBgm, { capture: true, passive: true });
+  kickTitleBgm();
+}
+
 // Show curated Demo banner when opened via /demo.html or ?demo=1 / ?preview=weapons
 if (window.location?.search?.includes('demo=1') || window.location?.search?.includes('preview=weapons')) {
   document.getElementById('demo-mode-banner')?.classList.remove('hidden');

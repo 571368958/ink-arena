@@ -10,16 +10,25 @@ export function toChineseNum(n) {
   return String(n);
 }
 
-// 3 Playable Characters (Brotato-style distinct kits)
+// 3 Playable Characters (Brotato-style distinct kits with exclusive active skills & weapon pools)
 export const CHARACTERS = [
   {
     id: 'wanderer',
     name: '墨客',
     emblem: '墨',
-    role: '刀弩并行 · 均衡稳健',
-    desc: '刀弩并行，适合第一次闯刹。',
+    role: '刀枪弩 · 专属瞬步闪避',
+    desc: '只执物理兵器，独享「闪」瞬步与精准闪避居合反斩。',
     startWeapons: ['katana', 'flintlock'],
+    allowedWeapons: ['katana', 'spear', 'flintlock'],
     startMutations: [],
+    activeSkill: {
+      id: 'dash',
+      name: '瞬步残影',
+      glyph: '闪',
+      cd: 1.45,
+      accent: '#C63224',
+      hint: '冲刺穿行斩出墨痕，并获 1.5s 拔刀势（+30% 攻速/+22% 暴击）；精准闪避触发慢动作、居合反斩与护盾',
+    },
     stats: {
       maxHp: 100,
       shield: 0,
@@ -42,33 +51,42 @@ export const CHARACTERS = [
       bindChance: 0,
     },
     traits: [
-      { text: '初始佩器：断水刀 + 赤炎弩', type: 'gold' },
-      { text: '+12% 暴击率，+2 护甲', type: 'pos' },
-      { text: '每波结束后自动回复 15% 生命', type: 'pos' },
+      { text: '专属技【闪 · 瞬步残影】：短冷冲刺斩痕 + 拔刀势爆发 + 精准闪避', type: 'gold' },
+      { text: '可用兵器：断水刀 / 破军枪 / 赤炎弩（禁用玄术法器）', type: 'pos' },
+      { text: '+12% 暴击率，+2 护甲，每波结束自动回复 15% 生命', type: 'pos' },
     ],
   },
   {
     id: 'mystic',
     name: '符师',
     emblem: '符',
-    role: '符弹穿透 · 护盾续航',
-    desc: '符弹天生穿透，开局自带护盾。',
+    role: '远程法器 · 镇灵结界护体',
+    desc: '专精远程与玄术，无冲刺，靠「护」结界弹敌清弹与护盾周旋。',
     startWeapons: ['talisman', 'talisman'],
+    allowedWeapons: ['talisman', 'staff', 'chakram', 'flintlock'],
     startMutations: ['piercing'],
+    activeSkill: {
+      id: 'ward',
+      name: '镇灵结界',
+      glyph: '护',
+      cd: 4.5,
+      accent: '#4AC7B2',
+      hint: '展开护符阵，瞬间弹开贴脸敌人并减速、消除周围敌弹，补充一层临时鎏金护盾',
+    },
     stats: {
       maxHp: 75,
       shield: 20,
-      damagePct: 8,
-      attackSpeedPct: 12,
+      damagePct: 0,
+      attackSpeedPct: 0,
       critChance: 0.08,
       critMult: 1.8,
-      moveSpeed: 248,
+      moveSpeed: 242,
       armor: 0,
-      dodge: 0.08,
+      dodge: 0.06,
       lifesteal: 0,
       hpRegen: 0.3,
-      pickupRange: 120,
-      rangePct: 15,
+      pickupRange: 115,
+      rangePct: 0,
       goldBonusPct: 10,
       bloodAltarDiscount: 0,
       lowHpDmgBonus: 0,
@@ -77,19 +95,29 @@ export const CHARACTERS = [
       bindChance: 0.07,
     },
     traits: [
-      { text: '初始佩器：追魂符笔 ×2 + 天生禁术【穿心长虹】', type: 'gold' },
-      { text: '+12% 攻速，+20 鎏金护盾，+15% 射程', type: 'pos' },
-      { text: '-25 初始最大生命，0 初始护甲', type: 'neg' },
+      { text: '专属技【护 · 镇灵结界】：弹开贴脸怪、清敌弹、补临时护盾（无闪避冲刺）', type: 'gold' },
+      { text: '可用兵器：追魂符笔 / 朱砂禅杖 / 金轮刃 / 赤炎弩（禁用近战）', type: 'pos' },
+      { text: '天生禁术【穿心长虹】+ 20 初始护盾，但生命较低且 0 护甲', type: 'neg' },
     ],
   },
   {
     id: 'zealot',
     name: '血修',
     emblem: '血',
-    role: '近战吸血 · 残血增伤',
-    desc: '血量越低，出手越重。可用吸血换取持续作战。',
+    role: '纯近战吸血 · 燃血霸体硬刚',
+    desc: '只用近战重器，无冲刺，靠「狂」卖血霸体贴脸硬砍回血。',
     startWeapons: ['katana', 'spear'],
+    allowedWeapons: ['katana', 'spear'],
     startMutations: [],
+    activeSkill: {
+      id: 'blood_fury',
+      name: '燃血霸体',
+      glyph: '狂',
+      cd: 6.5,
+      duration: 3.5,
+      accent: '#E23728',
+      hint: '扣 15% 当前血量，3.5s 内减伤 45%、移速 +32%、攻速 +35%、吸血暴涨，硬顶贴脸对砍',
+    },
     stats: {
       maxHp: 125,
       shield: 0,
@@ -112,9 +140,9 @@ export const CHARACTERS = [
       bindChance: 0,
     },
     traits: [
-      { text: '初始佩器：断水刀 + 破军枪，125 高额血量', type: 'gold' },
-      { text: '+12% 吸血，佛龛折寿 -35%，残血最高 +65% 伤害', type: 'pos' },
-      { text: '0 自然回血（需靠吸血维持状态）', type: 'neg' },
+      { text: '专属技【狂 · 燃血霸体】：卖血获 3.5s 霸体减伤、移速与吸血暴涨（无闪避冲刺）', type: 'gold' },
+      { text: '可用兵器：仅限近战（断水刀 / 破军枪）', type: 'pos' },
+      { text: '125 血量、+12% 吸血、残血最高 +65% 伤害，0 自然回血', type: 'neg' },
     ],
   },
 ];
@@ -162,16 +190,16 @@ export const WEAPONS = {
     tags: ['玄术', '远程'],
     type: 'projectile',
     baseCost: 19,
-    baseDamage: 13,
-    cooldown: 0.52,
-    range: 460,
-    projSpeed: 420,
+    baseDamage: 14,
+    cooldown: 0.72,
+    range: 345,
+    projSpeed: 390,
     projRadius: 6,
-    homing: 3.4,
-    knockback: 80,
+    homing: 2.3,
+    knockback: 75,
     critBonus: 0.04,
     color: '#C9963B',
-    desc: '判官墨毫甩出自动寻敌灵符，稳定清怪。',
+    desc: '判官墨毫甩出中距寻敌灵符，兼顾走位与控场。',
     tier4Evo: { name: '三符', desc: '每 3 击齐发三道自动寻敌灵符。' },
   },
   chakram: {
@@ -216,7 +244,7 @@ export const WEAPONS = {
     baseCost: 24,
     baseDamage: 21,
     cooldown: 1.05,
-    range: 400,
+    range: 360,
     projSpeed: 390,
     projRadius: 9,
     splashRadius: 72,
@@ -245,24 +273,29 @@ export const ITEM_TIER_COST_MULT = [0, 1.0, 1.85, 3.1, 5.0];
 export function rollBrotatoTier(wave) {
   const r = Math.random();
   if (wave >= 8) {
-    if (r < 0.28) return 4;
-    if (r < 0.66) return 3;
-    if (r < 0.92) return 2;
-    return 1;
+    if (r < 0.44) return 4;
+    if (r < 0.86) return 3;
+    return 2;
   }
   if (wave >= 6) {
-    if (r < 0.14) return 4;
-    if (r < 0.44) return 3;
-    if (r < 0.82) return 2;
+    if (r < 0.26) return 4;
+    if (r < 0.70) return 3;
+    if (r < 0.96) return 2;
     return 1;
   }
   if (wave >= 4) {
-    if (r < 0.18) return 3;
-    if (r < 0.60) return 2;
+    if (r < 0.10) return 4;
+    if (r < 0.42) return 3;
+    if (r < 0.86) return 2;
+    return 1;
+  }
+  if (wave >= 3) {
+    if (r < 0.10) return 3;
+    if (r < 0.52) return 2;
     return 1;
   }
   if (wave >= 2) {
-    if (r < 0.26) return 2;
+    if (r < 0.30) return 2;
     return 1;
   }
   return 1;
