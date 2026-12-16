@@ -62,7 +62,17 @@ function syncMoodButton() {
     const q = rendererHd2d.qualityTier || 'high';
     btnQuality.textContent = q === 'low' ? '流畅' : q === 'medium' ? '均衡' : '极清';
   }
+  const btnFps = document.getElementById('btn-fps-toggle');
+  if (btnFps) btnFps.textContent = showFps ? '开' : '关';
+  const fpsEl = document.getElementById('fps-badge');
+  if (fpsEl) fpsEl.classList.toggle('hidden', !showFps);
 }
+
+let showFps = true;
+try {
+  const savedFps = localStorage.getItem('ink-sanctum-fps-v1');
+  if (savedFps === '0') showFps = false;
+} catch (_) {}
 syncMoodButton();
 
 let ui = null;
@@ -187,6 +197,13 @@ document.getElementById('btn-quality')?.addEventListener('click', () => {
   sound.stamp();
   const label = next === 'low' ? '流畅（高帧省电）' : next === 'medium' ? '均衡（轻量光影）' : '极清（完整电影画质）';
   ui?.showBanner(`画质已切至 · ${label}`);
+});
+
+document.getElementById('btn-fps-toggle')?.addEventListener('click', () => {
+  showFps = !showFps;
+  try { localStorage.setItem('ink-sanctum-fps-v1', showFps ? '1' : '0'); } catch (_) {}
+  syncMoodButton();
+  sound.stamp();
 });
 
 document.getElementById('btn-time-mood')?.addEventListener('click', () => {
@@ -510,12 +527,31 @@ if (btnTouchDash) {
 let lastTs = performance.now();
 let precisionVignette = 0;
 let firstFrame = true;
+let fpsFrames = 0;
+let fpsLastSample = lastTs;
+const fpsBadgeEl = document.getElementById('fps-badge');
 
 function frame(ts) {
   requestAnimationFrame(frame);
 
   const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
   lastTs = ts;
+
+  if (showFps && fpsBadgeEl) {
+    fpsFrames++;
+    const span = ts - fpsLastSample;
+    if (span >= 400) {
+      const fps = Math.round((fpsFrames * 1000) / span);
+      const q = rendererHd2d?.qualityTier || 'high';
+      const qLabel = q === 'low' ? '流畅' : q === 'medium' ? '均衡' : '极清';
+      fpsBadgeEl.textContent = `${fps} FPS · ${qLabel}`;
+      fpsBadgeEl.classList.toggle('fps-good', fps >= 48);
+      fpsBadgeEl.classList.toggle('fps-mid', fps >= 30 && fps < 48);
+      fpsBadgeEl.classList.toggle('fps-low', fps < 30);
+      fpsFrames = 0;
+      fpsLastSample = ts;
+    }
+  }
 
   try {
     const active = getActiveRenderer();

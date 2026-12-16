@@ -5475,6 +5475,147 @@ body.is-touch .skill-control kbd { display: none; }
   }
 }
 
+/* Live FPS Counter Pill (top-right under console buttons) */
+#hud #fps-badge {
+  position: absolute;
+  top: calc(var(--mr-edge-y) + 52px + env(safe-area-inset-top, 0px));
+  right: calc(var(--mr-edge-x) + env(safe-area-inset-right, 0px));
+  padding: 2px 8px;
+  border-radius: 2px;
+  border: 1px solid rgba(213, 170, 96, 0.38);
+  background: rgba(15, 20, 26, 0.74);
+  color: #D5AA60;
+  font-family: var(--mr-num);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+#hud #fps-badge.fps-good { color: #9AE6B4; border-color: rgba(154, 230, 180, 0.42); }
+#hud #fps-badge.fps-mid  { color: #F4D58D; border-color: rgba(244, 213, 141, 0.45); }
+#hud #fps-badge.fps-low  { color: #FF7A6B; border-color: rgba(255, 122, 107, 0.55); }
+
+/* Portrait Mobile HUD & Touch Controls Ergonomics (Zero Overlap!) */
+@media (max-width: 640px) and (orientation: portrait) {
+  #hud .mr-vitals {
+    width: calc(50% - 44px);
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: calc(8px + env(safe-area-inset-left, 0px));
+  }
+  #hud #ming-seal {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+  }
+  #hud #ming-seal span {
+    font-size: 26px;
+  }
+  #hud .mr-hp-stroke {
+    height: 28px;
+  }
+  #hud #hp-text {
+    font-size: 14px;
+  }
+  #hud #shield-text {
+    top: calc(100% + 16px);
+    right: 0;
+    transform: none;
+    padding: 1px 5px;
+    border-radius: 2px;
+    background: rgba(18, 25, 32, 0.82);
+    border: 1px solid rgba(132, 212, 236, 0.45);
+    color: #9EE2F7;
+    font-size: 10px;
+    line-height: 1.25;
+  }
+  #hud .mr-wave {
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    width: 66px;
+    height: 66px;
+  }
+  #hud #wave-label {
+    font-size: 11px;
+  }
+  #hud #wave-time {
+    font-size: 24px;
+  }
+  #hud .mr-console {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    gap: 5px;
+  }
+  #hud .mr-soul svg {
+    width: 22px;
+    height: 22px;
+  }
+  #hud #gold-text {
+    font-size: 18px;
+  }
+  #hud #btn-settings,
+  #hud #btn-pause {
+    width: 34px;
+    height: 34px;
+  }
+  #hud #fps-badge {
+    top: calc(50px + env(safe-area-inset-top, 0px));
+    right: calc(8px + env(safe-area-inset-right, 0px));
+    font-size: 10.5px;
+    padding: 1px 6px;
+  }
+  #hud .mr-loadout {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    align-items: center;
+    gap: 3px;
+    max-width: calc(100vw - 16px);
+  }
+  #hud .mr-loadout-title {
+    font-size: 11px;
+    gap: 5px;
+  }
+  #hud #hud-synergies {
+    justify-content: center;
+    max-width: calc(100vw - 24px);
+    gap: 4px;
+  }
+  #hud #hud-weapons {
+    gap: 4px;
+  }
+  #hud #hud-weapons .hud-weapon-slot {
+    width: 38px;
+    height: 50px;
+    padding: 4px 2px;
+  }
+  #hud .mr-talisman-glyph {
+    font-size: 21px;
+  }
+  #hud .mr-talisman-tier {
+    font-size: 9.5px;
+  }
+  /* Lift virtual joystick & dash button cleanly ABOVE the bottom weapon talisman strip! */
+  .joy-base {
+    left: max(76px, calc(env(safe-area-inset-left) + 68px));
+    bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+    width: 106px;
+    height: 106px;
+  }
+  .touch-dash-btn {
+    right: max(18px, calc(env(safe-area-inset-right) + 14px));
+    bottom: calc(126px + env(safe-area-inset-bottom, 0px));
+    width: 78px;
+    height: 78px;
+  }
+  .touch-dash-label {
+    font-size: 24px;
+  }
+}
+
 /* ==================== GLOBAL CALLIGRAPHY ACCENTS ==================== */
 .game-title,
 .loading-name,
