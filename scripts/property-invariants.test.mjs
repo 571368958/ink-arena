@@ -314,7 +314,7 @@ test('Invariant [Phoenix Hall Compound Walkable Bounds]: 300 random points clamp
   assert.equal(isInsideCourtyard(2100, 180, 20), false, 'east forward wing arm must be blocked');
   assert.equal(isInsideCourtyard(360, 10, 0), false, 'north gallery apron strip must be blocked');
 
-  // 300 random points across entire arena + outside margins always resolve outside all 4 podium blockers
+  // 300 random points across entire arena + outside margins always resolve outside all 5 podium blockers
   for (let i = 0; i < 300; i++) {
     const rx = -100 + rng() * (ARENA_W + 200);
     const ry = -100 + rng() * (ARENA_H + 200);
@@ -323,6 +323,17 @@ test('Invariant [Phoenix Hall Compound Walkable Bounds]: 300 random points clamp
     for (const b of COURTYARD_BLOCKERS) {
       const insideRaw = p.x > b.x0 && p.x < b.x1 && p.y < b.y1;
       assert.equal(insideRaw, false, `clamped point (${p.x},${p.y}) landed inside blocker ${b.id}`);
+    }
+  }
+
+  // Bug regression [weapon clipping into central stairs/podiums]: orbiting weapons around a hero standing at the stairs apron always clamp cleanly in front of stairs
+  const heroAtStairs = clampToCourtyard(1080, 260, 44);
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * Math.PI * 2;
+    const wp = clampToCourtyard(heroAtStairs.x + Math.cos(a) * 68, heroAtStairs.y + Math.sin(a) * 68, 40);
+    for (const b of COURTYARD_BLOCKERS) {
+      const inside = wp.x > b.x0 && wp.x < b.x1 && wp.y < b.y1;
+      assert.equal(inside, false, `weapon orbit point (${wp.x},${wp.y}) clipped into blocker ${b.id}`);
     }
   }
 });

@@ -9,7 +9,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { ARENA_W, ARENA_H } from './game.js';
+import { ARENA_W, ARENA_H, clampToCourtyard } from './game.js';
 import { WEAPONS } from './data.js';
 import { drawChargeLine } from './courtyard.js';
 import { drawPrecisionAura } from './precision_vfx.js';
@@ -3193,10 +3193,17 @@ export class HD2DRenderer {
         const kickMag = Math.abs(w.kick || 0);
         const kickX = Math.cos(w.angle) * (w.kick || 0);
         const kickY = Math.sin(w.angle) * (w.kick || 0);
-        const wx = this.toWorldX(w.wx + kickX);
-        const wz = this.toWorldZ(w.wy + kickY);
-        const bob = Math.sin(t * (4.2 + tier * 0.45) + i * 1.4) * (0.055 + tier * 0.008);
-        slot.g.position.set(wx, 0.78 + bob, wz);
+        // Clamp visual weapon orbit strictly outside stairs, podiums & courtyard walls so weapons/halos NEVER clip into 3D architecture!
+        const rawX = w.wx + kickX;
+        const rawY = w.wy + kickY;
+        const safePos = clampToCourtyard(rawX, rawY, 40);
+        const pushedDist = Math.hypot(safePos.x - rawX, safePos.y - rawY);
+        const wx = this.toWorldX(safePos.x);
+        const wz = this.toWorldZ(safePos.y);
+        const bob = Math.sin(t * (4.2 + tier * 0.45) + i * 1.4) * (0.05 + tier * 0.006);
+        // Hover cleanly at chest/shoulder height (1.06m+) + gentle extra lift near stairs/walls so Tier IV rune halos NEVER sink into floor or steps!
+        const edgeLift = Math.min(0.24, pushedDist * 0.004);
+        slot.g.position.set(wx, 1.06 + edgeLift + bob, wz);
 
         const [bw, bh] = sizeTable[w.id] || [0.92, 0.92];
         const sw = bw * tv.scale;
@@ -3235,7 +3242,7 @@ export class HD2DRenderer {
         if (tv.ring) {
           slot.ring.visible = true;
           slot.ring.rotation.z = t * 2.2 + i * 0.9;
-          const ringSc = sw * (1.16 + 0.08 * Math.sin(t * 6 + i));
+          const ringSc = sw * (1.06 + 0.06 * Math.sin(t * 6 + i));
           slot.ring.scale.set(ringSc, ringSc, 1);
           slot.ringMat.opacity = 0.56 + (kickMag > 1.2 ? 0.26 : 0.10 * Math.sin(t * 6 + i));
         } else {
@@ -3277,10 +3284,11 @@ export class HD2DRenderer {
       om.visible = show;
       if (show) {
         const ang = engine.orbitalAngle + (i / 2) * Math.PI * 2;
+        const safeOrb = clampToCourtyard(p.x + Math.cos(ang) * 74, p.y + Math.sin(ang) * 74, 38);
         om.position.set(
-          this.toWorldX(p.x + Math.cos(ang) * 74),
-          0.75,
-          this.toWorldZ(p.y + Math.sin(ang) * 74)
+          this.toWorldX(safeOrb.x),
+          1.02,
+          this.toWorldZ(safeOrb.y)
         );
       }
     }
