@@ -9,8 +9,8 @@
 
 @font-face {
   font-family: "InkLiterary";
-  src: url("./assets/fonts/ZCOOLXiaoWei.woff") format("woff");
-  font-weight: 400 900;
+  src: url("./assets/fonts/LXGWWenKai-Medium.woff") format("woff");
+  font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
@@ -885,9 +885,9 @@ html, body {
   height: 64px;
   background: var(--vermilion);
   color: var(--paper-card);
-  font-family: var(--font-serif);
-  font-size: 38px;
-  font-weight: 900;
+  font-family: var(--font-calligraphy);
+  font-size: 40px;
+  font-weight: 400;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1047,21 +1047,23 @@ html, body {
 }
 
 .char-name {
-  font-family: var(--font-serif);
-  font-size: 19px;
-  font-weight: 900;
+  font-family: var(--font-calligraphy);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.15;
 }
 
 .char-role {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--vermilion-dark);
+  margin-top: 2px;
 }
 
 .char-desc {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--ink-soft);
+  font-size: 13.5px;
+  line-height: 1.62;
+  color: #1E1A16;
   margin-bottom: 10px;
 }
 
@@ -2627,8 +2629,8 @@ body.is-touch .hud-bottom-left {
 
 .game-title { font-size: clamp(34px, 5vw, 59px); }
 .game-subtitle { font-size: 11px; color: #604B37; letter-spacing: 3px; }
-.game-hook { margin-top: 9px; color: #3D2B22; font: 700 15px var(--font-serif); }
-.title-header .title-seal-badge { width: 48px; height: 48px; font-size: 28px; }
+.game-hook { margin-top: 9px; color: #261C15; font: 500 16px var(--font-serif); }
+.title-header .title-seal-badge { width: 52px; height: 52px; font-size: 34px; font-family: var(--font-calligraphy); font-weight: 400; }
 .title-panel .section-heading { padding-left: 10px; border-left: 3px solid #A53727; }
 
 [data-character="wanderer"] { --role-ink: #795022; }
@@ -2653,7 +2655,7 @@ body.is-touch .hud-bottom-left {
 .char-avatar img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .char-name, .char-role, .char-basics, .char-desc, .char-ability { display: block; }
 .char-role { color: var(--role-ink); }
-.char-basics { margin-top: 4px; color: #5E4E3D; font-size: 11px; }
+.char-basics { margin-top: 4px; color: #3D3329; font-size: 12.5px; font-weight: 600; }
 .char-ability { padding-top: 9px; border-top: 1px solid #B6A187; }
 .char-skill-name { display: flex; gap: 4px 8px; flex-wrap: wrap; align-items: baseline; color: var(--role-ink); font-size: 11px; }
 .char-skill-name strong { font: 900 16px var(--font-serif); }
@@ -5663,9 +5665,14 @@ body.is-touch .skill-control kbd { display: none; }
 
 /* ==================== GLOBAL CALLIGRAPHY ACCENTS ==================== */
 .game-title,
+.title-seal-badge,
+.loading-seal,
 .loading-name,
+.ming-seal,
+.levelup-seal,
 .boss-stamp-text,
 .boss-execute-text,
+.vermilion-cta,
 .screen-title,
 .modal-title,
 .shrine-title,
@@ -5676,8 +5683,23 @@ body.is-touch .skill-control kbd { display: none; }
 }
 
 .game-title,
+.title-seal-badge,
+.loading-seal,
 .loading-name,
+.ming-seal,
+.levelup-seal,
 .boss-stamp-text,
-.boss-execute-text {
+.boss-execute-text,
+.vermilion-cta {
   font-weight: 400;
+}
+
+.controls-note {
+  font-size: 13.5px;
+  color: #2B241E;
+}
+.demo-mode-banner {
+  font-size: 13px;
+  font-weight: 500;
+  color: #1C1713;
 }
