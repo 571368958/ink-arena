@@ -616,6 +616,7 @@ export class HD2DRenderer {
     );
     decalMesh.rotation.x = -Math.PI / 2;
     decalMesh.position.y = 0.032;
+    decalMesh.renderOrder = -20;
     this.scene.add(decalMesh);
   }
 
@@ -872,10 +873,11 @@ export class HD2DRenderer {
     arenaFloor.receiveShadow = true;
     this.scene.add(arenaFloor);
 
-    // Processional stone runner toward the north temple stairway
+    // Processional stone runner toward the north temple stairway (negative renderOrder so floor overlays NEVER overdraw transparent weapon halos in north half z < 0!)
     const pathV = new THREE.Mesh(new THREE.PlaneGeometry(5.2, ARENA_H * WORLD_SCALE + 1.0), matPathStone);
     pathV.rotation.x = -Math.PI / 2;
     pathV.position.y = 0.008;
+    pathV.renderOrder = -26;
     pathV.receiveShadow = true;
     this.scene.add(pathV);
 
@@ -886,6 +888,7 @@ export class HD2DRenderer {
     );
     leafBorder.rotation.x = -Math.PI / 2;
     leafBorder.position.y = 0.014;
+    leafBorder.renderOrder = -25;
     leafBorder.receiveShadow = true;
     this.scene.add(leafBorder);
 
@@ -2120,6 +2123,7 @@ export class HD2DRenderer {
       });
       const aura = new THREE.Sprite(auraMat);
       aura.position.set(0, 0, -0.05);
+      aura.renderOrder = 6;
       aura.visible = false;
       g.add(aura);
 
@@ -2135,6 +2139,7 @@ export class HD2DRenderer {
       const ring = new THREE.Mesh(wpRingGeo, ringMat);
       ring.position.set(0, 0, -0.07);
       ring.rotation.x = -0.14;
+      ring.renderOrder = 7;
       ring.visible = false;
       g.add(ring);
 
@@ -2150,6 +2155,7 @@ export class HD2DRenderer {
           depthWrite: false,
         });
         const ws = new THREE.Sprite(wm);
+        ws.renderOrder = 8;
         ws.visible = false;
         g.add(ws);
         wisps.push({ sp: ws, mat: wm });
