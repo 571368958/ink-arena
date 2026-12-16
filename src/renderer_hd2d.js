@@ -402,11 +402,18 @@ export class HD2DRenderer {
 
   // ==================== WEBGL & POST-PROCESSING ====================
   initWebGL() {
-    this.renderer = new THREE.WebGLRenderer({
-      canvas: this.canvas3d,
-      antialias: true,
-      powerPreference: 'high-performance',
-    });
+    try {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas3d,
+        antialias: !this.isMobileLike,
+        powerPreference: this.isMobileLike ? 'default' : 'high-performance',
+      });
+    } catch (_) {
+      this.renderer = new THREE.WebGLRenderer({
+        canvas: this.canvas3d,
+        antialias: false,
+      });
+    }
     this.renderer.setPixelRatio(this.dpr);
     this.renderer.setSize(this.viewW, this.viewH);
     this.renderer.shadowMap.enabled = true;

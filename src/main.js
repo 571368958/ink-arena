@@ -15,7 +15,12 @@ try {
 } catch (err) {
   console.error('[InkArena] HD-2D WebGL init failed:', err);
   const label = document.getElementById('loading-label');
-  if (label) label.textContent = '当前浏览器未启用 WebGL，无法启动 HD-2D 画面';
+  const isGlErr = /webgl|context/i.test(String(err?.message || err));
+  if (label) {
+    label.textContent = isGlErr
+      ? '当前浏览器未启用 WebGL，无法启动 HD-2D 画面'
+      : `画面初始化失败：${err?.message || err}`;
+  }
 }
 
 function getActiveRenderer() {

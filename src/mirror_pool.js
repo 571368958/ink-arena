@@ -132,6 +132,27 @@ function ellipse(ctx, x, y, rx, ry, color) {
 // Shared interpolated noise texture
 // -----------------------------------------------------------------------------
 
+function makeNoiseTexture() {
+  const random = randomGenerator(0x731AC);
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = Math.floor(random() * 256);
+    data[i + 1] = Math.floor(random() * 256);
+    data[i + 2] = Math.floor(random() * 256);
+    data[i + 3] = 255;
+  }
+  const texture = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function makeLotusTexture() {
   const { canvas, ctx } = createCanvas(512, 512);
   const random = randomGenerator(0x10A715);

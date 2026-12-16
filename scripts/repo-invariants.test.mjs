@@ -194,6 +194,18 @@ test('realistic PBR mode, adjustable FOV, pause-only audio controls, and restrai
   }
 });
 
+test('MirrorRainBackdrop helper integrity and 3-tier quality / tilt-shift contracts hold', () => {
+  const mirrorSrc = readRepo('src/mirror_pool.js');
+  for (const fn of ['makeNoiseTexture', 'makeLotusTexture', 'makeMountainAtlas', 'makeMapleAtlas', 'makeQuads', 'horizontalQuad']) {
+    assert.ok(mirrorSrc.includes(`function ${fn}(`), `src/mirror_pool.js missing required helper ${fn}()`);
+  }
+  const rendererSrc = readRepo('src/renderer_hd2d.js');
+  assert.ok(rendererSrc.includes('setQuality(') && rendererSrc.includes('cycleQuality(') && rendererSrc.includes('ink-sanctum-quality-v1'));
+  assert.ok(rendererSrc.includes('setTiltShift(') && rendererSrc.includes('ink-sanctum-tilt-v1'));
+  const indexHtml = readRepo('index.html');
+  assert.ok(indexHtml.includes('id="btn-quality"') && indexHtml.includes('id="slider-tilt"'));
+});
+
 test('offline.js is gitignored and never tracked in git', () => {
   const gitignore = readRepo('.gitignore');
   assert.ok(gitignore.split(/\r?\n/).some((line) => line.trim() === 'offline.js'));
