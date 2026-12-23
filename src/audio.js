@@ -76,11 +76,18 @@ class SoundEngine {
       this.score = new Score(this.ctx, this.masterBgm);
       this.score.mix(this.bgmMuted);
 
-      // Shared white noise for combat transients.
+      // Shared white noise for combat transients + hard-clip WaveShaper curve for forged-steel parry clangs.
       const len = this.ctx.sampleRate * 1.0;
       this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
       const ch = this.noiseBuffer.getChannelData(0);
       for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+
+      const curveLen = 2048;
+      this.hardClipCurve = new Float32Array(curveLen);
+      for (let i = 0; i < curveLen; i++) {
+        const x = (i * 2) / curveLen - 1;
+        this.hardClipCurve[i] = Math.tanh(x * 7.5);
+      }
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -414,58 +421,126 @@ class SoundEngine {
     osc.stop(now + 0.26);
   }
 
-  // Crisp Sekiro-grade steel-on-steel deflect/parry ('叮——锵!') for bullet & blade parries
+  // Scheme D Forged-Steel Parry Deflect:
+  // - heavy = false (bullet cleave): razor-crisp ice-steel slice (2.3–11.4 kHz '叮—铮!')
+  // - heavy = true  (blade clash):   heavy forged-steel katana clang (double-strike hard-clip + anvil modes '咔—锵!!')
   parryDeflect(heavy = false) {
     const ctx = this.ensure();
     if (!ctx || this.sfxMuted) return;
     const now = ctx.currentTime;
+    const p = 0.985 + Math.random() * 0.03;
 
-    // 1. Razor-sharp metallic transient clack (0..45ms)
-    if (this.noiseBuffer) {
-      const n = ctx.createBufferSource();
-      n.buffer = this.noiseBuffer;
+    // Brief 150ms BGM spotlight duck so the steel clash cuts cleanly through combat drums
+    if (this.masterBgm && !this.bgmMuted && this.bgmVolume > 0.02) {
+      const g = this.masterBgm.gain;
+      g.cancelScheduledValues(now);
+      g.setTargetAtTime(this.bgmVolume * 0.42, now, 0.008);
+      g.setTargetAtTime(this.bgmVolume, now + 0.14, 0.06);
+    }
+
+    const fireSteelCrack = (t, hpFreq, bpFreq, q, amp, dur) => {
+      if (!this.noiseBuffer) return;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.setValueAtTime(hpFreq, t);
       const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(heavy ? 4600 : 5600, now);
-      bp.frequency.exponentialRampToValueAtTime(heavy ? 1850 : 2400, now + 0.048);
-      bp.Q.value = 2.6;
+      bp.type = 'peaking';
+      bp.frequency.setValueAtTime(bpFreq, t);
+      bp.Q.value = q;
+      bp.gain.value = 10;
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = this.hardClipCurve;
       const ng = ctx.createGain();
-      ng.gain.setValueAtTime(heavy ? 0.34 : 0.28, now);
-      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-      n.connect(bp).connect(ng).connect(this.masterSfx);
-      n.start(now);
-      n.stop(now + 0.06);
-    }
+      ng.gain.setValueAtTime(0.001, t);
+      ng.gain.linearRampToValueAtTime(amp, t + 0.0008);
+      ng.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      src.connect(hp).connect(bp).connect(shaper).connect(ng).connect(this.masterSfx);
+      src.start(t);
+      src.stop(t + dur + 0.015);
+    };
 
-    // 2. Crystalline inharmonic katana steel ring (3 bright metallic partials)
-    const partials = heavy
-      ? [[1780, 1740, 0.22, 0.36], [2890, 2810, 0.17, 0.28], [4520, 4360, 0.11, 0.19]]
-      : [[2180, 2140, 0.20, 0.30], [3460, 3380, 0.15, 0.24], [5240, 5080, 0.10, 0.16]];
-    for (const [f0, f1, amp, dur] of partials) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(f0, now);
-      osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(amp, now + 0.003);
-      gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-      osc.connect(gain).connect(this.masterSfx);
-      osc.start(now);
-      osc.stop(now + dur + 0.02);
-    }
+    const fireFmSteel = (t, carFreq, modRatio, modDepth, amp, dur) => {
+      const car = ctx.createOscillator();
+      const mod = ctx.createOscillator();
+      const modG = ctx.createGain();
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = this.hardClipCurve;
+      const outG = ctx.createGain();
 
-    // 3. Tight metallic body thump so deflect pops on phone speakers too
-    const thump = ctx.createOscillator();
-    const tg = ctx.createGain();
-    thump.type = 'sine';
-    thump.frequency.setValueAtTime(heavy ? 290 : 340, now);
-    thump.frequency.exponentialRampToValueAtTime(heavy ? 96 : 120, now + 0.065);
-    tg.gain.setValueAtTime(heavy ? 0.22 : 0.16, now);
-    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-    thump.connect(tg).connect(this.masterSfx);
-    thump.start(now);
-    thump.stop(now + 0.08);
+      car.type = 'sine';
+      mod.type = 'triangle';
+      car.frequency.setValueAtTime(carFreq * 1.03, t);
+      car.frequency.exponentialRampToValueAtTime(carFreq, t + 0.035);
+      mod.frequency.setValueAtTime(carFreq * modRatio, t);
+
+      modG.gain.setValueAtTime(modDepth, t);
+      modG.gain.exponentialRampToValueAtTime(Math.max(12, modDepth * 0.04), t + Math.min(0.085, dur * 0.45));
+
+      outG.gain.setValueAtTime(0.001, t);
+      outG.gain.linearRampToValueAtTime(amp, t + 0.0012);
+      outG.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+
+      mod.connect(modG).connect(car.frequency);
+      car.connect(shaper).connect(outG).connect(this.masterSfx);
+      car.start(t);
+      mod.start(t);
+      car.stop(t + dur + 0.02);
+      mod.stop(t + dur + 0.02);
+    };
+
+    const fireSteelModes = (t, modes) => {
+      for (const [freq, amp, dur, detuneHz] of modes) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq + (detuneHz || 0), t);
+        g.gain.setValueAtTime(0.0005, t);
+        g.gain.linearRampToValueAtTime(amp, t + 0.0012);
+        g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+        osc.connect(g).connect(this.masterSfx);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+      }
+    };
+
+    if (heavy) {
+      // Blade-vs-Blade Heavy Katana Clash (Scheme A+B: crisp edge bite + forged iron anvil ring!)
+      fireSteelCrack(now, 2200, 5600, 2.2, 0.58, 0.036);
+      fireSteelCrack(now + 0.011, 1800, 4400, 1.9, 0.45, 0.048);
+      fireFmSteel(now, 1060 * p, 1.414, 3400, 0.32, 0.26);
+      fireFmSteel(now + 0.011, 2190 * p, 2.756, 2800, 0.24, 0.38);
+      fireSteelModes(now + 0.003, [
+        [1060 * p, 0.19, 0.50, 0], [1060 * p, 0.14, 0.47, 11],
+        [2190 * p, 0.20, 0.48, 0], [2190 * p, 0.15, 0.45, -15],
+        [3540 * p, 0.16, 0.36, 0], [3540 * p, 0.11, 0.33, 19],
+        [5490 * p, 0.12, 0.24, 0],
+        [8180 * p, 0.09, 0.16, 0],
+        [10800 * p, 0.06, 0.10, 0],
+      ]);
+      const thump = ctx.createOscillator();
+      const tg = ctx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(280 * p, now);
+      thump.frequency.exponentialRampToValueAtTime(92, now + 0.05);
+      tg.gain.setValueAtTime(0.24, now);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      thump.connect(tg).connect(this.masterSfx);
+      thump.start(now);
+      thump.stop(now + 0.065);
+    } else {
+      // Bullet Cleave Deflect (Scheme C: hyper-crisp high-register ice-steel ring!)
+      fireSteelCrack(now, 4200, 8200, 2.5, 0.54, 0.026);
+      fireFmSteel(now, 2340 * p, 1.732, 3800, 0.26, 0.18);
+      fireSteelModes(now + 0.002, [
+        [2340 * p, 0.18, 0.38, 0], [2340 * p, 0.13, 0.36, 17],
+        [3680 * p, 0.18, 0.34, 0], [3680 * p, 0.13, 0.31, -22],
+        [5820 * p, 0.15, 0.24, 0],
+        [8460 * p, 0.11, 0.16, 0],
+        [11400 * p, 0.08, 0.10, 0],
+      ]);
+    }
   }
 
   dash() {
@@ -505,12 +580,13 @@ class SoundEngine {
   }
 
   // Razor-sharp Katana ZERO / Sekiro metallic draw zing for Precision-Dodge Iaido Counter-Slash
-  iaidoFlash() {
+  iaidoFlash(delaySec = 0) {
     const ctx = this.ensure();
     if (!ctx || this.sfxMuted) return;
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + Math.max(0, Number(delaySec) || 0);
     // 1. High crystalline steel draw ring
-    for (const [f0, f1, amp, dur] of [[2480, 1620, 0.16, 0.22], [3720, 2940, 0.10, 0.16]]) {
+    const ampScale = delaySec > 0 ? 0.72 : 1.0;
+    for (const [f0, f1, amp, dur] of [[2480, 1620, 0.16 * ampScale, 0.22], [3720, 2940, 0.10 * ampScale, 0.16]]) {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
@@ -532,7 +608,7 @@ class SoundEngine {
       bp.frequency.exponentialRampToValueAtTime(980, now + 0.11);
       bp.Q.value = 1.6;
       const ng = ctx.createGain();
-      ng.gain.setValueAtTime(0.30, now);
+      ng.gain.setValueAtTime(0.30 * ampScale, now);
       ng.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
       n.connect(bp).connect(ng).connect(this.masterSfx);
       n.start(now);

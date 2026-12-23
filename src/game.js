@@ -684,7 +684,7 @@ export class GameEngine {
     return 'ink';
   }
 
-  performIaidoCounter(sourceEnemy = null) {
+  performIaidoCounter(sourceEnemy = null, fromParry = false) {
     const p = this.player;
     if (!p || !this.enemies.length) return;
     // Choose the dodged attacker (if alive & within reach), otherwise nearest living foe within 340px
@@ -719,7 +719,7 @@ export class GameEngine {
       alpha: 1,
       seed: Math.random() * 100,
     });
-    sound.iaidoFlash();
+    sound.iaidoFlash(fromParry ? 0.075 : 0);
     this.addCameraImpact(4.5, 1.02, 0.032, false);
 
     // Slice through every enemy along the piercing line with guaranteed critical counter damage!
@@ -789,7 +789,7 @@ export class GameEngine {
       this.dodgePracticeTime = 0;
       this.cb.onBanner?.('精准闪避成功 · 子弹时间，趁现在反击');
     } else if (!practiceCharge) {
-      this.performIaidoCounter(sourceEnemy);
+      this.performIaidoCounter(sourceEnemy, isParry);
     }
     return true;
   }
